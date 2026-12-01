@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#442930" />
+  <title>Pemilik — Selera Lemuni Cafe</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="pinScreen" class="pin-screen">
+    <div class="pin-box">
+      <img src="logo.png" alt="Selera Lemuni Cafe" />
+      <span class="pill" id="pinPill">Pemilik</span>
+      <h1 style="font-family:Playfair Display,Georgia,serif;margin:10px 0 4px" id="pinTitle">Masuk dengan PIN</h1>
+      <p class="hint" id="pinHint">PIN lalai 1234 — tukar dalam Tetapan.</p>
+      <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
+      <p class="err" id="pinErr">PIN tidak tepat.</p>
+      <div class="pad" id="pinPad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <button type="button" data-k="c">C</button><button type="button" data-k="0">0</button><button type="button" data-k="b">⌫</button>
+      </div>
+      <form id="authForm" class="hidden" style="margin-top:12px;text-align:left;width:100%">
+        <label for="authEmail">Emel</label>
+        <input class="field" id="authEmail" type="email" autocomplete="username" />
+        <label for="authPassword">Katalaluan</label>
+        <input class="field" id="authPassword" type="password" autocomplete="current-password" />
+        <p class="err" id="authErr"></p>
+        <button type="submit" class="btn-primary" style="width:100%;margin-top:12px" id="authSubmit">Log masuk</button>
+        <button type="button" class="btn-ghost" id="authOffline" style="width:100%;margin-top:8px">Mod luar talian (demo PIN)</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <button type="button" class="icon-btn" id="openDrawer" aria-label="Menu">☰</button>
+      <h1 id="pageTitle">Papan Pemuka</h1>
+      <div id="langSlot"></div>
+      <button type="button" class="icon-btn" id="logout" aria-label="Kunci"></button>
+    </header>
+
+    <aside class="drawer" id="drawer" aria-hidden="true">
+      <div class="drawer-hero">
+        <img id="drawerLogo" src="logo.png" alt="" />
+        <h2>Selera Lemuni Cafe</h2>
+        <p>Makanan Berpantang</p>
+        <span class="pill">Sungai Petani · Kedah</span>
+      </div>
+      <nav id="drawerNav"></nav>
+    </aside>
+
+    <main>
+      <section id="view-dash" class="view"></section>
+      <section id="view-orders" class="view hidden"></section>
+      <section id="view-calendar" class="view hidden"></section>
+      <section id="view-add" class="view hidden" style="padding:0 16px 80px"></section>
+      <section id="view-menu" class="view hidden"></section>
+      <section id="view-receipts" class="view hidden"></section>
+      <section id="view-customers" class="view hidden" style="padding:0 16px 80px"></section>
+      <section id="view-settings" class="view hidden" style="padding:0 16px 80px"></section>
+      <section id="view-receipt" class="view hidden"></section>
+    </main>
+
+    <div class="fab-wrap" id="fabWrap">
+      <button type="button" class="fab" id="fabAdd"></button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay" hidden></div>
+  <section class="sheet" id="detailSheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="detailTitle">Pesanan</h2>
+      <button type="button" class="icon-btn" id="closeDetail" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-body" id="detailBody"></div>
+  </section>
+
+  <div class="modal" id="confirmModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="confirmTitle">Padam?</h3>
+      <p id="confirmMsg" class="hint" style="margin:8px 0 16px"></p>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn btn-ghost" id="confirmNo" style="flex:1">Batal</button>
+        <button type="button" class="btn btn-danger" id="confirmYes" style="flex:1">Padam</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="rejectModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="rejectTitle">Tolak bukti bayaran</h3>
+      <p class="hint" id="rejectHint" style="margin:8px 0 10px">Nyatakan sebab. Pelanggan boleh dimaklumkan melalui WhatsApp.</p>
+      <label for="rejectReason">Sebab</label>
+      <textarea class="field" id="rejectReason" rows="3"></textarea>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button type="button" class="btn btn-ghost" id="rejectNo" style="flex:1">Batal</button>
+        <button type="button" class="btn-danger" id="rejectYes" style="flex:1">Tolak &amp; WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
+  <script src="data.js"></script>
+  <script src="ui.js"></script>
+  <script src="proofs.js"></script>
+  <script>
+    let view = "dash";
+    let calMonth = new Date();
+    let calSelected = todayISO();
+    let pinBuf = "";
+    let confirmCb = null;
+    let editingMenuId = null;
+    let openOrderId = null;
+
+    function unlock() {
+      sessionStorage.setItem("sl-owner-ok", "1");
+      document.getElementById("pinScreen").classList.add("hidden");
+      document.getElementById("app").classList.remove("hidden");
+      document.getElementById("logout").innerHTML = icon("lock", 18);
+      document.getElementById("drawerLogo").src = S().logo || "logo.png";
+      showView(view);
+    }
+    function showAuthForm() {
+      document.getElementById("pinPad").classList.add("hidden");
+      document.getElementById("pinDots").classList.add("hidden");
+      document.getElementById("pinHint").textContent = "Log masuk dengan emel kafe (seleralemunicafe@gmail.com). Katalaluan tidak disimpan dalam app.";
+      document.getElementById("pinTitle").textContent = "Log masuk pemilik";
+      document.getElementById("authForm").classList.remove("hidden");
+      const em = document.getElementById("authEmail");
+      if (em && !em.value) em.value = (S().ownerEmail || CONFIG.ownerEmail || "seleralemunicafe@gmail.com");
+    }
+    function showPinForm() {
+      document.getElementById("authForm").classList.add("hidden");
+      document.getElementById("pinPad").classList.remove("hidden");
+      document.getElementById("pinDots").classList.remove("hidden");
+      document.getElementById("pinTitle").textContent = "Masuk dengan PIN";
+      document.getElementById("pinHint").textContent = "Mod luar talian / demo. Tukar PIN dalam Tetapan.";
+    }
+
+    document.getElementById("pinPad").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-k]"); if (!b) return;
+      const k = b.getAttribute("data-k");
+      document.getElementById("pinErr").classList.remove("show");
+      if (k === "c") pinBuf = "";
+      else if (k === "b") pinBuf = pinBuf.slice(0, -1);
+      else if (pinBuf.length < 8) pinBuf += k;
+      document.querySelectorAll("#pinDots span").forEach((d, i) => d.classList.toggle("on", i < pinBuf.length));
+      if (pinBuf.length >= String(S().ownerPin).length) {
+        if (pinBuf === String(S().ownerPin)) unlock();
+        else {
+          document.getElementById("pinErr").classList.add("show");
+          pinBuf = "";
+          document.querySelectorAll("#pinDots span").forEach((d) => d.classList.remove("on"));
+        }
+      }
+    });
+    document.getElementById("logout").addEventListener("click", async () => {
+      sessionStorage.removeItem("sl-owner-ok");
+      try { if (DataAPI.logoutOwner) await DataAPI.logoutOwner(); } catch (e) {}
+      location.reload();
+    });
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("authErr");
+      errEl.classList.remove("show");
+      const email = (document.getElementById("authEmail").value || "").trim();
+      const password = document.getElementById("authPassword").value || "";
+      const btn = document.getElementById("authSubmit");
+      btn.disabled = true;
+      try {
+        await DataAPI.loginOwner(email, password);
+        document.getElementById("authPassword").value = "";
+        unlock();
+      } catch (ex) {
+        document.getElementById("authPassword").value = "";
+        errEl.textContent = (ex && ex.message) ? ex.message : "Log masuk gagal. Semak emel/katalaluan, atau sahkan emel jika belum.";
+        errEl.classList.add("show");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    document.getElementById("authOffline").addEventListener("click", () => showPinForm());
+
+    function askConfirm(title, msg, yesLabel, cb) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmMsg").textContent = msg;
+      document.getElementById("confirmYes").textContent = yesLabel || t("delete");
+      confirmCb = cb;
+      document.getElementById("confirmModal").classList.add("open");
+    }
+    document.getElementById("confirmNo").onclick = () => { confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); };
+    document.getElementById("confirmYes").onclick = () => { const fn = confirmCb; confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); if (fn) fn(); };
+    document.getElementById("rejectNo").onclick = () => document.getElementById("rejectModal").classList.remove("open");
+    document.getElementById("rejectYes").onclick = async () => {
+      const reason = (document.getElementById("rejectReason").value || "").trim();
+      if (!reason) { document.getElementById("rejectReason").focus(); return; }
+      const order = await DataAPI.reviewProofs(openOrderId, "reject", reason);
+      if (!order) return;
+      document.getElementById("rejectModal").classList.remove("open");
+      const url = buildWhatsAppUrl(order.phone, customerWaTemplates(order, "proof_rejected", { reason: reason }));
+      openDetail(order.id); showView(view);
+      window.open(url, "_blank", "noopener");
+    };
+
+    function openDrawer() {
+      const ov = document.getElementById("overlay");
+      ov.hidden = false; requestAnimationFrame(() => ov.classList.add("open"));
+      document.getElementById("drawer").classList.add("open");
+      document.getElementById("drawer").setAttribute("aria-hidden", "false");
+    }
+    function closeDrawer() {
+      document.getElementById("drawer").classList.remove("open");
+      document.getElementById("drawer").setAttribute("aria-hidden", "true");
+      closeUiSheets();
+    }
+    document.getElementById("openDrawer").onclick = openDrawer;
+    document.getElementById("overlay").addEventListener("click", () => { closeDrawer(); closeUiSheets(); });
+    document.getElementById("closeDetail").onclick = () => { closeUiSheets(); openOrderId = null; };
+    document.getElementById("fabAdd").onclick = () => showView("add");
+
+    function renderDrawer() {
+      const items = [
+        { sec: null, id: "dash", label: t("dash"), icon: "home", tone: "pink" },
+        { sec: "TEMPAHAN", id: "orders", label: t("orders"), icon: "clipboard", tone: "yellow" },
+        { sec: null, id: "calendar", label: t("calendar"), icon: "calendar", tone: "green" },
+        { sec: null, id: "add", label: t("newOrder"), icon: "plus", tone: "peach" },
+        { sec: "PELANGGAN", id: "customers", label: t("customers"), icon: "users", tone: "lavender" },
+        { sec: "MENU & RESIT", id: "menu", label: t("menuPrices"), icon: "rice", tone: "yellow" },
+        { sec: null, id: "receipts", label: t("receipts"), icon: "receipt", tone: "blue" },
+        { sec: null, id: "settings", label: t("settings"), icon: "gear", tone: "pink" }
+      ];
+      let html = "", lastSec = "";
+      items.forEach((it) => {
+        if (it.sec && it.sec !== lastSec) { html += '<div class="d-sec">' + it.sec + "</div>"; lastSec = it.sec; }
+        html += '<button type="button" class="d-item' + (view === it.id ? " on" : "") + '" data-view="' + it.id + '">' +
+          iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span></button>";
+      });
+      document.getElementById("drawerNav").innerHTML = html;
+    }
+    document.getElementById("drawerNav").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-view]"); if (!b) return;
+      showView(b.getAttribute("data-view"));
+      closeDrawer();
+    });
+
+    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", menu: "menuPrices", receipts: "receipts", customers: "customers", settings: "settings", receipt: "receipts" };
+
+    function showView(name, extra) {
+      view = name;
+      document.getElementById("langSlot").innerHTML = langToggleHtml();
+      document.getElementById("pageTitle").textContent = t(titles[name] || "dash");
+      document.getElementById("fabAdd").innerHTML = icon("plus", 18) + " " + t("newOrder");
+      document.getElementById("fabWrap").classList.toggle("hidden", name === "settings" || name === "receipt" || name === "add");
+      document.querySelector(".topbar").classList.toggle("hidden", name === "receipt");
+      document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
+      const el = document.getElementById("view-" + name);
+      if (el) el.classList.remove("hidden");
+      renderDrawer();
+      if (name === "dash") renderDash();
+      if (name === "orders") renderOrders();
+      if (name === "calendar") renderCalendar();
+      if (name === "add") renderAdd();
+      if (name === "menu") renderMenuPage();
+      if (name === "receipts") renderReceipts();
+      if (name === "customers") renderCustomers();
+      if (name === "settings") renderSettings();
+      if (name === "receipt") renderReceipt(extra);
+    }
+    bindLangToggle(() => showView(view, openOrderId));
+
+    function orderDates(o) {
+      if (o.mode === "package") return (o.days || []).map((d) => d.date).filter(Boolean);
+      return o.date ? [o.date] : [];
+    }
+    function primaryDate(o) {
+      const ds = orderDates(o).slice().sort();
+      return ds[0] || (o.createdAt || "").slice(0, 10);
+    }
+    function bucket(o) {
+      const tdy = todayISO();
+      const ds = orderDates(o);
+      const done = o.status === "done";
+      if (!done && ds.some((d) => d < tdy)) return "overdue";
+      if (ds.indexOf(tdy) >= 0) return "today";
+      const tom = toISODate(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1));
+      if (ds.indexOf(tom) >= 0) return "tomorrow";
+      return "later";
+    }
+    function monShort(iso) {
+      const m = ["JAN","FEB","MAC","APR","MEI","JUN","JUL","OGO","SEP","OKT","NOV","DIS"];
+      const d = parseISODate(iso);
+      return m[d.getMonth()];
+    }
+    function dowShort(iso) {
+      return ["AHD","ISN","SEL","RAB","KHA","JUM","SAB"][parseISODate(iso).getDay()];
+    }
+    function dateBadge(iso, kind) {
+      if (!iso) return '<div class="date-badge">—</div>';
+      const d = parseISODate(iso);
+      return '<div class="date-badge ' + (kind || "") + '"><div class="dow">' + dowShort(iso) + '</div><div class="d">' + d.getDate() + '</div><div class="mon">' + monShort(iso) + "</div></div>";
+    }
+    function statusPills(o) {
+      const st = statusMeta(o.status);
+      const typeCls = o.type === "delivery" ? "hantar" : "ambil";
+      const typeLab = o.type === "delivery" ? t("delivery") : t("pickup");
+      const typeIco = o.type === "delivery" ? icon("truck", 12) : icon("bag", 12);
+      const pay = paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>" : '<span class="spill warn">' + t("unpaid") + "</span>";
+      let stCls = "info";
+      if (o.status === "awaiting_payment") stCls = "warn";
+      else if (o.status === "ready" || o.status === "done") stCls = "ok";
+      else if (o.status === "payment_confirmed" || o.status === "in_calendar") stCls = "amber";
+      if (o.status === "proof_submitted") stCls = "amber";
+      const bukti = hasPendingProof(o) ? '<span class="spill new">' + t("proofNew") + "</span>" : "";
+      return '<span class="spill ' + typeCls + '">' + typeIco + " " + typeLab + "</span>" +
+        '<span class="spill ' + stCls + '">' + escapeHtml(st.label) + "</span>" + pay + bukti;
+    }
+    function orderCard(o, kind) {
+      const iso = primaryDate(o);
+      const slot = slotById(o.slot);
+      const when = [iso ? formatDateMy(iso) : "", slot ? slot.label : ""].filter(Boolean).join(" · ");
+      const baki = orderBalance(o);
+      return '<button type="button" class="order-card" data-open="' + o.id + '">' +
+        dateBadge(iso, kind) +
+        "<div><div class='oname'>" + escapeHtml(o.name || "Tanpa nama") + "</div>" +
+        "<div class='ometa'>" + escapeHtml(when) + (o.mode === "package" ? " · Pakej " + dayCount(o) + " hari" : "") + "</div>" +
+        '<div class="pills">' + statusPills(o) + "</div></div>" +
+        "<div><div class='oamt'>" + money(orderTotal(o)) + "</div>" +
+        (baki > 0 ? "<div class='obaki'>baki " + money(baki) + "</div>" : "") + "</div></button>";
+    }
+
+    function renderDash() {
+      const s = S();
+      const list = DataAPI.listOrders();
+      const overdue = list.filter((o) => bucket(o) === "overdue");
+      const today = list.filter((o) => bucket(o) === "today");
+      const tomorrow = list.filter((o) => bucket(o) === "tomorrow");
+      const unpaid = list.filter((o) => orderBalance(o) > 0);
+      const unpaidSum = unpaid.reduce((n, o) => n + orderBalance(o), 0);
+      const mk = monthKey(new Date());
+      const monthPaid = list.filter((o) => {
+        if (!paidStatus(o)) return false;
+        const pts = (o.payments || []).map((p) => p.at).concat([o.createdAt, primaryDate(o)]);
+        return pts.some((d) => d && monthKey(d) === mk);
+      }).reduce((n, o) => n + orderTotal(o), 0);
+      const upcoming = list.filter((o) => o.status !== "done" && orderDates(o).some((d) => d >= todayISO()));
+      let summary = "";
+      if (overdue.length) summary += '<span class="warn">' + overdue.length + " tempahan dah lepas tarikh tapi belum selesai.</span> ";
+      summary += today.length + " tempahan hari ini. " + tomorrow.length + " esok.";
+      if (unpaid.length) summary += " " + unpaid.length + " " + t("customersUnpaid") + ".";
+      const newProofs = list.filter((o) => hasPendingProof(o)).length;
+      if (newProofs) summary += " " + newProofs + " ada bukti baru menunggu pengesahan.";
+      document.getElementById("view-dash").innerHTML =
+        '<div class="greet-card"><h2>' + greetingWord() + ", " + escapeHtml(s.contactName || "Kak Nur") + "!</h2><p>" + summary + "</p></div>" +
+        '<div class="btn-row">' +
+        '<button type="button" class="btn-primary" data-go="add">' + icon("plus", 16) + " " + t("newOrder") + "</button>" +
+        '<button type="button" class="btn-ghost" data-go="calendar">' + icon("calendar", 16) + " " + t("calendar") + "</button></div>" +
+        '<div class="stat-grid">' +
+        '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + t("todayOrders") + '</div><div class="num">' + today.length + '</div><div class="sub">' + upcoming.length + " akan datang · " + tomorrow.length + " esok</div></button>" +
+        '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + t("unpaidBalance") + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + unpaid.length + " " + t("customersUnpaid") + "</div></button>" +
+        '<button type="button" class="stat-card tone-green" data-go="receipts">' + iconTile("receipt", "green") + '<div class="lbl">' + t("monthIn") + '</div><div class="num">' + money(monthPaid).replace(" ","") + "</div></button>" +
+        '<button type="button" class="stat-card tone-blue" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="lbl">' + t("calendar") + '</div><div class="num">' + upcoming.length + "</div></button>" +
+        "</div>";
+    }
+
+    function renderOrders() {
+      const list = DataAPI.listOrders();
+      const groups = [
+        { id: "overdue", title: t("overdue") + " — " + (getLang()==="en" ? "mark ready or done" : "tandakan siap atau selesai"), kind: "overdue" },
+        { id: "today", title: t("today") + " · " + formatDateMy(todayISO()), kind: "today" },
+        { id: "tomorrow", title: t("tomorrow"), kind: "" },
+        { id: "later", title: t("later"), kind: "" }
+      ];
+      let html = "";
+      groups.forEach((g) => {
+        const rows = list.filter((o) => bucket(o) === g.id);
+        if (!rows.length && g.id === "later") return;
+        html += '<div class="group-h">' + g.title + (rows.length ? '<span class="count">' + rows.length + "</span>" : "") + "</div>";
+        html += rows.length ? rows.map((o) => orderCard(o, g.kind)).join("") : '<p class="hint" style="padding:0 16px">—</p>';
+      });
+      document.getElementById("view-orders").innerHTML = html || '<p class="hint" style="padding:16px">Tiada tempahan.</p>';
+    }
+
+    function renderCalendar() {
+      const y = calMonth.getFullYear(), m = calMonth.getMonth();
+      const first = new Date(y, m, 1);
+      const startDow = first.getDay();
+      const daysIn = new Date(y, m + 1, 0).getDate();
+      const counts = {};
+      DataAPI.listOrders().forEach((o) => orderDates(o).forEach((d) => { counts[d] = (counts[d] || 0) + 1; }));
+      const months = "Januari Februari Mac April Mei Jun Julai Ogos September Oktober November Disember".split(" ");
+      let cells = "A I S R K J S".split(" ").map((d) => '<div class="dow">' + d + "</div>").join("");
+      for (let i = 0; i < startDow; i++) cells += "<div></div>";
+      for (let d = 1; d <= daysIn; d++) {
+        const iso = y + "-" + pad2(m + 1) + "-" + pad2(d);
+        const cls = ["cal-cell"];
+        if (isClosedDay(iso)) cls.push("sun");
+        if (iso === todayISO()) cls.push("today");
+        if (counts[iso]) cls.push("has");
+        if (iso === calSelected) cls.push("on");
+        cells += '<button type="button" class="' + cls.join(" ") + '" data-iso="' + iso + '">' + d + (counts[iso] ? "<br><small>" + counts[iso] + "</small>" : "") + "</button>";
+      }
+      const dayList = DataAPI.listOrders().filter((o) => orderDates(o).indexOf(calSelected) >= 0);
+      document.getElementById("view-calendar").innerHTML =
+        '<div class="cal-nav"><button type="button" class="icon-btn" id="calPrev">‹</button><strong>' + months[m] + " " + y + '</strong><button type="button" class="icon-btn" id="calNext">›</button></div>' +
+        '<div class="cal-grid">' + cells + "</div>" +
+        '<div class="group-h">' + formatDateMy(calSelected) + (isClosedDay(calSelected) ? " · TUTUP" : "") + "</div>" +
+        (dayList.length ? dayList.map((o) => orderCard(o, "")).join("") : '<p class="hint" style="padding:0 16px">Tiada tempahan pada tarikh ini.</p>');
+    }
+
+    function renderAdd() {
+      document.getElementById("view-add").innerHTML =
+        '<div class="list-head"><h2>' + t("newOrder") + "</h2></div>" +
+        "<label>Tambah dari WhatsApp</label>" +
+        '<textarea class="field" id="waPaste" rows="7" placeholder="Tampal mesej pesanan WhatsApp…"></textarea>' +
+        '<button type="button" class="btn-primary" id="parseWa" style="width:100%;margin:10px 0">Baca mesej</button>' +
+        "<label>Atau masukkan manual</label>" +
+        '<form class="card" id="manualForm">' +
+        "<label>" + t("name") + '</label><input class="field" id="mName" required />' +
+        "<label>" + t("phone") + '</label><input class="field" id="mPhone" required />' +
+        "<label>Jenis</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery'>" + t("deliveryFull") + "</option></select>" +
+        "<label>" + t("address") + '</label><textarea class="field" id="mAddr" rows="2"></textarea>' +
+        "<label>" + t("dateLabel") + '</label><input class="field" id="mDate" type="date" />' +
+        "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + S().slots.map((s) => '<option value="' + s.id + '">' + s.label + "</option>").join("") + "</select>" +
+        "<label>Caj hantar (RM, jika hantar — mengikut kawasan)</label><input class='field' id='mFee' type='number' min='0' step='0.01' placeholder='0' />" +
+        "<label>Nota / item</label><textarea class='field' id='mNote' rows='2'></textarea>" +
+        '<p class="err" id="addErr"></p>' +
+        '<button type="submit" class="btn-primary" style="width:100%;margin-top:10px">' + t("save") + "</button></form>";
+    }
+
+    function saveNewOrder(partial) {
+      const order = Object.assign({
+        id: newOrderId(), mode: "set", items: [], status: "awaiting_payment",
+        statusHistory: [{ status: "awaiting_payment", at: new Date().toISOString() }],
+        createdAt: new Date().toISOString(), paid: false, payments: [], deliveryFee: 0
+      }, partial);
+      if (order.type === "delivery" && (order.deliveryFee == null || order.deliveryFee === "")) {
+        order.deliveryFee = Number(S().defaultDeliveryFee || 0);
+      }
+      order.receiptNo = receiptNoFor(todayISO(), DataAPI.listOrders());
+      Promise.resolve(DataAPI.submitCustomerOrder ? DataAPI.submitCustomerOrder(order) : DataAPI.upsertOrder(order))
+        .then((saved) => { showView("orders"); openDetail((saved && saved.id) || order.id); })
+        .catch((ex) => alert(ex.message || String(ex)));
+    }
+
+    function nextStatus(order) {
+      const flow = STATUS_FLOW[order.type === "delivery" ? "delivery" : "pickup"];
+      const i = flow.indexOf(order.status);
+      return i >= 0 && i < flow.length - 1 ? flow[i + 1] : null;
+    }
+    async function setStatus(order, status, deliveryFee) {
+      if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
+        if (status === "payment_confirmed") await DataAPI.confirmPayment(order);
+        else await DataAPI.setStatus(order, status, deliveryFee);
+        return DataAPI.getOrder(order.id);
+      }
+      order.status = status;
+      order.statusHistory = order.statusHistory || [];
+      order.statusHistory.push({ status: status, at: new Date().toISOString() });
+      if (status === "payment_confirmed") {
+        order.paid = true;
+        if (!order.payments || !order.payments.length) {
+          order.payments = [{ amount: orderTotal(order), method: "duitnow", at: new Date().toISOString() }];
+        }
+      }
+      if (deliveryFee != null) order.deliveryFee = deliveryFee;
+      DataAPI.upsertOrder(order);
+      return order;
+    }
+
+    function openDetail(id) {
+      openOrderId = id;
+      const order = DataAPI.getOrder(id);
+      if (!order) return;
+      document.getElementById("detailTitle").textContent = order.name || "Pesanan";
+      const st = statusMeta(order.status);
+      const flow = STATUS_FLOW[order.type === "delivery" ? "delivery" : "pickup"];
+      const slot = slotById(order.slot);
+      const iso = primaryDate(order);
+      let itemsHtml = "";
+      if (order.mode === "package") {
+        itemsHtml = (order.days || []).map((d) => '<div class="item-row"><div class="left">' + escapeHtml(packageDayLabel(d)) + '<div class="sub">Pakej ' + money(S().packagePrice) + '</div></div><div>' + money(S().packagePrice) + "</div></div>").join("");
+      } else {
+        itemsHtml = (order.items || []).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml(l.name) + '<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div></div><div>" + money(lineTotal(l)) + "</div></div>").join("");
+      }
+      const lala = lalamoveTotal(order);
+      if (order.type === "delivery") {
+        itemsHtml += '<div class="item-row"><div class="left">Delivery (Lalamove)<div class="sub">Caj mengikut kawasan</div></div><div>' + (lala ? money(lala) : "—") + "</div></div>";
+      }
+      const baki = orderBalance(order);
+      const stages = flow.map((id) => '<button type="button" data-stage="' + id + '" class="' + (order.status === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
+      const phone = order.phone || "";
+      const pays = (order.payments || []).map((p) => '<div class="pay-row"><span>' + icon("camera", 16) + " " + (p.method === "bank" ? t("bankTransfer") : t("duitnow")) + " · " + (p.at ? formatDateTimeMy(p.at) : "") + "</span><span>−" + money(p.amount) + "</span></div>").join("");
+      document.getElementById("detailBody").innerHTML =
+        '<div class="pills">' + statusPills(order) + (order.receiptNo ? ' <span class="spill">#' + escapeHtml(order.receiptNo) + "</span>" : "") + "</div>" +
+        '<div class="meta-grid">' +
+        '<div><div class="k">Tarikh</div><div class="v">' + (iso ? formatDateMy(iso) : "—") + "</div></div>" +
+        '<div><div class="k">' + t("slot") + '</div><div class="v">' + (slot ? slot.label : "—") + "</div></div>" +
+        '<div><div class="k">' + t("phone") + '</div><div class="v"><a href="tel:' + escapeHtml(phone) + '">' + escapeHtml(phone) + "</a></div></div>" +
+        '<div><div class="k">Cara</div><div class="v">' + orderTypeLabel(order.type) + "</div></div>" +
+        (order.address ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + escapeHtml(order.address) + "</div></div>" : "") +
+        "</div>" + itemsHtml +
+        '<div class="total-row"><span>Jumlah</span><span>' + money(orderTotal(order)) + "</span></div>" +
+        (order.type === "delivery" ? "<label>Caj hantar Lalamove (RM, mengikut kawasan)</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("save") + " caj hantar</button>" : "") +
+        pays +
+        '<div class="baki-row' + (baki <= 0 ? " zero" : "") + '"><span>' + t("balanceDue") + "</span><span>" + money(baki) + "</span></div>" +
+        '<div id="proofSection"><div class="k" style="font-weight:800;margin:12px 0 6px">' + t("proofTitle") + "</div>" +
+        ((order.proofs || []).length
+          ? '<div class="proof-list">' + (order.proofs || []).map((p) => proofItemHtml(p, { canRemove: true })).join("") + "</div>"
+          : '<p class="hint">' + t("proofNoneOwner") + "</p>") +
+        (hasPendingProof(order)
+          ? '<button type="button" class="btn-primary" id="confirmProof" style="width:100%;margin-top:8px">' + t("proofConfirm") + "</button>" +
+            '<button type="button" class="btn-danger" id="rejectProof" style="width:100%;margin-top:8px">' + t("proofReject") + "</button>"
+          : "") +
+        "</div>" +
+        "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" +
+        (baki > 0 ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
+        paymentDisplayHtml({ compact: true, payment: S().payment, meta: true, title: t("paySection") }) +
+        '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
+        '<a class="btn-wa" id="waCust" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, paidStatus(order) ? "ready" : "payment")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("waCustomer") + "</a>" +
+        '<a class="btn-ghost" style="width:100%;margin-top:8px;display:flex" href="' + buildWhatsAppUrl(phone, "Assalamualaikum, " + (order.name || "") + ".\\n\\nLink jejak: " + trackUrl(order.id) + "\\n\\nKak Nur") + '" target="_blank" rel="noopener">Hantar link jejak</a>' +
+        '<button type="button" class="btn-dark" id="openReceipt" style="width:100%;margin-top:8px">Jana resit</button>' +
+        '<button type="button" class="btn btn-danger" id="delOrder" style="width:100%;margin-top:8px">' + t("delete") + "</button>";
+      openUiSheet("detailSheet");
+      hydrateProofThumbs(document.getElementById("detailBody"));
+    }
+
+    document.getElementById("app").addEventListener("click", (e) => {
+      const go = e.target.closest("[data-go]");
+      if (go) { showView(go.getAttribute("data-go")); return; }
+      const open = e.target.closest("[data-open]");
+      if (open) { openDetail(open.getAttribute("data-open")); return; }
+      if (e.target.id === "calPrev") { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); return; }
+      if (e.target.id === "calNext") { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); return; }
+      const iso = e.target.closest("[data-iso]");
+      if (iso) { calSelected = iso.getAttribute("data-iso"); renderCalendar(); return; }
+    });
+
+    document.getElementById("detailBody").addEventListener("click", async (e) => {
+      const order = DataAPI.getOrder(openOrderId); if (!order) return;
+      const viewP = e.target.closest("[data-view-proof]");
+      if (viewP) { openProofViewer(viewP.getAttribute("data-view-proof")); return; }
+      const dlP = e.target.closest("[data-dl-proof]");
+      if (dlP) { downloadProof(dlP.getAttribute("data-dl-proof")); return; }
+      const delP = e.target.closest("[data-del-proof]");
+      if (delP) {
+        const pid = delP.getAttribute("data-del-proof");
+        askConfirm(t("proofTitle"), (t("delete") + "?"), t("delete"), async () => {
+          await DataAPI.deleteProof(order.id, pid);
+          openDetail(order.id); showView(view);
+        });
+        return;
+      }
+      if (e.target.id === "confirmProof" || e.target.closest("#confirmProof")) {
+        const amt = orderBalance(order);
+        await DataAPI.reviewProofs(order.id, "accept");
+        const fresh = DataAPI.getOrder(order.id) || order;
+        if (!DataAPI.live() && fresh) {
+          fresh.payments = fresh.payments || [];
+          if (amt > 0) fresh.payments.push({ amount: amt, method: "bukti", at: new Date().toISOString() });
+          fresh.paid = true;
+          if (fresh.status === "proof_submitted" || fresh.status === "awaiting_payment") await setStatus(fresh, "payment_confirmed");
+          else DataAPI.upsertOrder(fresh);
+        }
+        openDetail((fresh && fresh.id) || order.id); showView(view); return;
+      }
+      if (e.target.id === "rejectProof" || e.target.closest("#rejectProof")) {
+        document.getElementById("rejectTitle").textContent = t("proofRejectTitle");
+        document.getElementById("rejectHint").textContent = t("proofRejectHint");
+        document.getElementById("rejectReason").value = "";
+        document.getElementById("rejectModal").classList.add("open");
+        return;
+      }
+      const st = e.target.closest("[data-stage]");
+      if (st) { await setStatus(order, st.getAttribute("data-stage")); openDetail(order.id); showView(view); return; }
+      if (e.target.id === "saveFee" || e.target.closest("#saveFee")) {
+        const fee = Number(document.getElementById("feeEdit").value || 0);
+        await setStatus(order, order.status, fee);
+        openDetail(order.id); showView(view); return;
+      }
+      if (e.target.id === "acceptPay" || e.target.closest("#acceptPay")) {
+        if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
+          await DataAPI.confirmPayment(order);
+        } else {
+          const amt = orderBalance(order);
+          order.payments = order.payments || [];
+          order.payments.push({ amount: amt, method: "duitnow", at: new Date().toISOString() });
+          order.paid = true;
+          if (order.status === "awaiting_payment") await setStatus(order, "payment_confirmed");
+          else DataAPI.upsertOrder(order);
+        }
+        openDetail(order.id); showView(view); return;
+      }
+      if (e.target.id === "openReceipt") { closeUiSheets(); showView("receipt", order.id); return; }
+      if (e.target.id === "delOrder") {
+        askConfirm("Padam pesanan?", (order.name || order.id) + " akan dipadam.", t("delete"), async () => {
+          await DataAPI.deleteOrder(order.id); closeUiSheets(); showView("orders");
+        });
+      }
+    });
+
+    document.getElementById("app").addEventListener("submit", (e) => {
+      if (e.target.id !== "manualForm") return;
+      e.preventDefault();
+      const name = val("mName"), phone = val("mPhone");
+      if (!name || !phone) { document.getElementById("addErr").textContent = "Nama dan telefon wajib."; document.getElementById("addErr").classList.add("show"); return; }
+      saveNewOrder({
+        name: name, phone: phone, type: val("mType"), address: val("mAddr"),
+        date: val("mDate"), slot: val("mSlot"),
+        deliveryFee: val("mType") === "delivery" ? Number(val("mFee") || 0) : 0,
+        items: [{ id: "note", name: val("mNote") || "Pesanan manual", qty: 1, price: 0, opts: {}, note: "" }]
+      });
+    });
+    document.getElementById("app").addEventListener("click", (e) => {
+      if (e.target.id === "parseWa") {
+        const parsed = parseOrderMessage(document.getElementById("waPaste").value);
+        if (!parsed) { alert("Tidak dapat baca mesej."); return; }
+        saveNewOrder(parsed);
+      }
+    });
+
+    function renderMenuPage() {
+      const menu = S().menu;
+      const byCat = {};
+      menu.forEach((m) => { (byCat[m.category] = byCat[m.category] || []).push(m); });
+      let html = '<div class="list-head"><h2>' + t("menuPrices") + '</h2><button type="button" class="btn-primary" id="addMenuBtn">' + icon("plus", 16) + " " + t("addMenu") + "</button></div>" +
+        '<p class="hint" style="padding:0 16px 8px">Tekan item untuk edit. Harga & menu boleh diubah tanpa sunting kod.</p>';
+      Object.keys(byCat).forEach((cat) => {
+        html += '<div class="group-h">' + (cat === "grill" ? t("grill") : t("setDaily")) + "</div>";
+        html += byCat[cat].map((m) =>
+          '<button type="button" class="mh-row" data-edit-menu="' + m.id + '">' +
+          '<span class="icon-tile sm tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 20) + "</span>" +
+          "<div><div class='nm'>" + escapeHtml(m.name) + "</div><div class='pills'><span class='spill " + (m.active === false ? "warn" : "ok") + "'>" + (m.active === false ? t("hidden") : t("inCatalog")) + "</span></div></div>" +
+          "<div class='amt'>" + money(m.price) + "</div></button>" +
+          (String(editingMenuId) === String(m.id) ? '<div class="card" style="margin:0 14px 10px">' + menuEditForm(m) + "</div>" : "")
+        ).join("");
+      });
+      document.getElementById("view-menu").innerHTML = html;
+    }
+    function menuEditForm(m) {
+      return '<label>Nama</label><input class="field" id="emName" value="' + escapeHtml(m.name) + '" />' +
+        '<label>Harga (RM)</label><input class="field" id="emPrice" type="number" value="' + m.price + '" />' +
+        '<label>Kategori</label><input class="field" id="emCat" value="' + escapeHtml(m.category || "set") + '" />' +
+        '<label>Penerangan</label><input class="field" id="emDesc" value="' + escapeHtml(m.desc || "") + '" />' +
+        '<label>Protein</label><input class="field" id="emProt" value="' + escapeHtml(m.protein || "") + '" />' +
+        '<label>Foto</label><input class="field" id="emPhoto" type="file" accept="image/*" />' +
+        '<label><input type="checkbox" id="emNB"' + (m.hasNB ? " checked" : "") + '> Pilihan nasi/bubur</label>' +
+        '<label><input type="checkbox" id="emCook"' + (m.hasCook ? " checked" : "") + '> Pilihan cara masak</label>' +
+        '<label><input type="checkbox" id="emSayur"' + (m.hasSayur ? " checked" : "") + '> Pilihan sayur</label>' +
+        '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
+        '<button type="button" class="btn-primary" data-save-menu="' + m.id + '">' + t("save") + "</button>" +
+        '<button type="button" class="btn-ghost" data-toggle-menu="' + m.id + '">' + (m.active === false ? "Aktifkan" : "Nyahaktif") + "</button>" +
+        '<button type="button" class="btn-danger" data-del-menu="' + m.id + '">' + t("delete") + "</button></div>";
+    }
+
+    function renderReceipts() {
+      const list = DataAPI.listOrders().filter((o) => o.receiptNo);
+      document.getElementById("view-receipts").innerHTML =
+        '<div class="list-head"><h2>' + t("receipts") + "</h2></div>" +
+        '<p class="hint" style="padding:0 16px 8px">' + t("receiptIntro") + "</p>" +
+        (list.length ? list.map((o) => {
+          const method = (o.payments && o.payments[0] && o.payments[0].method === "bank") ? t("bankTransfer") : t("duitnow");
+          const mCls = method.indexOf("bank") >= 0 || method.indexOf("Pindahan") >= 0 ? "info" : "amber";
+          return '<button type="button" class="rc-row" data-rec="' + o.id + '">' +
+            iconTile("receipt", "blue", 20) +
+            "<div><div class='nm'>" + escapeHtml(o.name || "") + "</div>" +
+            '<div class="ometa">' + escapeHtml(o.receiptNo) + (primaryDate(o) ? " · " + formatDateMy(primaryDate(o)) : "") + "</div>" +
+            '<div class="pills"><span class="spill ' + mCls + '">' + method + "</span>" +
+            (paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>" : '<span class="spill warn">' + t("unpaid") + "</span>") +
+            "</div></div><div class='amt'>" + money(orderTotal(o)) + "</div></button>";
+        }).join("") : '<p class="hint" style="padding:16px">Tiada resit lagi.</p>');
+    }
+
+    function renderCustomers() {
+      const list = DataAPI.listCustomers();
+      document.getElementById("view-customers").innerHTML =
+        '<div class="list-head"><h2>' + t("customers") + "</h2></div>" +
+        (list.length ? list.map((c, i) =>
+          '<div class="card" style="margin-bottom:8px"><strong>' + escapeHtml(c.name || "") + "</strong><br><span class='hint'>" + escapeHtml(c.phone || "") + " · " + escapeHtml(c.address || "") + "</span>" +
+          '<div style="margin-top:8px"><button type="button" class="btn-danger" data-del-cust="' + i + '">' + t("delete") + "</button></div></div>"
+        ).join("") : '<p class="hint">Belum ada pelanggan tersimpan.</p>');
+    }
+
+    function field(id, label, val, type) {
+      return "<label for='" + id + "'>" + label + "</label><input class='field' id='" + id + "' type='" + (type || "text") + "' value='" + escapeHtml(val == null ? "" : String(val)) + "' />";
+    }
+    function renderSettings() {
+      const s = S(), pay = s.payment;
+      document.getElementById("view-settings").innerHTML =
+        '<div class="list-head"><h2>' + t("settings") + "</h2></div>" +
+        '<div class="card" id="bizForm">' +
+        field("cafeName", "Nama kafe", s.cafeName) +
+        field("title", "Tajuk", s.title) +
+        field("tagline", "Tagline", s.tagline) +
+        field("location", "Lokasi", s.location) +
+        field("contactName", "Nama kenalan", s.contactName) +
+        field("whatsappDisplay", "WhatsApp (paparan)", s.whatsappDisplay) +
+        field("whatsappNumber", "WhatsApp (wa.me, 60…)", s.whatsappNumber) +
+        field("tiktok", "TikTok", s.tiktok) +
+        field("hoursNote", "Waktu operasi", s.hoursNote) +
+        field("lastOrderNote", "Nota order", s.lastOrderNote) +
+        field("deliveryNote", "Nota delivery", s.deliveryNote || "") +
+        field("deliveryBy", "Penghantaran", s.deliveryBy) +
+        '<button type="button" class="btn-primary" data-save-biz style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">Harga</div><div class="card">' +
+        field("packagePrice", "Harga pakej / hari (RM)", s.packagePrice, "number") +
+        field("defaultDeliveryFee", "Caj hantar lalai (RM, cadangan — isi jumlah sebenar pada setiap pesanan)", s.defaultDeliveryFee != null ? s.defaultDeliveryFee : s.lalamoveRate || 0, "number") +
+        '<p class="hint">Delivery Lalamove, caj mengikut kawasan. Bukan caj tetap sehari.</p>' +
+        '<button type="button" class="btn-primary" data-save-price style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">Bayaran</div><div class="card">' +
+        field("bank", "Bank", pay.bank) + field("accountNo", "No. akaun", pay.accountNo) +
+        field("accountName", "Nama akaun", pay.accountName) + field("regNo", "No. pendaftaran", pay.regNo) +
+        '<label>Logo</label><input class="field" id="logoFile" type="file" accept="image/*" />' +
+        (s.logo ? '<img src="' + s.logo + '" alt="" style="width:80px;margin:8px 0;display:block">' : "") +
+        '<label>Gambar kad QR DuitNow</label><input class="field" id="qrFile" type="file" accept="image/*" />' +
+        '<p class="hint">Paparan QR pada skrin bayaran. Boleh ganti bila-bila masa.</p>' +
+        (pay.qrCard || pay.qrImage ? '<img class="pay-qr" src="' + (pay.qrCard || pay.qrImage) + '" alt="QR DuitNow" style="max-width:180px;margin:8px auto;display:block">' : "") +
+        '<label>Gambar QR sahaja (untuk muat turun)</label><input class="field" id="qrOnlyFile" type="file" accept="image/*" />' +
+        (pay.qrImage ? '<img class="pay-qr" src="' + pay.qrImage + '" alt="QR" style="max-width:140px;margin:8px auto;display:block">' : "") +
+        '<label>Gambar kad akaun bank</label><input class="field" id="bankFile" type="file" accept="image/*" />' +
+        '<p class="hint">Paparan no. akaun Maybank. Boleh ganti bila-bila masa.</p>' +
+        (pay.bankCard ? '<img class="pay-bank" src="' + pay.bankCard + '" alt="Akaun bank" style="max-width:180px;margin:8px auto;display:block">' : "") +
+        '<button type="button" class="btn-primary" data-save-pay style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">Pilihan masakan</div><div class="card">' +
+        '<label>Nasi / Bubur (koma)</label><input class="field" id="optNb" value="' + escapeHtml((s.options.nb.keys || []).join(", ")) + '" />' +
+        '<label>Sayur</label><input class="field" id="optSayur" value="' + escapeHtml((s.options.sayur.keys || []).join(", ")) + '" />' +
+        '<label>Cara masak ayam</label><input class="field" id="optAyam" value="' + escapeHtml((s.options.cookAyam.keys || []).join(", ")) + '" />' +
+        '<label>Cara masak ikan</label><input class="field" id="optIkan" value="' + escapeHtml((s.options.cookIkan.keys || []).join(", ")) + '" />' +
+        '<button type="button" class="btn-primary" data-save-opt style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">PIN</div><div class="card">' +
+        '<label>PIN baru</label><input class="field" id="newPin" type="password" inputmode="numeric" />' +
+        '<button type="button" class="btn-primary" data-save-pin style="width:100%;margin-top:10px">Tukar PIN</button></div>' +
+        '<div class="sec-h" style="padding-left:0">Sandaran</div><div class="card">' +
+        '<button type="button" class="btn-dark" id="exportJson" style="width:100%">Eksport JSON</button>' +
+        '<label>Import JSON</label><input class="field" id="importJson" type="file" accept="application/json,.json" />' +
+        '<p class="hint">Data kekal pada telefon ini sahaja (localStorage).</p></div>';
+    }
+
+    function readFileAsData(file, max) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const c = document.createElement("canvas");
+          const scale = Math.min(1, (max || 800) / Math.max(img.width, img.height));
+          c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL("image/jpeg", 0.85));
+        };
+        img.onerror = reject; img.src = url;
+      });
+    }
+    function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
+
+    document.getElementById("app").addEventListener("click", async (e) => {
+      const rec = e.target.closest("[data-rec]");
+      if (rec) { showView("receipt", rec.getAttribute("data-rec")); return; }
+      if (e.target.matches("[data-save-biz]")) {
+        saveSettings({
+          cafeName: val("cafeName"), title: val("title"), tagline: val("tagline"), location: val("location"),
+          contactName: val("contactName"), whatsappDisplay: val("whatsappDisplay"), whatsappNumber: val("whatsappNumber"),
+          tiktok: val("tiktok"), hoursNote: val("hoursNote"), lastOrderNote: val("lastOrderNote"),
+          deliveryNote: val("deliveryNote"), deliveryBy: val("deliveryBy")
+        });
+        alert("Disimpan."); showView("settings");
+      }
+      if (e.target.matches("[data-save-price]")) {
+        const fee = Number(val("defaultDeliveryFee")) || 0;
+        saveSettings({ packagePrice: Number(val("packagePrice")) || 0, defaultDeliveryFee: fee, lalamoveRate: fee });
+        alert("Harga disimpan.");
+      }
+      if (e.target.matches("[data-save-pay]")) {
+        const payment = Object.assign({}, S().payment, { bank: val("bank"), accountNo: val("accountNo"), accountName: val("accountName"), regNo: val("regNo") });
+        const patch = { payment: payment };
+        const logoF = document.getElementById("logoFile").files[0];
+        const qrF = document.getElementById("qrFile").files[0];
+        const qrOnlyF = document.getElementById("qrOnlyFile") && document.getElementById("qrOnlyFile").files[0];
+        const bankF = document.getElementById("bankFile") && document.getElementById("bankFile").files[0];
+        if (logoF) patch.logo = await readFileAsData(logoF, 800);
+        if (qrF) { const q = await readFileAsData(qrF, 1200); payment.qrCard = q; payment.hasDuitNowQr = true; if (!qrOnlyF) payment.qrImage = q; }
+        if (qrOnlyF) { payment.qrImage = await readFileAsData(qrOnlyF, 1200); payment.hasDuitNowQr = true; }
+        if (bankF) payment.bankCard = await readFileAsData(bankF, 1200);
+        saveSettings(patch);
+        document.getElementById("drawerLogo").src = S().logo || "logo.png";
+        alert("Disimpan."); showView("settings");
+      }
+      if (e.target.matches("[data-save-opt]")) {
+        const split = (id) => val(id).split(",").map((x) => x.trim()).filter(Boolean);
+        const opt = S().options;
+        saveSettings({ options: {
+          nb: Object.assign({}, opt.nb, { keys: split("optNb"), defaults: split("optNb")[0] }),
+          sayur: Object.assign({}, opt.sayur, { keys: split("optSayur"), defaults: split("optSayur")[0] }),
+          cookAyam: Object.assign({}, opt.cookAyam, { keys: split("optAyam"), defaults: split("optAyam")[0] }),
+          cookIkan: Object.assign({}, opt.cookIkan, { keys: split("optIkan"), defaults: split("optIkan")[0] })
+        }});
+        alert("Pilihan disimpan.");
+      }
+      if (e.target.matches("[data-save-pin]")) {
+        const pinv = document.getElementById("newPin").value.trim();
+        if (pinv.length < 4) { alert("PIN sekurang-kurangnya 4 digit."); return; }
+        saveSettings({ ownerPin: pinv, ownerPinIsPlaceholder: false });
+        alert("PIN dikemaskini.");
+      }
+      const em = e.target.closest("[data-edit-menu]");
+      if (em && !e.target.closest("[data-save-menu],[data-del-menu],[data-toggle-menu]")) {
+        const id = em.getAttribute("data-edit-menu");
+        editingMenuId = String(editingMenuId) === String(id) ? null : id;
+        renderMenuPage(); return;
+      }
+      if (e.target.id === "addMenuBtn") {
+        const menu = S().menu.slice();
+        const nid = Math.max.apply(null, menu.map((m) => Number(m.id) || 0)) + 1;
+        menu.push({ id: nid, name: "Item baru", price: 0, emoji: "🍽️", category: "set", protein: "ayam", desc: "", hasNB: true, hasCook: true, hasSayur: true, active: true });
+        saveSettings({ menu: menu }); editingMenuId = nid; renderMenuPage(); return;
+      }
+      const tm = e.target.closest("[data-toggle-menu]");
+      if (tm) {
+        const menu = S().menu.map((m) => String(m.id) === tm.getAttribute("data-toggle-menu") ? Object.assign({}, m, { active: m.active === false }) : m);
+        saveSettings({ menu: menu }); renderMenuPage(); return;
+      }
+      const dm = e.target.closest("[data-del-menu]");
+      if (dm) {
+        const id = dm.getAttribute("data-del-menu");
+        const item = S().menu.find((m) => String(m.id) === id);
+        askConfirm("Padam item menu?", (item && item.name) + " akan dibuang.", t("delete"), () => {
+          saveSettings({ menu: S().menu.filter((m) => String(m.id) !== id) }); editingMenuId = null; renderMenuPage();
+        }); return;
+      }
+      const sm = e.target.closest("[data-save-menu]");
+      if (sm) {
+        const id = sm.getAttribute("data-save-menu");
+        const menu = S().menu.slice();
+        const i = menu.findIndex((m) => String(m.id) === id);
+        if (i < 0) return;
+        const patch = {
+          name: val("emName"), price: Number(val("emPrice")) || 0, category: val("emCat"), desc: val("emDesc"), protein: val("emProt"),
+          hasNB: document.getElementById("emNB").checked, hasCook: document.getElementById("emCook").checked, hasSayur: document.getElementById("emSayur").checked
+        };
+        const ph = document.getElementById("emPhoto").files[0];
+        if (ph) patch.photo = await readFileAsData(ph, 800);
+        menu[i] = Object.assign({}, menu[i], patch);
+        saveSettings({ menu: menu }); editingMenuId = null; renderMenuPage(); return;
+      }
+      const dc = e.target.closest("[data-del-cust]");
+      if (dc) {
+        const i = +dc.getAttribute("data-del-cust");
+        const list = DataAPI.listCustomers();
+        askConfirm("Padam pelanggan?", (list[i] && list[i].name) || "", t("delete"), () => {
+          list.splice(i, 1); DataAPI.saveCustomers(list); renderCustomers();
+        });
+      }
+      if (e.target.id === "exportJson") {
+        const blob = new Blob([JSON.stringify(DataAPI.exportAll(), null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "selera-lemuni-backup.json"; a.click();
+      }
+    });
+    document.getElementById("app").addEventListener("change", (e) => {
+      if (e.target.id === "importJson" && e.target.files[0]) {
+        const f = e.target.files[0];
+        askConfirm("Import sandaran?", "Data sedia ada akan diganti.", "Import", () => {
+          const r = new FileReader();
+          r.onload = () => { try { DataAPI.importAll(JSON.parse(r.result)); alert("Import berjaya."); renderSettings(); } catch (err) { alert("Fail tidak sah."); } };
+          r.readAsText(f);
+        });
+      }
+    });
+
+    function receiptLines(order) {
+      const s = S();
+      const lines = [];
+      if (order.mode === "package") {
+        (order.days || []).forEach((d) => lines.push({ menu: packageDayLabel(d), qty: 1, unit: s.packagePrice, total: s.packagePrice }));
+      } else {
+        (order.items || []).forEach((l) => {
+          const label = (l.name || "") + (optsText(l.opts, menuById(l.id)) ? " — " + optsText(l.opts, menuById(l.id)) : "");
+          lines.push({ menu: label, qty: l.qty, unit: l.price, total: lineTotal(l) });
+        });
+      }
+      const lala = lalamoveTotal(order);
+      if (lala > 0) lines.push({ menu: "LALAMOVE (mengikut kawasan)", qty: 1, unit: lala, total: lala });
+      return lines;
+    }
+    function renderReceipt(id) {
+      const order = DataAPI.getOrder(id);
+      const el = document.getElementById("view-receipt");
+      if (!order) { el.innerHTML = '<p class="hint">Pesanan tidak dijumpai.</p>'; return; }
+      const s = S(), pay = s.payment, lines = receiptLines(order);
+      const sub = orderTotal(order);
+      const dates = orderDates(order);
+      const dayDate = dates.length ? shortDateMy(dates[0]) + (dates.length > 1 ? " – " + shortDateMy(dates[dates.length - 1]) : "") : shortDateMy(todayISO());
+      const rows = lines.map((l) => "<tr><td>" + escapeHtml(String(l.menu)) + '</td><td class="num">' + escapeHtml(String(l.qty)) + '</td><td class="num">' + money(l.unit) + '</td><td class="num">' + money(l.total) + "</td></tr>").join("");
+      const shareText = "Resit " + (order.receiptNo || "") + " — " + s.cafeName + "\n" + (order.name || "") + "\nJumlah: " + money(sub);
+      el.innerHTML = '<div class="no-print" style="padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn-ghost" id="backRec">← ' + t("orders") + "</button>" +
+        '<button type="button" class="btn-dark" id="dlPng">Muat turun PNG</button>' +
+        '<button type="button" class="btn-ghost" id="dlPdf">Cetak / PDF</button>' +
+        '<a class="btn-wa" href="' + buildWhatsAppUrl(order.phone, shareText) + '" target="_blank" rel="noopener" style="width:auto;margin:0">Kongsi di WhatsApp</a></div>' +
+        '<div class="receipt-paper" id="receiptPaper">' +
+        '<img class="r-logo" src="' + (s.logo || "logo.png") + '" alt="" />' +
+        '<div style="display:flex;justify-content:flex-end"><div class="r-title">Receipt</div></div>' +
+        '<div class="receipt-grid"><div><h4>BILLED TO:</h4><p>' + escapeHtml(order.name || "") + "<br>" +
+        escapeHtml(order.address || s.location) + "<br>" + escapeHtml(order.phone || "") + "</p></div>" +
+        "<div><h4>RECEIPT :</h4><p>NO. " + escapeHtml(order.receiptNo || "—") + "</p><h4 style='margin-top:8px'>DAY/DATE:</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
+        '<table class="r-table"><thead><tr><th>MENU</th><th class="num">QTY</th><th class="num">UNIT PRICE</th><th class="num">TOTAL</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+        '<div class="r-foot"><div><h4>PAYABLE TO:</h4><p>Bank ' + escapeHtml(pay.bank) + '<br><span class="pay-acc">Account ' + escapeHtml(pay.accountNo) + "</span><br>" +
+        escapeHtml(pay.accountName) + "<br>Com.Reg.No " + escapeHtml(pay.regNo) + "</p></div>" +
+        '<div class="r-tot"><span>SUBTOTAL</span><span>' + money(sub) + "</span><span>TAX</span><span>-</span><span class='grand'>TOTAL</span><span class='grand'>" + money(sub) + "</span></div></div>" +
+        '<div class="r-pay-imgs"><img src="' + (pay.qrCard || pay.qrImage || "duitnow-card.png") + '" alt="QR DuitNow" /></div></div>';
+      document.getElementById("backRec").onclick = () => showView("receipts");
+      document.getElementById("dlPdf").onclick = () => window.print();
+      document.getElementById("dlPng").onclick = async () => {
+        const paper = document.getElementById("receiptPaper");
+        try {
+          if (!window.html2canvas) {
+            await new Promise((resolve, reject) => {
+              const sc = document.createElement("script");
+              sc.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
+              sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc);
+            });
+          }
+          const canvas = await html2canvas(paper, { backgroundColor: "#ffffff", scale: 2, useCORS: true });
+          const a = document.createElement("a"); a.href = canvas.toDataURL("image/png"); a.download = "resit-selera-lemuni.png"; a.click();
+        } catch (err) { window.print(); }
+      };
+    }
+
+    DataAPI.init().then(async (mode) => {
+      if (mode === "mcore") {
+        showAuthForm();
+        const sess = await DataAPI.restoreSession();
+        if (sess) {
+          try { await DataAPI.refreshOrders(); } catch (e) {}
+          unlock();
+        }
+      } else if (sessionStorage.getItem("sl-owner-ok") === "1") {
+        unlock();
+      }
+    }).catch(() => {
+      if (sessionStorage.getItem("sl-owner-ok") === "1") unlock();
+    });
+  </script>
+</body>
+</html>

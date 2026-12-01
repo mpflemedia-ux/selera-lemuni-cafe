@@ -1,0 +1,7 @@
+ref-satehaus/
+screenshots/
+migrations/
+*-source.*
+*-old.*
+*.pyc
+.DS_Store

@@ -1,0 +1,633 @@
+/* ============================================================
+   TETAPAN KAFE — edit di fail ini sahaja
+   Digunakan oleh menu pelanggan (index.html) dan app pemilik (owner.html)
+
+   Sumber data:
+   - Menu, waktu, lokasi, TikTok, WhatsApp: poster menu Mike
+   - Bayaran / QR: poster bayaran Mike
+   - No. akaun disahkan: 5521 8962 9198 (Maybank Bhd, dari resit)
+   ============================================================ */
+const CONFIG = {
+  cafeName: "Selera Lemuni Cafe",
+  title: "Makanan Berpantang by Selera Lemuni Cafe",
+  tagline: "Makanan Berpantang",
+  currency: "RM",
+  location: "Sungai Petani, Kedah",
+  deliveryBy: "Lalamove",
+  contactName: "Kak Nur",
+  tiktok: "@seleralemunicafe",
+  hoursNote: "BUKA Isnin–Jumaat, 9.00 pagi–1.00 petang. TUTUP Sabtu & Ahad.",
+  lastOrderNote: "NOTA: order sehari awal untuk mengelakkan sebarang kesulitan.",
+  deliveryNote: "Delivery Lalamove, caj mengikut kawasan.",
+
+  // REAL — WhatsApp Kak Nur, 013-2030 683
+  whatsappNumber: "60132030683",
+  whatsappIsPlaceholder: false,
+  whatsappDisplay: "013-2030683",
+
+  // PLACEHOLDER — tukar PIN pemilik sebelum digunakan
+  ownerPin: "1234",
+  ownerPinIsPlaceholder: true,
+
+  /* Harga pakej — boleh diubah dalam Tetapan. Caj hantar Lalamove mengikut kawasan:
+     pemilik isi jumlah sebenar pada setiap pesanan. defaultDeliveryFee = cadangan awal (bukan caj tetap). */
+  packagePrice: 18,
+  defaultDeliveryFee: 0,
+  lalamoveRate: 0,
+  logo: "logo.png",
+  qrCard: "duitnow-card.png",
+  bankCard: "bank-card.png",
+  publicBaseUrl: "https://mpflemedia-ux.github.io/selera-lemuni-cafe",
+  mcoreTenantId: "299d7a89-abe9-45bf-9368-b0a91d96b8cc",
+  ownerEmail: "seleralemunicafe@gmail.com",
+  /* Anon key is public by design. Never put the service role key in this app. */
+  supabase: {
+    url: "https://wjqhhnjlgoigoagsnsen.supabase.co",
+    anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndqcWhobmpsZ29pZ29hZ3Nuc2VuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3OTU1NTMsImV4cCI6MjA5NTM3MTU1M30.FWLOZEV47hg5H5b4XKU1Wbiutv8Z3GbagS-aLbHmhaw",
+    publicToken: "f64a25a2c0f998b22c9e973e9d22d06c51bc5ccfeed1800e"
+  },
+
+  /* Bayaran disahkan dari resit Mike: Maybank Bhd 5521 8962 9198. */
+  payment: {
+    isPlaceholder: false,
+    bank: "Maybank Bhd",
+    accountNo: "5521 8962 9198",
+    accountName: "Selera Lemuni Cafe",
+    regNo: "PG0578768-X",
+    qrImage: "duitnow-qr.png",
+    qrCard: "duitnow-card.png",
+    bankCard: "bank-card.png",
+    hasDuitNowQr: true
+  },
+
+  storage: {
+    cart: "selera-lemuni-cart",
+    orders: "selera-lemuni-orders",
+    settings: "selera-lemuni-settings",
+    customers: "selera-lemuni-customers"
+  },
+
+  /* Perkhidmatan makan tengahari sahaja (9:00–1:00). */
+  slots: [
+    { id: "0910", label: "9:00 – 10:00 pagi" },
+    { id: "1011", label: "10:00 – 11:00 pagi" },
+    { id: "1112", label: "11:00 pagi – 12:00 tengahari" },
+    { id: "1213", label: "12:00 – 1:00 petang" }
+  ],
+
+  orderTypes: [
+    { id: "pickup", label: "Ambil sendiri" },
+    { id: "delivery", label: "Delivery (Lalamove)" }
+  ],
+
+  options: {
+    nb: { label: "Nasi / Bubur", keys: ["Nasi Putih", "Bubur"], defaults: "Nasi Putih" },
+    sayur: { label: "Sayur", keys: ["Sayur Sawi", "Sayur Campur"], defaults: "Sayur Sawi" },
+    cookAyam: { label: "Cara masak", keys: ["Bakar", "Sup Ayam", "Stim Halia", "Masak Halia", "Masak Lada Hitam"], defaults: "Bakar" },
+    cookIkan: { label: "Cara masak", keys: ["Bakar", "Stim Halia", "Stim Limau", "Stim Lemon", "Masak Asam", "Masak Lada Hitam", "Singgang (Putih)", "Pindang (Kuning)"], defaults: "Bakar" }
+  },
+
+  packageProteins: [
+    { id: "ayam", name: "Ayam", cookGroup: "cookAyam" },
+    { id: "siakap", name: "Ikan Siakap", cookGroup: "cookIkan" },
+    { id: "tenggiri", name: "Ikan Tenggiri", cookGroup: "cookIkan" },
+    { id: "merah", name: "Ikan Merah", cookGroup: "cookIkan" },
+    { id: "salmon", name: "Ikan Salmon", cookGroup: "cookIkan" }
+  ],
+
+  categories: [
+    { id: "semua", name: "Semua", emoji: "✨" },
+    { id: "set", name: "Set Harian", emoji: "🍚" },
+    { id: "grill", name: "Grill", emoji: "🥗" }
+  ],
+
+  /* Menu sebenar dari poster Mike. Buah oren termasuk dalam setiap set. */
+  menu: [
+    { id: 1, code: "SLC-SET-01", name: "Nasi Putih/Bubur + Ayam", price: 12, emoji: "🍗", category: "set", protein: "ayam", desc: "Set harian ayam. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 2, code: "SLC-SET-02", name: "Nasi Putih/Bubur + Ikan Siakap", price: 15, emoji: "🐟", category: "set", protein: "ikan", desc: "Set harian ikan siakap. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 3, code: "SLC-SET-03", name: "Nasi Putih/Bubur + Ikan Tenggiri", price: 20, emoji: "🐠", category: "set", protein: "ikan", desc: "Set harian ikan tenggiri. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 4, code: "SLC-SET-04", name: "Nasi Putih/Bubur + Ikan Merah", price: 25, emoji: "🐡", category: "set", protein: "ikan", desc: "Set harian ikan merah. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 5, code: "SLC-SET-05", name: "Nasi Putih/Bubur + Ikan Salmon", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "Set harian ikan salmon. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 6, code: "SLC-GRILL-01", name: "Butter Rice + Chicken Grilled", price: 15, emoji: "🥗", category: "grill", protein: "grill", desc: "Nasi butter dengan ayam grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false },
+    { id: 7, code: "SLC-GRILL-02", name: "Butter Rice + Salmon Grilled", price: 28, emoji: "🍣", category: "grill", protein: "grill", desc: "Nasi butter dengan salmon grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false }
+  ]
+};
+
+const STATUSES = [
+  { id: "awaiting_payment", label: "Menunggu Bayaran", emoji: "💳" },
+  { id: "proof_submitted", label: "Menunggu Pengesahan", emoji: "📄" },
+  { id: "payment_confirmed", label: "Bayaran Disahkan", emoji: "✅" },
+  { id: "in_calendar", label: "Dalam Kalendar", emoji: "📅" },
+  { id: "cooking", label: "Sedang Dimasak", emoji: "👩‍🍳" },
+  { id: "ready", label: "Siap", emoji: "🍱" },
+  { id: "rider_booked", label: "Rider Ditempah", emoji: "📲" },
+  { id: "rider_collect", label: "Rider Ambil", emoji: "🛵" },
+  { id: "on_the_way", label: "Dalam Perjalanan", emoji: "🛣️" },
+  { id: "done", label: "Selesai", emoji: "🏡" }
+];
+
+const STATUS_FLOW = {
+  delivery: ["awaiting_payment", "proof_submitted", "payment_confirmed", "in_calendar", "cooking", "ready", "rider_booked", "rider_collect", "on_the_way", "done"],
+  pickup: ["awaiting_payment", "proof_submitted", "payment_confirmed", "in_calendar", "cooking", "ready", "done"]
+};
+
+function money(n) {
+  return "RM " + Number(n).toFixed(2);
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function menuById(id) {
+  return CONFIG.menu.find((m) => String(m.id) === String(id));
+}
+
+function cookOptionsFor(item) {
+  if (!item || !item.hasCook) return null;
+  return item.protein === "ayam" ? CONFIG.options.cookAyam : CONFIG.options.cookIkan;
+}
+
+function slotById(id) {
+  return CONFIG.slots.find((s) => s.id === id);
+}
+
+function orderTypeLabel(id) {
+  const t = CONFIG.orderTypes.find((x) => x.id === id);
+  return t ? t.label : id;
+}
+
+function statusMeta(id) {
+  return STATUSES.find((s) => s.id === id) || { id, label: id, emoji: "" };
+}
+
+function includedSides(item) {
+  if (!item) return "Buah oren";
+  if (item.hasSayur) return "Sayur & buah oren";
+  return "Buah oren";
+}
+
+function optsText(opts, item) {
+  if (!opts) return item ? includedSides(item) : "";
+  if (typeof opts === "string") {
+    const base = opts.trim();
+    const extra = item ? includedSides(item) : "";
+    if (!base) return extra;
+    if (extra && base.toLowerCase().indexOf("buah") === -1) return base + ", " + extra;
+    return base;
+  }
+  const parts = [opts.nb, opts.cook, opts.sayur].filter(Boolean);
+  const extra = item ? includedSides(item) : "Buah oren";
+  if (extra) parts.push(extra);
+  return parts.join(", ");
+}
+
+function lineTotal(line) {
+  const item = menuById(line.id);
+  const price = line.price != null ? line.price : (item ? item.price : 0);
+  return price * (line.qty || 0);
+}
+
+function cartTotal(lines) {
+  return (lines || []).reduce((s, l) => s + lineTotal(l), 0);
+}
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+function toISODate(d) {
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+
+function parseISODate(iso) {
+  const [y, m, d] = (iso || "").split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function formatDateMy(iso) {
+  if (!iso) return "";
+  const dt = parseISODate(iso);
+  const days = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+  return days[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
+}
+
+function todayISO(now) {
+  return toISODate(now || new Date());
+}
+
+/* Tutup Sabtu & Ahad. Order sehari awal: tarikh hidangan mestilah selepas hari ini. */
+function lunchCutoff(iso) {
+  const d = parseISODate(iso);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 20, 0, 0, 0);
+}
+
+function isSunday(iso) {
+  return parseISODate(iso).getDay() === 0;
+}
+
+function isClosedDay(iso) {
+  const day = parseISODate(iso).getDay();
+  return day === 0 || day === 6;
+}
+
+function isDateOrderable(iso, now) {
+  now = now || new Date();
+  if (!iso) return false;
+  if (isClosedDay(iso)) return false;
+  if (iso <= todayISO(now)) return false;
+  return true;
+}
+
+function firstOrderableDate(now) {
+  now = now || new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let i = 0; i < 21; i++) {
+    const iso = toISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i));
+    if (isDateOrderable(iso, now)) return iso;
+  }
+  return "";
+}
+
+function upcomingOrderableDates(count, now) {
+  now = now || new Date();
+  const out = [];
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let i = 0; i < 42 && out.length < (count || 14); i++) {
+    const iso = toISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i));
+    if (isDateOrderable(iso, now)) out.push(iso);
+  }
+  return out;
+}
+
+function buildOrderMessage(order) {
+  const slot = slotById(order.slot);
+  const lines = [];
+  lines.push("*Pesanan baru*");
+  lines.push(CONFIG.title);
+  lines.push("");
+  lines.push("Nama: " + (order.name || ""));
+  lines.push("Telefon: " + (order.phone || ""));
+  lines.push("Jenis: " + orderTypeLabel(order.type));
+  if (order.type === "delivery") lines.push("Alamat: " + (order.address || ""));
+  if (order.date) lines.push("Tarikh: " + formatDateMy(order.date) + " (" + order.date + ")");
+  if (slot) lines.push("Waktu: " + slot.label);
+  lines.push("");
+  lines.push("----------------");
+  (order.items || []).forEach((l) => {
+    const item = menuById(l.id);
+    const name = l.name || (item ? item.name : "Item");
+    lines.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
+    const ot = optsText(l.opts, item || { hasSayur: false });
+    if (ot) lines.push("  " + ot);
+    const note = (l.note || "").trim();
+    if (note) lines.push("  Nota: " + note);
+  });
+  lines.push("----------------");
+  lines.push("");
+  lines.push("*Jumlah: " + money(cartTotal(order.items)) + "*");
+  lines.push("");
+  lines.push("Bayaran: pindahan Maybank / DuitNow");
+  lines.push(CONFIG.payment.bank + " " + CONFIG.payment.accountNo);
+  lines.push(CONFIG.payment.accountName + " (" + CONFIG.payment.regNo + ")");
+  lines.push("");
+  const proofs = order.proofs || [];
+  const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
+  if (nPending || proofs.length) {
+    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar / Menunggu pengesahan).");
+    lines.push("Fail tidak boleh dilampirkan melalui pautan WhatsApp ini. Sila hantar gambar slip dalam chat ini juga, sebagai sandaran.");
+  } else {
+    lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
+  }
+  return lines.join("\n");
+}
+
+function buildWhatsAppUrl(phoneOrText, textMaybe) {
+  let number, text;
+  if (textMaybe === undefined) {
+    number = CONFIG.whatsappNumber;
+    text = phoneOrText;
+  } else {
+    number = String(phoneOrText).replace(/\D/g, "");
+    if (number.startsWith("0")) number = "6" + number;
+    if (!number.startsWith("60") && number.length >= 8) number = "60" + number;
+    text = textMaybe;
+  }
+  return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
+}
+
+function parseOrderMessage(raw) {
+  const text = (raw || "").replace(/\r/g, "").trim();
+  if (!text) return null;
+  const grab = (label) => {
+    const re = new RegExp("^" + label + ":\\s*(.+)$", "im");
+    const m = text.match(re);
+    return m ? m[1].trim() : "";
+  };
+  const name = grab("Nama");
+  const phone = grab("Telefon");
+  if (!name && !phone && !/Pesanan baru/i.test(text)) return null;
+
+  let type = "pickup";
+  const jenis = grab("Jenis").toLowerCase();
+  if (jenis.includes("delivery") || jenis.includes("lalamove")) type = "delivery";
+  else if (jenis.includes("ambil") || jenis.includes("bungkus") || jenis.includes("pickup")) type = "pickup";
+
+  let date = "";
+  const dateLine = grab("Tarikh");
+  const iso = dateLine.match(/(\d{4}-\d{2}-\d{2})/);
+  if (iso) date = iso[1];
+
+  let slot = "";
+  const waktu = grab("Waktu") || grab("Sesi");
+  const foundSlot = CONFIG.slots.find((s) => waktu.indexOf(s.label.split("–")[0].trim()) !== -1 || waktu === s.label);
+  if (foundSlot) slot = foundSlot.id;
+  else {
+    const sm = waktu.match(/(\d{1,2})\s*[:.]\s*00/);
+    if (sm) {
+      const h = pad2(sm[1]);
+      const s2 = CONFIG.slots.find((s) => s.id.indexOf(h) === 0);
+      if (s2) slot = s2.id;
+    }
+  }
+
+  const items = [];
+  const itemBlock = text.split("----------------")[1] || "";
+  const itemLines = itemBlock.split("\n").map((l) => l.trim()).filter(Boolean);
+  let current = null;
+  itemLines.forEach((line) => {
+    const m = line.match(/^[•\-\*]\s*(.+?)\s+×\s+(\d+)\s+—\s+RM\s*([\d.]+)/i) ||
+              line.match(/^[•\-\*]\s*(.+?)\s+x\s+(\d+)\s+[-—]\s+RM\s*([\d.]+)/i);
+    if (m) {
+      if (current) items.push(current);
+      const menuItem = CONFIG.menu.find((it) => it.name === m[1].trim());
+      current = {
+        id: menuItem ? menuItem.id : m[1].trim(),
+        name: m[1].trim(),
+        qty: parseInt(m[2], 10),
+        price: menuItem ? menuItem.price : (parseFloat(m[3]) / parseInt(m[2], 10)),
+        opts: "",
+        note: ""
+      };
+    } else if (current && /^Nota:/i.test(line)) {
+      current.note = line.replace(/^Nota:\s*/i, "");
+    } else if (current && line && !/^\*/.test(line)) {
+      current.opts = line;
+    }
+  });
+  if (current) items.push(current);
+
+  return { name, phone, type, address: grab("Alamat"), date, slot, items };
+}
+
+function loadOrders() {
+  try {
+    const raw = localStorage.getItem(CONFIG.storage.orders);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveOrders(orders) {
+  localStorage.setItem(CONFIG.storage.orders, JSON.stringify(orders));
+}
+
+function newOrderId() {
+  return "SL" + Date.now().toString(36).toUpperCase();
+}
+
+function customerWaTemplates(order, kind, extra) {
+  extra = extra || {};
+  const name = order.name || "pelanggan";
+  const slot = slotById(order.slot);
+  const when = [order.date ? formatDateMy(order.date) : "", slot ? slot.label : ""].filter(Boolean).join(", ");
+  if (kind === "payment") {
+    return "Assalamualaikum, " + name + ".\n\nBayaran untuk pesanan di " + CONFIG.cafeName + " telah diterima. Pesanan dimasukkan ke kalendar" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "proof_rejected") {
+    const reason = extra.reason || order.proofRejectReason || "—";
+    return "Assalamualaikum, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link jejak, atau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "ready") {
+    if (order.type === "delivery") {
+      return "Assalamualaikum, " + name + ".\n\nMakanan dah siap. Rider Lalamove akan diatur sebentar lagi.\n\nTerima kasih.\nKak Nur";
+    }
+    return "Assalamualaikum, " + name + ".\n\nMakanan dah siap dan boleh diambil" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "rider") {
+    return "Assalamualaikum, " + name + ".\n\nRider Lalamove sudah dalam perjalanan menghantar pesanan.\n\nTerima kasih.\nKak Nur";
+  }
+  return "";
+}
+
+
+/* ---------- Tetapan tersimpan (owner) menggantikan nilai lalai ---------- */
+function deepMerge(base, over) {
+  if (!over || typeof over !== "object" || Array.isArray(over)) return over != null ? over : base;
+  const out = Array.isArray(base) ? base.slice() : Object.assign({}, base || {});
+  Object.keys(over).forEach((k) => {
+    if (over[k] && typeof over[k] === "object" && !Array.isArray(over[k]) && typeof out[k] === "object" && !Array.isArray(out[k])) {
+      out[k] = deepMerge(out[k], over[k]);
+    } else {
+      out[k] = over[k];
+    }
+  });
+  return out;
+}
+
+function getSettings() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {};
+  } catch (e) { saved = {}; }
+  const s = deepMerge(CONFIG, saved);
+  if (saved.menu) s.menu = saved.menu;
+  if (saved.categories) s.categories = saved.categories;
+  if (saved.slots) s.slots = saved.slots;
+  if (saved.options) s.options = deepMerge(CONFIG.options, saved.options);
+  if (saved.packageProteins) s.packageProteins = saved.packageProteins;
+  return s;
+}
+
+function saveSettings(partial) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { saved = {}; }
+  const next = deepMerge(saved, partial || {});
+  localStorage.setItem(CONFIG.storage.settings, JSON.stringify(next));
+  return getSettings();
+}
+
+function S() { return getSettings(); }
+
+function menuById(id) {
+  return S().menu.find((m) => String(m.id) === String(id));
+}
+
+function cookOptionsFor(item) {
+  if (!item || !item.hasCook) return null;
+  const opt = S().options;
+  return item.protein === "ayam" ? opt.cookAyam : opt.cookIkan;
+}
+
+function slotById(id) {
+  return S().slots.find((s) => s.id === id);
+}
+
+function orderTypeLabel(id) {
+  const t = (S().orderTypes || CONFIG.orderTypes).find((x) => x.id === id);
+  return t ? t.label : id;
+}
+
+function activeMenu() {
+  return (S().menu || []).filter((m) => m.active !== false);
+}
+
+function proteinById(id) {
+  return (S().packageProteins || []).find((p) => p.id === id);
+}
+
+function shortProtein(idOrName) {
+  const p = proteinById(idOrName);
+  const n = (p ? p.name : String(idOrName || "")).toUpperCase();
+  return n.replace(/^IKAN\s+/, "");
+}
+
+function shortCook(s) {
+  s = String(s || "");
+  if (/lada hitam/i.test(s)) return "LADA HITAM";
+  return s.toUpperCase();
+}
+
+function packageDayLabel(day) {
+  if (!day || !day.date) return "";
+  const d = parseISODate(day.date);
+  const days = ["AHAD", "ISNIN", "SELASA", "RABU", "KHAMIS", "JUMAAT", "SABTU"];
+  const dishes = (day.dishes || []).map((x) => shortProtein(x.protein || x.id || x.name) + " " + shortCook(x.cook)).join(", ");
+  return days[d.getDay()] + " (" + d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear() + ") - " + dishes;
+}
+
+function dayCount(order) {
+  if (order.mode === "package") return (order.days || []).length;
+  return order.date ? 1 : 0;
+}
+
+function foodTotal(order) {
+  const s = S();
+  if (order.mode === "package") return dayCount(order) * Number(s.packagePrice || 0);
+  return cartTotal(order.items);
+}
+
+function lalamoveTotal(order) {
+  if (!order || order.type !== "delivery") return 0;
+  if (order.deliveryFee != null && order.deliveryFee !== "") return Number(order.deliveryFee) || 0;
+  return 0;
+}
+
+function orderTotal(order) {
+  return foodTotal(order) + lalamoveTotal(order);
+}
+
+function receiptNoFor(dateISO, existing) {
+  const d = dateISO ? parseISODate(dateISO) : new Date();
+  const base = String(d.getFullYear()).slice(-2) + pad2(d.getMonth() + 1) + pad2(d.getDate());
+  const used = (existing || []).map((o) => o.receiptNo).filter(Boolean);
+  if (!used.includes(base)) return base;
+  let n = 2;
+  while (used.includes(base + "-" + n)) n++;
+  return base + "-" + n;
+}
+
+function shortDateMy(iso) {
+  if (!iso) return "";
+  const d = parseISODate(iso);
+  const days = ["AHD", "ISN", "SEL", "RAB", "KHA", "JUM", "SAB"];
+  return days[d.getDay()] + " - " + pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(-2);
+}
+
+function formatDateTimeMy(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear() + ", " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+}
+
+function newOrderId() {
+  const a = new Uint8Array(8);
+  (crypto.getRandomValues || function (x) { for (let i = 0; i < x.length; i++) x[i] = Math.floor(Math.random() * 256); })(a);
+  return "sl_" + Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function trackUrl(orderOrId) {
+  const s = S();
+  let base = (s.publicBaseUrl || "").replace(/\/+$/, "");
+  if (!base && typeof location !== "undefined") {
+    base = location.origin + location.pathname.replace(/[^/]+$/, "");
+    base = base.replace(/\/+$/, "");
+  }
+  const id = orderOrId && typeof orderOrId === "object"
+    ? (orderOrId.trackingToken || orderOrId.id)
+    : orderOrId;
+  return base + "/track.html?id=" + encodeURIComponent(id || "");
+}
+
+/* redefine buildOrderMessage to support package */
+function buildOrderMessage(order) {
+  const s = S();
+  const slot = slotById(order.slot);
+  const lines = [];
+  lines.push("*Pesanan baru*");
+  lines.push(s.title || s.cafeName);
+  lines.push("");
+  lines.push("Nama: " + (order.name || ""));
+  lines.push("Telefon: " + (order.phone || ""));
+  lines.push("Jenis: " + orderTypeLabel(order.type));
+  if (order.type === "delivery") lines.push("Alamat: " + (order.address || ""));
+  if (order.mode === "package") {
+    lines.push("Mod: Pakej berhari (" + dayCount(order) + " hari × " + money(s.packagePrice) + ")");
+    (order.days || []).forEach((day) => lines.push("• " + packageDayLabel(day)));
+  } else {
+    if (order.date) lines.push("Tarikh: " + formatDateMy(order.date) + " (" + order.date + ")");
+    if (slot) lines.push("Waktu: " + slot.label);
+  }
+  lines.push("");
+  lines.push("----------------");
+  if (order.mode === "package") {
+    const n = dayCount(order);
+    lines.push("• Pakej berhari × " + n + " — " + money(foodTotal(order)));
+  } else {
+    (order.items || []).forEach((l) => {
+      const item = menuById(l.id);
+      const name = l.name || (item ? item.name : "Item");
+      lines.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
+      const ot = optsText(l.opts, item || { hasSayur: false });
+      if (ot) lines.push("  " + ot);
+      const note = (l.note || "").trim();
+      if (note) lines.push("  Nota: " + note);
+    });
+  }
+  const lala = lalamoveTotal(order);
+  if (order.type === "delivery") {
+    if (lala > 0) lines.push("• Delivery (Lalamove) — " + money(lala));
+    else lines.push("• Delivery (Lalamove) — caj mengikut kawasan (akan disahkan oleh kafe)");
+  }
+  lines.push("----------------");
+  lines.push("");
+  lines.push("*Jumlah: " + money(orderTotal(order)) + "*");
+  lines.push("");
+  lines.push("Bayaran: pindahan Maybank / DuitNow");
+  lines.push(s.payment.bank + " " + s.payment.accountNo);
+  lines.push(s.payment.accountName + " (" + s.payment.regNo + ")");
+  lines.push("");
+  const proofs = order.proofs || [];
+  const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
+  if (nPending || proofs.length) {
+    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar / Menunggu pengesahan).");
+    lines.push("Fail tidak boleh dilampirkan melalui pautan WhatsApp ini. Sila hantar gambar slip dalam chat ini juga, sebagai sandaran.");
+  } else {
+    lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
+  }
+  return lines.join("\n");
+}

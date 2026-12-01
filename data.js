@@ -1,0 +1,469 @@
+/* Data layer: live mcore/Supabase when configured, localStorage fallback otherwise. */
+const MCORE_TENANT_ID = (typeof CONFIG !== "undefined" && CONFIG.mcoreTenantId) || "";
+
+function slcMenuCode(itemOrId) {
+  if (itemOrId && typeof itemOrId === "object") {
+    if (itemOrId.code) return itemOrId.code;
+    const found = typeof menuById === "function" ? menuById(itemOrId.id) : null;
+    if (found && found.code) return found.code;
+    const n = Number(itemOrId.id);
+    if (n >= 1 && n <= 7) return n <= 5 ? "SLC-SET-0" + n : "SLC-GRILL-0" + (n - 5);
+    return "";
+  }
+  const found = typeof menuById === "function" ? menuById(itemOrId) : null;
+  if (found && found.code) return found.code;
+  const n = Number(itemOrId);
+  if (n >= 1 && n <= 7) return n <= 5 ? "SLC-SET-0" + n : "SLC-GRILL-0" + (n - 5);
+  return "";
+}
+
+function slcMenuIdFromCode(code) {
+  const menu = (typeof S === "function" ? S().menu : null) || (typeof CONFIG !== "undefined" ? CONFIG.menu : []) || [];
+  const hit = menu.find((m) => m.code === code);
+  if (hit) return hit.id;
+  const map = { "SLC-SET-01": 1, "SLC-SET-02": 2, "SLC-SET-03": 3, "SLC-SET-04": 4, "SLC-SET-05": 5, "SLC-GRILL-01": 6, "SLC-GRILL-02": 7 };
+  return map[code] || code;
+}
+
+function slcApplyPublicMenu(payload) {
+  if (!payload || !payload.settings) return;
+  const st = payload.settings;
+  const merge = {};
+  ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "defaultDeliveryFee", "slots", "options", "packageProteins"].forEach((k) => {
+    if (st[k] != null) merge[k] = st[k];
+  });
+  if (Array.isArray(st.menu) && st.menu.length) merge.menu = st.menu;
+  if (typeof saveSettings === "function") {
+    /* write through local cache so S() sees remote prices, but avoid re-entrant remote sync loops */
+    try {
+      const raw = localStorage.getItem(CONFIG.storage.settings);
+      const cur = raw ? JSON.parse(raw) : {};
+      const next = Object.assign({}, cur, merge);
+      localStorage.setItem(CONFIG.storage.settings, JSON.stringify(next));
+    } catch (e) { /* ignore */ }
+  } else {
+    Object.assign(CONFIG, merge);
+  }
+}
+
+function slcCreateClient() {
+  const cfg = (typeof CONFIG !== "undefined" && CONFIG.supabase) || {};
+  if (!cfg.url || !cfg.anonKey || !cfg.publicToken) return null;
+  if (typeof supabase === "undefined" || !supabase.createClient) return null;
+  return supabase.createClient(cfg.url, cfg.anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "slc-owner-auth" }
+  });
+}
+
+const DataAPI = {
+  _backend: "local",
+  _sb: null,
+  _cache: [],
+  _ready: null,
+  _offlineReason: "",
+
+  backend: function () { return DataAPI._backend; },
+  live: function () { return DataAPI._backend === "mcore" && !!DataAPI._sb; },
+  client: function () { return DataAPI._sb; },
+
+  init: function () {
+    if (DataAPI._ready) return DataAPI._ready;
+    DataAPI._ready = (async function () {
+      DataAPI._cache = DataAPI._readLocal();
+      const sb = slcCreateClient();
+      if (!sb) {
+        DataAPI._backend = "local";
+        DataAPI._offlineReason = "not-configured";
+        return "local";
+      }
+      DataAPI._sb = sb;
+      try {
+        const { data, error } = await sb.rpc("slc_get_public_menu", { p_token: CONFIG.supabase.publicToken });
+        if (error) throw error;
+        slcApplyPublicMenu(data);
+        DataAPI._backend = "mcore";
+        DataAPI._offlineReason = "";
+        return "mcore";
+      } catch (err) {
+        DataAPI._backend = "local";
+        DataAPI._offlineReason = (err && err.message) || "menu-unavailable";
+        return "local";
+      }
+    })();
+    return DataAPI._ready;
+  },
+
+  _readLocal: function () {
+    try {
+      const raw = localStorage.getItem(CONFIG.storage.orders);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  },
+  _writeLocal: function (all) {
+    localStorage.setItem(CONFIG.storage.orders, JSON.stringify(all || []));
+  },
+  _putCache: function (order) {
+    const all = DataAPI._cache.slice();
+    const key = order.id;
+    const i = all.findIndex((o) => o.id === key || o.mcoreOrderId === order.mcoreOrderId);
+    if (i >= 0) all[i] = order; else all.unshift(order);
+    DataAPI._cache = all;
+    DataAPI._writeLocal(all);
+    return order;
+  },
+
+  mapRow: function (row) {
+    if (!row) return null;
+    const events = row.slc_order_events || row.events || [];
+    const proofs = (row.slc_payment_proofs || row.proofs || []).filter((p) => p.status && p.status !== "uploading");
+    const items = (row.items || []).map((it) => ({
+      id: slcMenuIdFromCode(it.code),
+      code: it.code,
+      name: it.name,
+      qty: Number(it.qty) || 1,
+      price: Number(it.unit_price != null ? it.unit_price : it.price) || 0,
+      opts: it.opts || {},
+      note: it.note || ""
+    }));
+    return {
+      id: row.tracking_token || row.id,
+      mcoreOrderId: row.id,
+      trackingToken: row.tracking_token,
+      invoiceId: row.invoice_id,
+      receiptNo: row.receipt_no,
+      status: row.status,
+      type: row.order_type || row.type,
+      mode: row.mode,
+      slot: row.slot,
+      date: row.primary_date || row.date,
+      deliveryFee: Number(row.delivery_fee != null ? row.delivery_fee : row.deliveryFee) || 0,
+      address: row.delivery_address || row.address || "",
+      name: row.customer_name || row.name || "",
+      phone: row.customer_phone || row.phone || "",
+      items: items,
+      days: row.days || [],
+      notes: row.notes || "",
+      paid: !!row.paid,
+      paymentReview: row.payment_review || row.paymentReview || "none",
+      proofRejectReason: row.proof_reject_reason || row.proofRejectReason || "",
+      proofs: proofs.map((p) => ({
+        id: p.id,
+        filename: p.filename,
+        mime: p.mime,
+        size: p.size_bytes || p.size,
+        status: p.status,
+        rejectReason: p.reject_reason || p.rejectReason,
+        uploadedAt: p.created_at,
+        storagePath: p.storage_path
+      })),
+      statusHistory: (events || []).map((e) => ({ status: e.status, at: e.at || e.created_at, note: e.note })),
+      createdAt: row.created_at || row.createdAt,
+      payments: row.paid ? [{ method: "duitnow" }] : []
+    };
+  },
+
+  listOrders: function () {
+    return DataAPI._cache.slice();
+  },
+
+  getOrder: function (id) {
+    return DataAPI._cache.find((o) => o.id === id || o.mcoreOrderId === id || o.trackingToken === id) || null;
+  },
+
+  upsertOrder: function (order) {
+    if (!order) return order;
+    return DataAPI._putCache(order);
+  },
+
+  deleteOrder: function (id) {
+    const order = DataAPI.getOrder(id);
+    if (DataAPI.live() && order && order.mcoreOrderId) {
+      return DataAPI._sb.rpc("slc_owner_delete_order", { p_order_id: order.mcoreOrderId }).then(function () {
+        DataAPI._cache = DataAPI._cache.filter((o) => o !== order && o.id !== id);
+        DataAPI._writeLocal(DataAPI._cache);
+      });
+    }
+    DataAPI._cache = DataAPI._cache.filter((o) => o.id !== id && o.mcoreOrderId !== id);
+    DataAPI._writeLocal(DataAPI._cache);
+  },
+
+  refreshOrders: async function () {
+    if (!DataAPI.live()) {
+      DataAPI._cache = DataAPI._readLocal();
+      return DataAPI._cache;
+    }
+    const { data, error } = await DataAPI._sb
+      .from("slc_orders")
+      .select("*, slc_order_events(*), slc_payment_proofs(*)")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    DataAPI._cache = (data || []).map(DataAPI.mapRow);
+    DataAPI._writeLocal(DataAPI._cache);
+    return DataAPI._cache;
+  },
+
+  submitCustomerOrder: async function (order) {
+    if (!DataAPI.live()) {
+      if (!order.id) order.id = (typeof newOrderId === "function" ? newOrderId() : "sl_" + Date.now());
+      if (!order.status) order.status = "awaiting_payment";
+      if (!order.statusHistory) order.statusHistory = [{ status: "awaiting_payment", at: new Date().toISOString() }];
+      if (!order.createdAt) order.createdAt = new Date().toISOString();
+      if (!order.receiptNo && typeof receiptNoFor === "function") order.receiptNo = receiptNoFor(typeof todayISO === "function" ? todayISO() : "", DataAPI.listOrders());
+      order.paid = false;
+      order.payments = order.payments || [];
+      return DataAPI._putCache(order);
+    }
+    const payload = {
+      name: order.name,
+      phone: order.phone,
+      type: order.type || "pickup",
+      address: order.address || "",
+      mode: order.mode || "set",
+      slot: order.slot || "",
+      date: order.date || "",
+      notes: order.notes || "",
+      items: (order.items || []).map((it) => ({
+        code: slcMenuCode(it),
+        qty: it.qty,
+        opts: it.opts || {},
+        note: it.note || ""
+      })),
+      days: order.days || []
+    };
+    const { data, error } = await DataAPI._sb.rpc("slc_submit_order", {
+      p_token: CONFIG.supabase.publicToken,
+      p_payload: payload
+    });
+    if (error) throw new Error(error.message || "Gagal hantar pesanan");
+    const saved = Object.assign({}, order, {
+      id: data.tracking_token,
+      mcoreOrderId: data.order_id,
+      trackingToken: data.tracking_token,
+      receiptNo: data.receipt_no,
+      invoiceId: data.invoice_id,
+      status: data.status || "awaiting_payment",
+      paid: false,
+      createdAt: new Date().toISOString(),
+      statusHistory: [{ status: "awaiting_payment", at: new Date().toISOString() }]
+    });
+    return DataAPI._putCache(saved);
+  },
+
+  loadTrack: async function (token) {
+    if (!token) return null;
+    const local = DataAPI.getOrder(token);
+    if (!DataAPI.live()) return local;
+    const { data, error } = await DataAPI._sb.rpc("slc_track_order", { p_track_token: token });
+    if (error) {
+      if (local) return local;
+      throw new Error(error.message || "Pesanan tidak dijumpai");
+    }
+    const mapped = DataAPI.mapRow(data);
+    DataAPI._putCache(mapped);
+    return mapped;
+  },
+
+  confirmPayment: async function (order, amount, method) {
+    if (!DataAPI.live() || !order.mcoreOrderId) return order;
+    const { error } = await DataAPI._sb.rpc("slc_owner_confirm_payment", {
+      p_order_id: order.mcoreOrderId,
+      p_amount: amount == null ? null : Number(amount),
+      p_method: method || "duitnow"
+    });
+    if (error) throw new Error(error.message || "Gagal sahkan bayaran");
+    await DataAPI.refreshOrders();
+    return DataAPI.getOrder(order.id);
+  },
+
+  rejectProof: async function (order, reason) {
+    if (!DataAPI.live() || !order.mcoreOrderId) return order;
+    const { error } = await DataAPI._sb.rpc("slc_owner_reject_proof", {
+      p_order_id: order.mcoreOrderId,
+      p_reason: reason
+    });
+    if (error) throw new Error(error.message || "Gagal tolak bukti");
+    await DataAPI.refreshOrders();
+    return DataAPI.getOrder(order.id);
+  },
+
+  setStatus: async function (order, status, deliveryFee) {
+    if (DataAPI.live() && order.mcoreOrderId) {
+      const { error } = await DataAPI._sb.rpc("slc_owner_set_status", {
+        p_order_id: order.mcoreOrderId,
+        p_status: status || order.status,
+        p_delivery_fee: deliveryFee == null ? null : Number(deliveryFee)
+      });
+      if (error) throw new Error(error.message || "Gagal kemaskini status");
+      await DataAPI.refreshOrders();
+      return DataAPI.getOrder(order.id);
+    }
+    order.status = status || order.status;
+    if (deliveryFee != null) order.deliveryFee = deliveryFee;
+    return DataAPI._putCache(order);
+  },
+
+  uploadProofLive: async function (order, prepared) {
+    const token = order.trackingToken || order.id;
+    const { data, error } = await DataAPI._sb.rpc("slc_begin_proof_upload", {
+      p_track_token: token,
+      p_filename: prepared.filename || "bukti.jpg",
+      p_mime: prepared.mime,
+      p_size: prepared.size || (prepared.blob && prepared.blob.size) || 0
+    });
+    if (error) throw new Error(error.message || "Gagal mula muat naik");
+    const path = data.path;
+    const up = await DataAPI._sb.storage.from("slc-payment-proofs").upload(path, prepared.blob, {
+      contentType: prepared.mime,
+      upsert: false
+    });
+    if (up.error) throw new Error(up.error.message || "Gagal muat naik fail");
+    const fin = await DataAPI._sb.rpc("slc_finalize_proof_upload", {
+      p_track_token: token,
+      p_proof_id: data.proof_id
+    });
+    if (fin.error) throw new Error(fin.error.message || "Gagal sahkan muat naik");
+    if (DataAPI.getSession()) await DataAPI.refreshOrders();
+    else await DataAPI.loadTrack(token);
+    return { id: data.proof_id, path: path, status: "pending", filename: prepared.filename, mime: prepared.mime, size: prepared.size };
+  },
+
+  signedProofUrl: async function (storagePath) {
+    if (!DataAPI.live() || !storagePath || !DataAPI.getSession()) return null;
+    const { data, error } = await DataAPI._sb.storage.from("slc-payment-proofs").createSignedUrl(storagePath, 3600);
+    if (error) return null;
+    return data && data.signedUrl;
+  },
+
+  deleteProofLive: async function (proofId) {
+    if (!DataAPI.live()) return;
+    const { error } = await DataAPI._sb.rpc("slc_owner_delete_proof", { p_proof_id: proofId });
+    if (error) throw new Error(error.message || "Gagal padam bukti");
+    await DataAPI.refreshOrders();
+  },
+
+  syncSettings: async function (partial) {
+    if (!DataAPI.live() || !DataAPI.getSession()) return;
+    const safe = Object.assign({}, partial);
+    delete safe.ownerPin;
+    delete safe.ownerPinIsPlaceholder;
+    const s = typeof S === "function" ? S() : CONFIG;
+    const payload = {
+      cafeName: s.cafeName, title: s.title, tagline: s.tagline, location: s.location,
+      contactName: s.contactName, tiktok: s.tiktok, hoursNote: s.hoursNote,
+      lastOrderNote: s.lastOrderNote, deliveryNote: s.deliveryNote,
+      whatsappNumber: s.whatsappNumber, whatsappDisplay: s.whatsappDisplay,
+      packagePrice: s.packagePrice, defaultDeliveryFee: s.defaultDeliveryFee,
+      slots: s.slots, options: s.options, packageProteins: s.packageProteins,
+      menu: (s.menu || []).map((m) => Object.assign({}, m))
+    };
+    const { error } = await DataAPI._sb.from("slc_settings").update({ payload: payload, updated_at: new Date().toISOString() }).eq("tenant_id", CONFIG.mcoreTenantId);
+    if (error) throw error;
+    /* Sync sellable product prices/names for coded items */
+    const products = payload.menu || [];
+    for (const m of products) {
+      if (!m.code) continue;
+      await DataAPI._sb.from("products").update({
+        name_en: m.name, name_bm: m.name, description: m.desc || m.description || "",
+        unit_price: Number(m.price) || 0, min_price: Number(m.price) || 0, is_active: true, is_sellable: true, deleted_at: null
+      }).eq("tenant_id", CONFIG.mcoreTenantId).eq("code", m.code);
+    }
+    if (payload.packagePrice != null) {
+      await DataAPI._sb.from("products").update({
+        unit_price: Number(payload.packagePrice) || 0, min_price: Number(payload.packagePrice) || 0
+      }).eq("tenant_id", CONFIG.mcoreTenantId).eq("code", "SLC-PKG-DAY");
+    }
+  },
+
+  listCustomers: function () {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(CONFIG.storage.customers) || "[]") || []; } catch (e) { saved = []; }
+    const byPhone = {};
+    saved.forEach((c) => { if (c.phone) byPhone[c.phone] = c; });
+    DataAPI.listOrders().forEach((o) => {
+      if (!o.phone) return;
+      if (!byPhone[o.phone]) byPhone[o.phone] = { name: o.name || "", phone: o.phone, address: o.address || "" };
+    });
+    return Object.keys(byPhone).map((k) => byPhone[k]);
+  },
+
+  saveCustomers: function (list) {
+    localStorage.setItem(CONFIG.storage.customers, JSON.stringify(list || []));
+  },
+
+  exportAll: function () {
+    return {
+      exportedAt: new Date().toISOString(),
+      settings: JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}"),
+      orders: DataAPI.listOrders(),
+      customers: DataAPI.listCustomers()
+    };
+  },
+
+  importAll: function (data) {
+    if (!data || typeof data !== "object") throw new Error("Fail tidak sah");
+    if (data.settings) localStorage.setItem(CONFIG.storage.settings, JSON.stringify(data.settings));
+    if (data.orders) {
+      DataAPI._cache = data.orders;
+      DataAPI._writeLocal(data.orders);
+    }
+    if (data.customers) localStorage.setItem(CONFIG.storage.customers, JSON.stringify(data.customers));
+  },
+
+  getSession: function () {
+    return DataAPI._session || null;
+  },
+  restoreSession: async function () {
+    if (!DataAPI._sb) return null;
+    const { data } = await DataAPI._sb.auth.getSession();
+    DataAPI._session = data && data.session ? data.session : null;
+    return DataAPI._session;
+  },
+  loginOwner: async function (email, password) {
+    if (!DataAPI._sb) throw new Error("Supabase belum dikonfigurasi");
+    const { data, error } = await DataAPI._sb.auth.signInWithPassword({ email: email, password: password });
+    if (error) throw new Error(error.message || "Log masuk gagal");
+    DataAPI._session = data.session;
+    await DataAPI.refreshOrders();
+    return data.session;
+  },
+  logoutOwner: async function () {
+    if (DataAPI._sb) await DataAPI._sb.auth.signOut();
+    DataAPI._session = null;
+  },
+
+  mcore: {
+    status: "wired",
+    wired: true,
+    tenantId: MCORE_TENANT_ID,
+    mapping: {
+      tenant: "public.tenants (SELERA83)",
+      menu: "public.products / public.product_categories + slc_settings",
+      customers: "public.customers",
+      orders: "public.slc_orders + invoices + invoice_items + bookings",
+      payments: "public.payments + payment_allocations",
+      tracking: "slc_track_order (tracking token)"
+    }
+  }
+};
+
+function loadOrders() { return DataAPI.listOrders(); }
+function saveOrders(orders) {
+  DataAPI._cache = orders || [];
+  DataAPI._writeLocal(DataAPI._cache);
+}
+
+if (typeof saveSettings === "function") {
+  const _saveSettings = saveSettings;
+  saveSettings = function (partial) {
+    const result = _saveSettings(partial);
+    if (DataAPI.live() && DataAPI.getSession()) {
+      DataAPI.syncSettings(partial).catch(function (err) {
+        console.warn("syncSettings", err && err.message);
+      });
+    }
+    return result;
+  };
+}
