@@ -258,10 +258,10 @@
       if (btnD) btnD.innerHTML = icon("truck", 18) + " " + t("delivery");
       applyFulfilmentUi();
       document.getElementById("estLabel").textContent = t("estimate");
-      document.getElementById("dateHint").textContent = [displaySettingNote(s.hoursNote, "hoursNote"), displaySettingNote(s.deliveryNote, "deliveryNote"), displaySettingNote(s.lastOrderNote, "lastOrderNote"), s.location].filter(Boolean).join(" ");
+      document.getElementById("dateHint").textContent = [displaySettingNote(s.hoursNote, "hoursNote"), displaySettingNote(s.lastOrderNote, "lastOrderNote"), s.location].filter(Boolean).join(" ");
       document.getElementById("search").placeholder = t("search");
       const pkgHint = document.getElementById("pkgHint");
-      if (pkgHint) pkgHint.textContent = t("pkgHint") + " " + money(s.packagePrice) + "/" + t("perDay") + ". " + displaySettingNote(s.deliveryNote, "deliveryNote");
+      if (pkgHint) pkgHint.textContent = t("pkgHint") + " " + money(s.packagePrice) + "/" + t("perDay") + ".";
       document.getElementById("confirmPill").textContent = t("confirmTitle");
       document.getElementById("confirmHead").textContent = t("confirmHead");
       document.getElementById("sumLabel").textContent = t("summary");
