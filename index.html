@@ -120,9 +120,9 @@
     <div class="sheet-body" id="optBody"></div>
   </section>
 
-  <p class="footer-link"><a href="owner.html" id="ownerLink"></a> · <span id="tiktokLink"></span></p>
+  <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=9"></script>
+  <script src="config.js?v=10"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
   <script src="data.js"></script>
   <script src="ui.js"></script>
@@ -277,8 +277,6 @@
       document.getElementById("waBtn").textContent = t("sendWa");
       document.getElementById("backMenu").textContent = t("backMenu");
       document.getElementById("cartBarGo").textContent = t("continue");
-      document.getElementById("ownerLink").textContent = "Powered by M-Core";
-      document.getElementById("tiktokLink").textContent = "@seleralemunicafe";
       document.getElementById("logoImg").src = s.logo || "logo.png";
       document.getElementById("payBox").innerHTML = paymentDisplayHtml({
         title: t("payTo"),
