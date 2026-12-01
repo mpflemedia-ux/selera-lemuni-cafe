@@ -655,13 +655,20 @@
         const fresh = DataAPI.getOrder(saved.id) || saved;
         const msg = buildOrderMessage(fresh) + "\n\nJejak pesanan: " + trackUrl(fresh);
         const waUrl = buildWhatsAppUrl(msg);
-        // Clear cart before leaving
+        // Clear cart and show menu FIRST, then open WhatsApp
         state.cart = [];
         state.pkgDates = [];
         persistCart();
-        try { sessionStorage.setItem("slc-just-sent", "1"); } catch (e) {}
-        // Navigate to WhatsApp (works on mobile, not blocked)
-        location.href = waUrl;
+        document.getElementById("orderDate").value = "";
+        document.getElementById("custName").value = "";
+        document.getElementById("custPhone").value = "";
+        document.getElementById("address").value = "";
+        if (typeof DeliveryPin !== "undefined" && DeliveryPin.clear) DeliveryPin.clear();
+        showMenu();
+        updateCartBar();
+        renderMenu();
+        // Open WhatsApp in new context (mobile will switch apps)
+        window.location.href = waUrl;
       } catch (ex) {
         document.getElementById("formError").textContent = ex.message || String(ex);
         document.getElementById("formError").classList.add("show");
@@ -686,7 +693,16 @@
       },
       goMain: function () { showMenu(); }
     });
-    DataAPI.init().then(() => {
+    window.addEventListener("pageshow", function (ev) {
+  if (ev.persisted) {
+    state.cart = [];
+    persistCart();
+    showMenu();
+    updateCartBar();
+    renderMenu();
+  }
+});
+DataAPI.init().then(() => {
   applyCopy();
   try {
     if (sessionStorage.getItem("slc-just-sent") === "1") {
