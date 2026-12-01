@@ -38,6 +38,8 @@ const CONFIG = {
   blockedDates: [],
   /* How far ahead a customer may book, in days from today. */
   maxAdvanceDays: 28,
+  /* 'delivery' = Lalamove only. Set to 'pickup_and_delivery' to show Ambil again. */
+  fulfilment: "delivery",
   logo: "logo.png",
   qrCard: "duitnow-card.png",
   bankCard: "bank-card.png",
@@ -134,6 +136,23 @@ const STATUS_FLOW = {
   delivery: ["awaiting_payment", "proof_submitted", "payment_confirmed", "in_calendar", "cooking", "ready", "rider_booked", "rider_collect", "on_the_way", "done"],
   pickup: ["awaiting_payment", "proof_submitted", "payment_confirmed", "in_calendar", "cooking", "ready", "done"]
 };
+
+function fulfilmentMode() {
+  try {
+    if (typeof S === "function") return S().fulfilment || CONFIG.fulfilment || "delivery";
+  } catch (e) { /* ignore */ }
+  return (CONFIG && CONFIG.fulfilment) || "delivery";
+}
+function isDeliveryOnly() {
+  return fulfilmentMode() === "delivery";
+}
+function defaultOrderType() {
+  return isDeliveryOnly() ? "delivery" : "pickup";
+}
+function statusFlowFor(order) {
+  if (isDeliveryOnly() || !order || order.type === "delivery") return STATUS_FLOW.delivery;
+  return STATUS_FLOW.pickup;
+}
 
 function money(n) {
   return "RM " + Number(n).toFixed(2);
@@ -361,10 +380,11 @@ function parseOrderMessage(raw) {
   const phone = grab("Telefon");
   if (!name && !phone && !/Pesanan baru/i.test(text)) return null;
 
-  let type = "pickup";
+  let type = defaultOrderType();
   const jenis = grab("Jenis").toLowerCase();
-  if (jenis.includes("delivery") || jenis.includes("lalamove")) type = "delivery";
-  else if (jenis.includes("ambil") || jenis.includes("bungkus") || jenis.includes("pickup")) type = "pickup";
+  if (jenis.includes("delivery") || jenis.includes("lalamove") || jenis.includes("hantar")) type = "delivery";
+  else if (!isDeliveryOnly() && (jenis.includes("ambil") || jenis.includes("bungkus") || jenis.includes("pickup"))) type = "pickup";
+  if (isDeliveryOnly()) type = "delivery";
 
   let date = "";
   const dateLine = grab("Tarikh");
@@ -444,7 +464,7 @@ function customerWaTemplates(order, kind, extra) {
     return "Assalamualaikum, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link jejak, atau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
   }
   if (kind === "ready") {
-    if (order.type === "delivery") {
+    if (isDeliveryOnly() || order.type === "delivery") {
       return "Assalamualaikum, " + name + ".\n\nMakanan dah siap. Rider Lalamove akan diatur sebentar lagi.\n\nTerima kasih.\nKak Nur";
     }
     return "Assalamualaikum, " + name + ".\n\nMakanan dah siap dan boleh diambil" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";

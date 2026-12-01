@@ -59,7 +59,7 @@
           return;
         }
         if (!order) { showMissing(""); return; }
-        const flow = STATUS_FLOW[order.type === "delivery" ? "delivery" : "pickup"];
+        const flow = statusFlowFor(order);
         const hist = {};
         (order.statusHistory || []).forEach((h) => { hist[h.status] = h.at; });
         const cur = flow.indexOf(order.status);
@@ -85,12 +85,12 @@
           : "";
         main.innerHTML = '<div class="card"><p class="hint">Pesanan ' + escapeHtml(order.receiptNo || order.id) + "</p>" +
           "<h2>" + escapeHtml(statusMeta(order.status).label) + "</h2>" +
-          "<p>" + escapeHtml(order.name || "") + " · " + escapeHtml(orderTypeLabel(order.type)) + "</p>" +
-          '<div class="pills" style="margin-top:8px">' + (order.type === "delivery" ? '<span class="spill hantar">Hantar</span>' : '<span class="spill ambil">Ambil</span>') +
+          "<p>" + escapeHtml(order.name || "") + " · " + escapeHtml(isDeliveryOnly() || order.type === "delivery" ? orderTypeLabel("delivery") : orderTypeLabel(order.type)) + "</p>" +
+          '<div class="pills" style="margin-top:8px">' + ((isDeliveryOnly() || order.type === "delivery") ? '<span class="spill hantar">Hantar</span>' : '<span class="spill ambil">Ambil</span>') +
           payLabel + "</div></div>" +
           '<div class="sec-h">Status</div><div class="card"><div class="timeline">' + tl + "</div></div>" +
           '<div class="sec-h">Ringkasan</div><div class="card">' + itemsHtml +
-          (order.type === "delivery" ? "<p>Delivery (Lalamove) — " + (lala ? money(lala) : "caj mengikut kawasan") + "</p>" : "") +
+          ((isDeliveryOnly() || order.type === "delivery") ? "<p>Delivery (Lalamove) — " + (lala ? money(lala) : "caj mengikut kawasan") + "</p>" : "") +
           "<p><strong>Jumlah: " + money(orderTotal(order)) + "</strong></p></div>" +
           paymentDisplayHtml({
             title: t("paySection"),

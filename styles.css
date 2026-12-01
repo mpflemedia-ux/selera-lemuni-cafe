@@ -96,6 +96,8 @@ a { color: inherit; }
 }
 .book-card label { display: block; font-size: 0.8rem; font-weight: 700; margin: 0 0 6px; }
 .book-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.book-row.delivery-only { grid-template-columns: 1fr; }
+.book-row.delivery-only .date-picker { width: 100%; }
 .seg { display: flex; gap: 6px; }
 .seg button {
   display: inline-flex; align-items: center; gap: 5px;

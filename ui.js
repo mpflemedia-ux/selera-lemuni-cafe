@@ -3,7 +3,7 @@ const I18N = {
   ms: {
     tagline: "Makanan Berpantang",
     heroDesc: "Pilih tarikh, pilih set, kemudian hantar tempahan melalui WhatsApp.",
-    dateLabel: "Tarikh ambil / hantar",
+    dateLabel: "Tarikh hantar",
     pickup: "Ambil",
     delivery: "Hantar",
     pickupFull: "Ambil sendiri",
@@ -109,7 +109,7 @@ const I18N = {
   en: {
     tagline: "Confinement meals",
     heroDesc: "Pick a date, choose a set, then send your order on WhatsApp.",
-    dateLabel: "Pickup / delivery date",
+    dateLabel: "Delivery date",
     pickup: "Pickup",
     delivery: "Delivery",
     pickupFull: "Self pickup",

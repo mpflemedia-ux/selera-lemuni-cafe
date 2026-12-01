@@ -23,7 +23,7 @@
 
     <div class="sticky-est">
       <div class="book-card">
-        <div class="book-row">
+        <div class="book-row delivery-only" id="bookRow">
           <div>
             <div class="date-picker">
               <label id="dateLabel" for="orderDateBtn"></label>
@@ -33,9 +33,9 @@
               <input type="hidden" id="orderDate" value="" />
             </div>
           </div>
-          <div class="seg" id="typeSeg">
-            <button type="button" data-type="pickup" class="on" id="btnPickup"></button>
-            <button type="button" data-type="delivery" id="btnDelivery"></button>
+          <div class="seg hidden" id="typeSeg">
+            <button type="button" data-type="pickup" id="btnPickup"></button>
+            <button type="button" data-type="delivery" class="on" id="btnDelivery"></button>
           </div>
         </div>
         <div class="estimate">
@@ -75,7 +75,7 @@
         <input class="field" id="custName" required placeholder="" autocomplete="name" />
         <label for="custPhone" id="lblPhone"></label>
         <input class="field" id="custPhone" type="tel" required placeholder="012-3456789" />
-        <div id="addrWrap" class="hidden">
+        <div id="addrWrap">
           <label for="address" id="lblAddr"></label>
           <textarea class="field" id="address" rows="2"></textarea>
         </div>
@@ -127,7 +127,7 @@
       pkgDays: {},
       pkgNb: "Nasi Putih",
       pkgSayur: "Sawi",
-      orderType: "pickup",
+      orderType: "delivery",
       pendingItem: null
     };
     function loadCart() {
@@ -216,13 +216,34 @@
       });
     }
 
+
+    function applyFulfilmentUi() {
+      const only = typeof isDeliveryOnly === "function" ? isDeliveryOnly() : true;
+      if (only) state.orderType = "delivery";
+      const seg = document.getElementById("typeSeg");
+      const row = document.getElementById("bookRow") || document.querySelector(".book-row");
+      if (seg) seg.classList.toggle("hidden", only);
+      if (row) row.classList.toggle("delivery-only", only);
+      const addr = document.getElementById("addrWrap");
+      if (addr) addr.classList.toggle("hidden", !only && state.orderType !== "delivery");
+      const addrInput = document.getElementById("address");
+      if (addrInput) {
+        if (only || state.orderType === "delivery") addrInput.setAttribute("required", "");
+        else addrInput.removeAttribute("required");
+      }
+      document.querySelectorAll("#typeSeg button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-type") === state.orderType));
+    }
+
     function applyCopy() {
       const s = S();
       document.getElementById("langSlot").innerHTML = langToggleHtml();
       document.getElementById("heroDesc").textContent = t("heroDesc") + " " + (s.location || "");
       document.getElementById("dateLabel").textContent = t("dateLabel");
-      document.getElementById("btnPickup").innerHTML = icon("bag", 18) + " " + t("pickup");
-      document.getElementById("btnDelivery").innerHTML = icon("truck", 18) + " " + t("delivery");
+      const btnP = document.getElementById("btnPickup");
+      const btnD = document.getElementById("btnDelivery");
+      if (btnP) btnP.innerHTML = icon("bag", 18) + " " + t("pickup");
+      if (btnD) btnD.innerHTML = icon("truck", 18) + " " + t("delivery");
+      applyFulfilmentUi();
       document.getElementById("estLabel").textContent = t("estimate");
       document.getElementById("dateHint").textContent = [s.hoursNote, s.deliveryNote, s.lastOrderNote, s.location].filter(Boolean).join(" ");
       document.getElementById("search").placeholder = t("search");
@@ -402,7 +423,7 @@
       if (err) { alert(err); return; }
       document.getElementById("view-menu").classList.add("hidden");
       document.getElementById("view-confirm").classList.remove("hidden");
-      document.getElementById("addrWrap").classList.toggle("hidden", state.orderType !== "delivery");
+      applyFulfilmentUi();
       document.getElementById("slotWrap").classList.toggle("hidden", isPackage());
       closeUiSheets();
       renderConfirm();

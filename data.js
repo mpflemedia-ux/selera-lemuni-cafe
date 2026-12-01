@@ -30,7 +30,7 @@ function slcApplyPublicMenu(payload) {
   const st = payload.settings;
   const merge = {};
   ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
-    "whatsappNumber", "whatsappDisplay", "packagePrice", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays"].forEach((k) => {
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "fulfilment"].forEach((k) => {
     if (st[k] != null) merge[k] = st[k];
   });
   if (Array.isArray(st.menu) && st.menu.length) merge.menu = st.menu;
@@ -219,7 +219,7 @@ const DataAPI = {
     const payload = {
       name: order.name,
       phone: order.phone,
-      type: order.type || "pickup",
+      type: order.type || (typeof defaultOrderType === "function" ? defaultOrderType() : "delivery"),
       address: order.address || "",
       mode: order.mode || "set",
       slot: order.slot || "",
@@ -357,6 +357,7 @@ const DataAPI = {
       whatsappNumber: s.whatsappNumber, whatsappDisplay: s.whatsappDisplay,
       packagePrice: s.packagePrice, defaultDeliveryFee: s.defaultDeliveryFee,
       blockedDates: s.blockedDates || [], maxAdvanceDays: s.maxAdvanceDays,
+      fulfilment: s.fulfilment || "delivery",
       slots: s.slots, options: s.options, packageProteins: s.packageProteins,
       menu: (s.menu || []).map((m) => Object.assign({}, m))
     };

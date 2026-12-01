@@ -311,9 +311,10 @@
     }
     function statusPills(o) {
       const st = statusMeta(o.status);
-      const typeCls = o.type === "delivery" ? "hantar" : "ambil";
-      const typeLab = o.type === "delivery" ? t("delivery") : t("pickup");
-      const typeIco = o.type === "delivery" ? icon("truck", 12) : icon("bag", 12);
+      const isDel = isDeliveryOnly() || o.type === "delivery";
+      const typeCls = isDel ? "hantar" : "ambil";
+      const typeLab = isDel ? t("delivery") : t("pickup");
+      const typeIco = isDel ? icon("truck", 12) : icon("bag", 12);
       const pay = paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>" : '<span class="spill warn">' + t("unpaid") + "</span>";
       let stCls = "info";
       if (o.status === "awaiting_payment") stCls = "warn";
@@ -427,11 +428,13 @@
         '<form class="card" id="manualForm">' +
         "<label>" + t("name") + '</label><input class="field" id="mName" required />' +
         "<label>" + t("phone") + '</label><input class="field" id="mPhone" required />' +
-        "<label>Jenis</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery'>" + t("deliveryFull") + "</option></select>" +
-        "<label>" + t("address") + '</label><textarea class="field" id="mAddr" rows="2"></textarea>' +
+        (isDeliveryOnly()
+          ? "<input type='hidden' id='mType' value='delivery' />"
+          : "<label>Jenis</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery' selected>" + t("deliveryFull") + "</option></select>") +
+        "<label>" + t("address") + '</label><textarea class="field" id="mAddr" rows="2" required></textarea>' +
         "<label>" + t("dateLabel") + '</label><input class="field" id="mDate" type="date" />' +
         "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + S().slots.map((s) => '<option value="' + s.id + '">' + s.label + "</option>").join("") + "</select>" +
-        "<label>Caj hantar (RM, jika hantar — mengikut kawasan)</label><input class='field' id='mFee' type='number' min='0' step='0.01' placeholder='0' />" +
+        "<label>Caj hantar Lalamove (RM, mengikut kawasan)</label><input class='field' id='mFee' type='number' min='0' step='0.01' placeholder='0' />" +
         "<label>Nota / item</label><textarea class='field' id='mNote' rows='2'></textarea>" +
         '<p class="err" id="addErr"></p>' +
         '<button type="submit" class="btn-primary" style="width:100%;margin-top:10px">' + t("save") + "</button></form>";
@@ -453,7 +456,7 @@
     }
 
     function nextStatus(order) {
-      const flow = STATUS_FLOW[order.type === "delivery" ? "delivery" : "pickup"];
+      const flow = statusFlowFor(order);
       const i = flow.indexOf(order.status);
       return i >= 0 && i < flow.length - 1 ? flow[i + 1] : null;
     }
@@ -483,7 +486,7 @@
       if (!order) return;
       document.getElementById("detailTitle").textContent = order.name || "Pesanan";
       const st = statusMeta(order.status);
-      const flow = STATUS_FLOW[order.type === "delivery" ? "delivery" : "pickup"];
+      const flow = statusFlowFor(order);
       const slot = slotById(order.slot);
       const iso = primaryDate(order);
       let itemsHtml = "";
@@ -493,7 +496,7 @@
         itemsHtml = (order.items || []).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml(l.name) + '<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div></div><div>" + money(lineTotal(l)) + "</div></div>").join("");
       }
       const lala = lalamoveTotal(order);
-      if (order.type === "delivery") {
+      if (isDeliveryOnly() || order.type === "delivery") {
         itemsHtml += '<div class="item-row"><div class="left">Delivery (Lalamove)<div class="sub">Caj mengikut kawasan</div></div><div>' + (lala ? money(lala) : "—") + "</div></div>";
       }
       const baki = orderBalance(order);
@@ -506,11 +509,11 @@
         '<div><div class="k">Tarikh</div><div class="v">' + (iso ? formatDateMy(iso) : "—") + "</div></div>" +
         '<div><div class="k">' + t("slot") + '</div><div class="v">' + (slot ? slot.label : "—") + "</div></div>" +
         '<div><div class="k">' + t("phone") + '</div><div class="v"><a href="tel:' + escapeHtml(phone) + '">' + escapeHtml(phone) + "</a></div></div>" +
-        '<div><div class="k">Cara</div><div class="v">' + orderTypeLabel(order.type) + "</div></div>" +
+        '<div><div class="k">Cara</div><div class="v">' + orderTypeLabel(isDeliveryOnly() || order.type === "delivery" ? "delivery" : order.type) + "</div></div>" +
         (order.address ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + escapeHtml(order.address) + "</div></div>" : "") +
         "</div>" + itemsHtml +
         '<div class="total-row"><span>Jumlah</span><span>' + money(orderTotal(order)) + "</span></div>" +
-        (order.type === "delivery" ? "<label>Caj hantar Lalamove (RM, mengikut kawasan)</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("save") + " caj hantar</button>" : "") +
+        ((isDeliveryOnly() || order.type === "delivery") ? "<label>Caj hantar Lalamove (RM, mengikut kawasan)</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("save") + " caj hantar</button>" : "") +
         pays +
         '<div class="baki-row' + (baki <= 0 ? " zero" : "") + '"><span>' + t("balanceDue") + "</span><span>" + money(baki) + "</span></div>" +
         '<div id="proofSection"><div class="k" style="font-weight:800;margin:12px 0 6px">' + t("proofTitle") + "</div>" +
@@ -612,11 +615,17 @@
       if (e.target.id !== "manualForm") return;
       e.preventDefault();
       const name = val("mName"), phone = val("mPhone");
+      const typ = val("mType") || defaultOrderType();
       if (!name || !phone) { document.getElementById("addErr").textContent = "Nama dan telefon wajib."; document.getElementById("addErr").classList.add("show"); return; }
+      if ((isDeliveryOnly() || typ === "delivery") && !val("mAddr")) {
+        document.getElementById("addErr").textContent = "Sila masukkan alamat penghantaran.";
+        document.getElementById("addErr").classList.add("show");
+        return;
+      }
       saveNewOrder({
-        name: name, phone: phone, type: val("mType"), address: val("mAddr"),
+        name: name, phone: phone, type: isDeliveryOnly() ? "delivery" : typ, address: val("mAddr"),
         date: val("mDate"), slot: val("mSlot"),
-        deliveryFee: val("mType") === "delivery" ? Number(val("mFee") || 0) : 0,
+        deliveryFee: (isDeliveryOnly() || typ === "delivery") ? Number(val("mFee") || 0) : 0,
         items: [{ id: "note", name: val("mNote") || "Pesanan manual", qty: 1, price: 0, opts: {}, note: "" }]
       });
     });
@@ -927,7 +936,8 @@
         '<img class="r-logo" src="' + (s.logo || "logo.png") + '" alt="" />' +
         '<div style="display:flex;justify-content:flex-end"><div class="r-title">Receipt</div></div>' +
         '<div class="receipt-grid"><div><h4>BILLED TO:</h4><p>' + escapeHtml(order.name || "") + "<br>" +
-        escapeHtml(order.address || s.location) + "<br>" + escapeHtml(order.phone || "") + "</p></div>" +
+        escapeHtml(order.address || s.location) + "<br>" + escapeHtml(order.phone || "") +
+        ((isDeliveryOnly() || order.type === "delivery") ? "<br>Hantar: Lalamove" : "") + "</p></div>" +
         "<div><h4>RECEIPT :</h4><p>NO. " + escapeHtml(order.receiptNo || "—") + "</p><h4 style='margin-top:8px'>DAY/DATE:</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
         '<table class="r-table"><thead><tr><th>MENU</th><th class="num">QTY</th><th class="num">UNIT PRICE</th><th class="num">TOTAL</th></tr></thead><tbody>' + rows + "</tbody></table>" +
         '<div class="r-foot"><div><h4>PAYABLE TO:</h4><p>Bank ' + escapeHtml(pay.bank) + '<br><span class="pay-acc">Account ' + escapeHtml(pay.accountNo) + "</span><br>" +
