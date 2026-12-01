@@ -333,7 +333,7 @@
     function renderPkg() {
       const n = state.pkgDates.length;
       document.getElementById("dateChips").innerHTML = n
-        ? '<p class="hint" style="margin:0">' + (getLang()==="en" ? (n + " package day" + (n===1?"":"s") + " selected.") : (n + " hari pakej dipilih.")) + "</p>"
+        ? '<p class="hint" style="margin:0">' + n + " " + t("pkgDay") + " " + (getLang()==="en" ? "selected." : "dipilih.") + "</p>"
         : '<p class="hint" style="margin:0">' + t("pkgHint") + "</p>";
       const s = S();
       const root = document.getElementById("pkgDays");
@@ -450,7 +450,7 @@
     }
     function validateOrder(order, skipCust) {
       if (order.mode === "package") {
-        if (!order.days.length) return getLang()==="en" ? "Pick at least one package date." : "Sila pilih sekurang-kurangnya satu tarikh pakej.";
+        if (!order.days.length) return getLang()==="en" ? "Pick at least one date." : "Sila pilih sekurang-kurangnya satu tarikh.";
       } else if (!order.items.length) return getLang()==="en" ? "Cart is empty." : "Troli masih kosong.";
       if (!skipCust) {
         if (!order.name) return getLang()==="en" ? "Please enter a name." : "Sila masukkan nama.";
@@ -611,6 +611,19 @@
       }
     });
     bindLangToggle(() => applyCopy());
+    installBackTrap({
+      closeTop: function () {
+        if (slcCloseTopOverlay()) return true;
+        const confirm = document.getElementById("view-confirm");
+        if (confirm && !confirm.classList.contains("hidden")) { showMenu(); return true; }
+        return false;
+      },
+      isMain: function () {
+        const confirm = document.getElementById("view-confirm");
+        return !confirm || confirm.classList.contains("hidden");
+      },
+      goMain: function () { showMenu(); }
+    });
     DataAPI.init().then(() => applyCopy()).catch(() => applyCopy());
   </script>
 </body>

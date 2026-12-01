@@ -333,7 +333,7 @@
       return '<button type="button" class="order-card" data-open="' + o.id + '">' +
         dateBadge(iso, kind) +
         "<div><div class='oname'>" + escapeHtml(o.name || "Tanpa nama") + "</div>" +
-        "<div class='ometa'>" + escapeHtml(when) + (o.mode === "package" ? " · Pakej " + dayCount(o) + " hari" : "") + "</div>" +
+        "<div class='ometa'>" + escapeHtml(when) + (o.mode === "package" ? " · " + dayCount(o) + " hari" : "") + "</div>" +
         '<div class="pills">' + statusPills(o) + "</div></div>" +
         "<div><div class='oamt'>" + money(orderTotal(o)) + "</div>" +
         (baki > 0 ? "<div class='obaki'>baki " + money(baki) + "</div>" : "") + "</div></button>";
@@ -491,7 +491,7 @@
       const iso = primaryDate(order);
       let itemsHtml = "";
       if (order.mode === "package") {
-        itemsHtml = (order.days || []).map((d) => '<div class="item-row"><div class="left">' + escapeHtml(packageDayLabel(d)) + '<div class="sub">Pakej ' + money(S().packagePrice) + '</div></div><div>' + money(S().packagePrice) + "</div></div>").join("");
+        itemsHtml = (order.days || []).map((d) => '<div class="item-row"><div class="left">' + escapeHtml(packageDayLabel(d)) + '<div class="sub">' + money(S().packagePrice) + '</div></div><div>' + money(S().packagePrice) + "</div></div>").join("");
       } else {
         itemsHtml = (order.items || []).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml(l.name) + '<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div></div><div>" + money(lineTotal(l)) + "</div></div>").join("");
       }
@@ -963,6 +963,32 @@
         } catch (err) { window.print(); }
       };
     }
+
+
+    installBackTrap({
+      closeTop: function () {
+        if (slcCloseTopOverlay()) return true;
+        if (view === "receipt") { showView("receipts"); return true; }
+        const app = document.getElementById("app");
+        const pin = document.getElementById("pinScreen");
+        const appOpen = app && !app.classList.contains("hidden");
+        const pinOpen = pin && !pin.classList.contains("hidden");
+        if (appOpen && !pinOpen && view !== "dash") { showView("dash"); return true; }
+        return false;
+      },
+      isMain: function () {
+        const app = document.getElementById("app");
+        const pin = document.getElementById("pinScreen");
+        const appOpen = app && !app.classList.contains("hidden");
+        const pinOpen = pin && !pin.classList.contains("hidden");
+        if (pinOpen && !appOpen) return true;
+        return appOpen && view === "dash";
+      },
+      goMain: function () {
+        const app = document.getElementById("app");
+        if (app && !app.classList.contains("hidden")) showView("dash");
+      }
+    });
 
     DataAPI.init().then(async (mode) => {
       if (mode === "mcore") {

@@ -653,7 +653,7 @@ function buildOrderMessage(order) {
   lines.push("Jenis: " + orderTypeLabel(order.type));
   if (order.type === "delivery") lines.push("Alamat: " + (order.address || ""));
   if (order.mode === "package") {
-    lines.push("Mod: Pakej berhari (" + dayCount(order) + " hari × " + money(s.packagePrice) + ")");
+    lines.push("Mod: Pesanan berhari (" + dayCount(order) + " hari × " + money(s.packagePrice) + ")");
     (order.days || []).forEach((day) => lines.push("• " + packageDayLabel(day)));
   } else {
     if (order.date) lines.push("Tarikh: " + formatDateMy(order.date) + " (" + order.date + ")");
@@ -663,7 +663,7 @@ function buildOrderMessage(order) {
   lines.push("----------------");
   if (order.mode === "package") {
     const n = dayCount(order);
-    lines.push("• Pakej berhari × " + n + " — " + money(foodTotal(order)));
+    lines.push("• Pesanan berhari × " + n + " — " + money(foodTotal(order)));
   } else {
     (order.items || []).forEach((l) => {
       const item = menuById(l.id);

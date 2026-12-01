@@ -442,3 +442,101 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   copyAccountNumber(b.getAttribute("data-copy-account"), b);
 });
+
+
+function showAppToast(msg) {
+  let el = document.getElementById("slcToast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "slcToast";
+    el.className = "slc-toast";
+    el.setAttribute("role", "status");
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showAppToast._t);
+  const cart = document.getElementById("cartBar");
+  const lift = cart && !cart.classList.contains("hidden") ? "88px" : "24px";
+  el.style.bottom = "calc(" + lift + " + var(--safe-b, 0px))";
+  showAppToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+function slcCloseTopOverlay() {
+  const viewer = document.getElementById("proofViewer");
+  if (viewer && viewer.classList.contains("open")) {
+    if (typeof closeProofViewer === "function") closeProofViewer();
+    else viewer.classList.remove("open");
+    return true;
+  }
+  const modal = document.querySelector(".modal.open");
+  if (modal) {
+    modal.classList.remove("open");
+    return true;
+  }
+  if (typeof DateCal !== "undefined" && DateCal.isOpen && DateCal.isOpen()) {
+    DateCal.close();
+    return true;
+  }
+  if (document.querySelector(".sheet.open")) {
+    closeUiSheets();
+    return true;
+  }
+  const drawer = document.getElementById("drawer");
+  if (drawer && drawer.classList.contains("open")) {
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
+    const ov = document.getElementById("overlay");
+    if (ov) {
+      ov.classList.remove("open");
+      if (!document.querySelector(".sheet.open")) ov.hidden = true;
+    }
+    return true;
+  }
+  return false;
+}
+
+function installBackTrap(opts) {
+  opts = opts || {};
+  if (installBackTrap._on) return;
+  installBackTrap._on = true;
+  let exitArmedAt = 0;
+  let allowLeave = false;
+  const EXIT_MS = 2000;
+
+  function armGuard() {
+    try { history.pushState({ slcBack: 1 }, "", location.href); } catch (e) {}
+  }
+
+  function onPop() {
+    if (typeof opts.closeTop === "function" ? opts.closeTop() : slcCloseTopOverlay()) {
+      exitArmedAt = 0;
+      allowLeave = false;
+      armGuard();
+      return;
+    }
+    if (typeof opts.isMain === "function" && !opts.isMain()) {
+      if (typeof opts.goMain === "function") opts.goMain();
+      exitArmedAt = 0;
+      allowLeave = false;
+      armGuard();
+      return;
+    }
+    const now = Date.now();
+    if (allowLeave || (exitArmedAt && now - exitArmedAt < EXIT_MS)) {
+      allowLeave = true;
+      history.back();
+      return;
+    }
+    exitArmedAt = now;
+    allowLeave = false;
+    showAppToast("Tekan back sekali lagi untuk keluar");
+    armGuard();
+  }
+
+  window.addEventListener("popstate", onPop);
+  armGuard();
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) armGuard();
+  });
+}
