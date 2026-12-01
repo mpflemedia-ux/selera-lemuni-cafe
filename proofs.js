@@ -69,7 +69,7 @@ function openProofDb() {
       }
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error("IndexedDB tidak dapat dibuka"));
+    req.onerror = () => reject(req.error || new Error(typeof t === "function" ? t("idbFail") : "IndexedDB tidak dapat dibuka"));
   });
 }
 
@@ -162,12 +162,12 @@ function drawToCanvas(img, maxDim) {
 
 function canvasToBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => { if (b) resolve(b); else reject(new Error("Gagal mampatkan imej")); }, type, quality);
+    canvas.toBlob((b) => { if (b) resolve(b); else reject(new Error(typeof t === "function" ? t("compressFail") : "Gagal mampatkan imej")); }, type, quality);
   });
 }
 
 async function compressProofFile(file) {
-  if (!file) throw new Error("Tiada fail");
+  if (!file) throw new Error(typeof t === "function" ? t("noFile") : "Tiada fail");
   if (isPdfFile(file)) {
     if (file.size > PROOF_MAX_PDF) throw new Error((typeof t === "function" ? t("proofPdfTooBig") : "PDF melebihi 5MB."));
     return {

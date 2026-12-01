@@ -203,12 +203,16 @@ function slotById(id) {
 }
 
 function orderTypeLabel(id) {
-  const t = CONFIG.orderTypes.find((x) => x.id === id);
-  return t ? t.label : id;
+  if (id === "delivery") return (typeof t === "function") ? t("deliveryFull") : "Delivery (Lalamove)";
+  if (id === "pickup") return (typeof t === "function") ? t("pickupFull") : "Ambil sendiri";
+  const row = CONFIG.orderTypes.find((x) => x.id === id);
+  return row ? row.label : id;
 }
 
 function statusMeta(id) {
-  return STATUSES.find((s) => s.id === id) || { id, label: id, emoji: "" };
+  const row = STATUSES.find((s) => s.id === id) || { id: id, label: id, emoji: "" };
+  const label = (typeof t === "function") ? t("st_" + id) : row.label;
+  return { id: row.id, emoji: row.emoji, label: (label && label !== ("st_" + id)) ? label : row.label };
 }
 
 function includedSides(item) {
@@ -554,8 +558,10 @@ function slotById(id) {
 }
 
 function orderTypeLabel(id) {
-  const t = (S().orderTypes || CONFIG.orderTypes).find((x) => x.id === id);
-  return t ? t.label : id;
+  if (id === "delivery") return (typeof t === "function") ? t("deliveryFull") : "Delivery (Lalamove)";
+  if (id === "pickup") return (typeof t === "function") ? t("pickupFull") : "Ambil sendiri";
+  const row = (S().orderTypes || CONFIG.orderTypes).find((x) => x.id === id);
+  return row ? row.label : id;
 }
 
 function activeMenu() {
@@ -758,11 +764,12 @@ function formatDistanceKm(km) {
 function deliveryChargeLabel(order) {
   const km = order && (order.distanceKm != null ? order.distanceKm : order.distance_km);
   const txt = formatDistanceKm(km);
-  return txt ? ("Caj hantar (" + txt + ")") : "Caj hantar";
+  const base = (typeof t === "function") ? t("deliveryFee") : "Caj hantar";
+  return txt ? (base + " (" + txt + ")") : base;
 }
 
 function deliveryDistanceSourceLabel(source) {
-  if (source === "osrm") return typeof getLang === "function" && getLang() === "en" ? "Road distance" : "Jarak jalan";
-  if (source === "haversine") return typeof getLang === "function" && getLang() === "en" ? "Estimate (straight line × 1.3)" : "Anggaran (lurus × 1.3)";
+  if (source === "osrm") return (typeof t === "function") ? t("roadDistance") : "Jarak jalan";
+  if (source === "haversine") return (typeof t === "function") ? t("estimateDistance") : "Anggaran (lurus × 1.3)";
   return "";
 }

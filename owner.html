@@ -16,6 +16,7 @@
   <div id="pinScreen" class="pin-screen">
     <div class="pin-box">
       <img src="logo.png" alt="Selera Lemuni Cafe" />
+      <div id="pinLangSlot" style="display:flex;justify-content:center;margin-bottom:8px"></div>
       <span class="pill" id="pinPill">Pemilik</span>
       <h1 style="font-family:Playfair Display,Georgia,serif;margin:10px 0 4px" id="pinTitle">Masuk dengan PIN</h1>
       <p class="hint" id="pinHint">PIN lalai 1234 — tukar dalam Tetapan.</p>
@@ -28,9 +29,9 @@
         <button type="button" data-k="c">C</button><button type="button" data-k="0">0</button><button type="button" data-k="b">⌫</button>
       </div>
       <form id="authForm" class="hidden" style="margin-top:12px;text-align:left;width:100%">
-        <label for="authEmail">Emel</label>
+        <label for="authEmail" id="lblAuthEmail">Emel</label>
         <input class="field" id="authEmail" type="email" autocomplete="username" />
-        <label for="authPassword">Katalaluan</label>
+        <label for="authPassword" id="lblAuthPassword">Katalaluan</label>
         <input class="field" id="authPassword" type="password" autocomplete="current-password" />
         <p class="err" id="authErr"></p>
         <button type="submit" class="btn-primary" style="width:100%;margin-top:12px" id="authSubmit">Log masuk</button>
@@ -51,7 +52,7 @@
       <div class="drawer-hero">
         <img id="drawerLogo" src="logo.png" alt="" />
         <h2>Selera Lemuni Cafe</h2>
-        <p>Makanan Berpantang</p>
+        <p id="drawerTagline">Makanan Berpantang</p>
         <span class="pill">Sungai Petani · Kedah</span>
       </div>
       <nav id="drawerNav"></nav>
@@ -135,8 +136,8 @@
     function showAuthForm() {
       document.getElementById("pinPad").classList.add("hidden");
       document.getElementById("pinDots").classList.add("hidden");
-      document.getElementById("pinHint").textContent = "Log masuk dengan emel kafe (seleralemunicafe@gmail.com). Katalaluan tidak disimpan dalam app.";
-      document.getElementById("pinTitle").textContent = "Log masuk pemilik";
+      document.getElementById("pinHint").textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
+      document.getElementById("pinTitle").textContent = t("ownerLoginTitle");
       document.getElementById("authForm").classList.remove("hidden");
       const em = document.getElementById("authEmail");
       if (em && !em.value) em.value = (S().ownerEmail || CONFIG.ownerEmail || "seleralemunicafe@gmail.com");
@@ -145,8 +146,8 @@
       document.getElementById("authForm").classList.add("hidden");
       document.getElementById("pinPad").classList.remove("hidden");
       document.getElementById("pinDots").classList.remove("hidden");
-      document.getElementById("pinTitle").textContent = "Masuk dengan PIN";
-      document.getElementById("pinHint").textContent = "Mod luar talian / demo. Tukar PIN dalam Tetapan.";
+      document.getElementById("pinTitle").textContent = t("enterPin");
+      document.getElementById("pinHint").textContent = t("offlinePinHint");
     }
 
     document.getElementById("pinPad").addEventListener("click", (e) => {
@@ -185,7 +186,7 @@
         unlock();
       } catch (ex) {
         document.getElementById("authPassword").value = "";
-        errEl.textContent = (ex && ex.message) ? ex.message : "Log masuk gagal. Semak emel/katalaluan, atau sahkan emel jika belum.";
+        errEl.textContent = (ex && ex.message) ? ex.message : t("loginFail");
         errEl.classList.add("show");
       } finally {
         btn.disabled = false;
@@ -233,11 +234,11 @@
     function renderDrawer() {
       const items = [
         { sec: null, id: "dash", label: t("dash"), icon: "home", tone: "pink" },
-        { sec: "TEMPAHAN", id: "orders", label: t("orders"), icon: "clipboard", tone: "yellow" },
+        { sec: t("secOrders"), id: "orders", label: t("orders"), icon: "clipboard", tone: "yellow" },
         { sec: null, id: "calendar", label: t("calendar"), icon: "calendar", tone: "green" },
         { sec: null, id: "add", label: t("newOrder"), icon: "plus", tone: "peach" },
-        { sec: "PELANGGAN", id: "customers", label: t("customers"), icon: "users", tone: "lavender" },
-        { sec: "MENU & RESIT", id: "menu", label: t("menuPrices"), icon: "rice", tone: "yellow" },
+        { sec: t("secCustomers"), id: "customers", label: t("customers"), icon: "users", tone: "lavender" },
+        { sec: t("secMenuReceipts"), id: "menu", label: t("menuPrices"), icon: "rice", tone: "yellow" },
         { sec: null, id: "receipts", label: t("receipts"), icon: "receipt", tone: "blue" },
         { sec: null, id: "settings", label: t("settings"), icon: "gear", tone: "pink" }
       ];
@@ -258,6 +259,8 @@
     const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", menu: "menuPrices", receipts: "receipts", customers: "customers", settings: "settings", receipt: "receipts" };
 
     function showView(name, extra) {
+      applyOwnerChrome();
+      if (name === "receipt" && typeof closeUiSheets === "function") closeUiSheets();
       view = name;
       document.getElementById("langSlot").innerHTML = langToggleHtml();
       document.getElementById("pageTitle").textContent = t(titles[name] || "dash");
@@ -278,7 +281,53 @@
       if (name === "settings") renderSettings();
       if (name === "receipt") renderReceipt(extra);
     }
-    bindLangToggle(() => showView(view, openOrderId));
+
+    function applyOwnerChrome() {
+      document.title = t("titleOwner");
+      document.documentElement.lang = getLang() === "en" ? "en" : "ms";
+      const pinSlot = document.getElementById("pinLangSlot");
+      if (pinSlot) pinSlot.innerHTML = langToggleHtml();
+      const pill = document.getElementById("pinPill");
+      if (pill) pill.textContent = t("owner");
+      const pinErr = document.getElementById("pinErr");
+      if (pinErr) pinErr.textContent = t("wrongPin");
+      const authVisible = document.getElementById("authForm") && !document.getElementById("authForm").classList.contains("hidden");
+      const pinTitle = document.getElementById("pinTitle");
+      const pinHint = document.getElementById("pinHint");
+      if (authVisible) {
+        if (pinTitle) pinTitle.textContent = t("ownerLoginTitle");
+        if (pinHint) pinHint.textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
+      } else if (pinTitle && pinHint && document.getElementById("app").classList.contains("hidden")) {
+        // keep existing if already set to offline/default; refresh both from current pad visibility after first paint
+        if (document.getElementById("pinPad") && !document.getElementById("pinPad").classList.contains("hidden")) {
+          const offline = (pinHint.textContent || "").indexOf("demo") >= 0 || (pinHint.textContent || "").indexOf("luar talian") >= 0 || (pinHint.textContent || "").indexOf("Offline") >= 0;
+          pinTitle.textContent = t("enterPin");
+          pinHint.textContent = offline ? t("offlinePinHint") : t("pinHint");
+        }
+      }
+      const setTxt = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = t(key); };
+      setTxt("lblAuthEmail", "email");
+      setTxt("lblAuthPassword", "password");
+      setTxt("authSubmit", "login");
+      setTxt("authOffline", "offlineMode");
+      setTxt("confirmNo", "cancel");
+      setTxt("rejectTitle", "proofRejectTitle");
+      setTxt("rejectHint", "proofRejectHint");
+      setTxt("rejectNo", "cancel");
+      const rejectYes = document.getElementById("rejectYes");
+      if (rejectYes) rejectYes.textContent = t("rejectAndWa");
+      const tag = document.getElementById("drawerTagline");
+      if (tag) tag.textContent = t("tagline");
+      const logout = document.getElementById("logout");
+      if (logout) logout.setAttribute("aria-label", t("lock"));
+      const closeD = document.getElementById("closeDetail");
+      if (closeD) closeD.setAttribute("aria-label", t("closeAria"));
+      const det = document.getElementById("detailTitle");
+      if (det && !document.getElementById("detailSheet").classList.contains("open")) det.textContent = t("orderNoun");
+      const openDr = document.getElementById("openDrawer");
+      if (openDr) openDr.setAttribute("aria-label", t("orders"));
+    }
+    bindLangToggle(() => { applyOwnerChrome(); if (!document.getElementById("app").classList.contains("hidden")) showView(view, openOrderId); });
 
     function orderDates(o) {
       if (o.mode === "package") return (o.days || []).map((d) => d.date).filter(Boolean);
@@ -297,14 +346,6 @@
       const tom = toISODate(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1));
       if (ds.indexOf(tom) >= 0) return "tomorrow";
       return "later";
-    }
-    function monShort(iso) {
-      const m = ["JAN","FEB","MAC","APR","MEI","JUN","JUL","OGO","SEP","OKT","NOV","DIS"];
-      const d = parseISODate(iso);
-      return m[d.getMonth()];
-    }
-    function dowShort(iso) {
-      return ["AHD","ISN","SEL","RAB","KHA","JUM","SAB"][parseISODate(iso).getDay()];
     }
     function dateBadge(iso, kind) {
       if (!iso) return '<div class="date-badge">—</div>';
@@ -330,15 +371,15 @@
     function orderCard(o, kind) {
       const iso = primaryDate(o);
       const slot = slotById(o.slot);
-      const when = [iso ? formatDateMy(iso) : "", slot ? slot.label : ""].filter(Boolean).join(" · ");
+      const when = [iso ? formatDateMy(iso) : "", slot ? slotLabel(slot) : ""].filter(Boolean).join(" · ");
       const baki = orderBalance(o);
       return '<button type="button" class="order-card" data-open="' + o.id + '">' +
         dateBadge(iso, kind) +
-        "<div><div class='oname'>" + escapeHtml(o.name || "Tanpa nama") + "</div>" +
-        "<div class='ometa'>" + escapeHtml(when) + (o.mode === "package" ? " · " + dayCount(o) + " hari" : "") + "</div>" +
+        "<div><div class='oname'>" + escapeHtml(o.name || t("noName")) + "</div>" +
+        "<div class='ometa'>" + escapeHtml(when) + (o.mode === "package" ? " · " + t("daysSuffix", { n: dayCount(o) }) : "") + "</div>" +
         '<div class="pills">' + statusPills(o) + "</div></div>" +
         "<div><div class='oamt'>" + money(orderTotal(o)) + "</div>" +
-        (baki > 0 ? "<div class='obaki'>baki " + money(baki) + "</div>" : "") + "</div></button>";
+        (baki > 0 ? "<div class='obaki'>" + t("balanceShort", { amt: money(baki) }) + "</div>" : "") + "</div></button>";
     }
 
     function renderDash() {
@@ -357,19 +398,19 @@
       }).reduce((n, o) => n + orderTotal(o), 0);
       const upcoming = list.filter((o) => o.status !== "done" && orderDates(o).some((d) => d >= todayISO()));
       let summary = "";
-      if (overdue.length) summary += '<span class="warn">' + overdue.length + " tempahan dah lepas tarikh tapi belum selesai.</span> ";
-      summary += today.length + " tempahan hari ini. " + tomorrow.length + " esok.";
-      if (unpaid.length) summary += " " + unpaid.length + " " + t("customersUnpaid") + ".";
+      if (overdue.length) summary += '<span class="warn">' + tn(overdue.length, "dashOverdueOne", "dashOverdueMany") + "</span> ";
+      summary += t("dashTodayTomorrow", { today: today.length, tomorrow: tomorrow.length });
+      if (unpaid.length) summary += " " + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + ".";
       const newProofs = list.filter((o) => hasPendingProof(o)).length;
-      if (newProofs) summary += " " + newProofs + " ada bukti baru menunggu pengesahan.";
+      if (newProofs) summary += " " + tn(newProofs, "dashNewProofOne", "dashNewProofMany");
       document.getElementById("view-dash").innerHTML =
         '<div class="greet-card"><h2>' + greetingWord() + ", " + escapeHtml(s.contactName || "Kak Nur") + "!</h2><p>" + summary + "</p></div>" +
         '<div class="btn-row">' +
         '<button type="button" class="btn-primary" data-go="add">' + icon("plus", 16) + " " + t("newOrder") + "</button>" +
         '<button type="button" class="btn-ghost" data-go="calendar">' + icon("calendar", 16) + " " + t("calendar") + "</button></div>" +
         '<div class="stat-grid">' +
-        '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + t("todayOrders") + '</div><div class="num">' + today.length + '</div><div class="sub">' + upcoming.length + " akan datang · " + tomorrow.length + " esok</div></button>" +
-        '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + t("unpaidBalance") + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + unpaid.length + " " + t("customersUnpaid") + "</div></button>" +
+        '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + t("todayOrders") + '</div><div class="num">' + today.length + '</div><div class="sub">' + t("dashUpcomingSub", { upcoming: upcoming.length, tomorrow: tomorrow.length }) + "</div></button>" +
+        '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + t("unpaidBalance") + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + "</div></button>" +
         '<button type="button" class="stat-card tone-green" data-go="receipts">' + iconTile("receipt", "green") + '<div class="lbl">' + t("monthIn") + '</div><div class="num">' + money(monthPaid).replace(" ","") + "</div></button>" +
         '<button type="button" class="stat-card tone-blue" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="lbl">' + t("calendar") + '</div><div class="num">' + upcoming.length + "</div></button>" +
         "</div>";
@@ -378,7 +419,7 @@
     function renderOrders() {
       const list = DataAPI.listOrders();
       const groups = [
-        { id: "overdue", title: t("overdue") + " — " + (getLang()==="en" ? "mark ready or done" : "tandakan siap atau selesai"), kind: "overdue" },
+        { id: "overdue", title: t("overdue") + " — " + t("ordersMarkReady"), kind: "overdue" },
         { id: "today", title: t("today") + " · " + formatDateMy(todayISO()), kind: "today" },
         { id: "tomorrow", title: t("tomorrow"), kind: "" },
         { id: "later", title: t("later"), kind: "" }
@@ -390,7 +431,7 @@
         html += '<div class="group-h">' + g.title + (rows.length ? '<span class="count">' + rows.length + "</span>" : "") + "</div>";
         html += rows.length ? rows.map((o) => orderCard(o, g.kind)).join("") : '<p class="hint" style="padding:0 16px">—</p>';
       });
-      document.getElementById("view-orders").innerHTML = html || '<p class="hint" style="padding:16px">Tiada tempahan.</p>';
+      document.getElementById("view-orders").innerHTML = html || '<p class="hint" style="padding:16px">' + t("noOrders") + "</p>";
     }
 
     function renderCalendar() {
@@ -400,8 +441,9 @@
       const daysIn = new Date(y, m + 1, 0).getDate();
       const counts = {};
       DataAPI.listOrders().forEach((o) => orderDates(o).forEach((d) => { counts[d] = (counts[d] || 0) + 1; }));
-      const months = "Januari Februari Mac April Mei Jun Julai Ogos September Oktober November Disember".split(" ");
-      let cells = "A I S R K J S".split(" ").map((d) => '<div class="dow">' + d + "</div>").join("");
+      const months = [0,1,2,3,4,5,6,7,8,9,10,11].map(monthNameFull);
+      const dows = (getLang() === "en") ? "S M T W T F S".split(" ") : "A I S R K J S".split(" ");
+      let cells = dows.map((d) => '<div class="dow">' + d + "</div>").join("");
       for (let i = 0; i < startDow; i++) cells += "<div></div>";
       for (let d = 1; d <= daysIn; d++) {
         const iso = y + "-" + pad2(m + 1) + "-" + pad2(d);
@@ -416,28 +458,28 @@
       document.getElementById("view-calendar").innerHTML =
         '<div class="cal-nav"><button type="button" class="icon-btn" id="calPrev">‹</button><strong>' + months[m] + " " + y + '</strong><button type="button" class="icon-btn" id="calNext">›</button></div>' +
         '<div class="cal-grid">' + cells + "</div>" +
-        '<div class="group-h">' + formatDateMy(calSelected) + (isClosedDay(calSelected) ? " · TUTUP" : "") + "</div>" +
-        (dayList.length ? dayList.map((o) => orderCard(o, "")).join("") : '<p class="hint" style="padding:0 16px">Tiada tempahan pada tarikh ini.</p>');
+        '<div class="group-h">' + formatDateMy(calSelected) + (isClosedDay(calSelected) ? " · " + t("closedDay") : "") + "</div>" +
+        (dayList.length ? dayList.map((o) => orderCard(o, "")).join("") : '<p class="hint" style="padding:0 16px">' + t("noOrdersOnDate") + "</p>");
     }
 
     function renderAdd() {
       document.getElementById("view-add").innerHTML =
         '<div class="list-head"><h2>' + t("newOrder") + "</h2></div>" +
-        "<label>Tambah dari WhatsApp</label>" +
-        '<textarea class="field" id="waPaste" rows="7" placeholder="Tampal mesej pesanan WhatsApp…"></textarea>' +
-        '<button type="button" class="btn-primary" id="parseWa" style="width:100%;margin:10px 0">Baca mesej</button>' +
-        "<label>Atau masukkan manual</label>" +
+        "<label>" + t("addFromWa") + "</label>" +
+        '<textarea class="field" id="waPaste" rows="7" placeholder="' + escapeHtml(t("pasteWa")) + '"></textarea>' +
+        '<button type="button" class="btn-primary" id="parseWa" style="width:100%;margin:10px 0">' + t("readMessage") + "</button>" +
+        "<label>" + t("orEnterManual") + "</label>" +
         '<form class="card" id="manualForm">' +
         "<label>" + t("name") + '</label><input class="field" id="mName" required />' +
         "<label>" + t("phone") + '</label><input class="field" id="mPhone" required />' +
         (isDeliveryOnly()
           ? "<input type='hidden' id='mType' value='delivery' />"
-          : "<label>Jenis</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery' selected>" + t("deliveryFull") + "</option></select>") +
+          : "<label>" + t("orderType") + "</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery' selected>" + t("deliveryFull") + "</option></select>") +
         "<label>" + t("address") + '</label><textarea class="field" id="mAddr" rows="2" required></textarea>' +
         "<label>" + t("dateLabel") + '</label><input class="field" id="mDate" type="date" />' +
-        "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + S().slots.map((s) => '<option value="' + s.id + '">' + s.label + "</option>").join("") + "</select>" +
-        "<label>Caj hantar Lalamove (RM, mengikut kawasan)</label><input class='field' id='mFee' type='number' min='0' step='0.01' placeholder='0' />" +
-        "<label>Nota / item</label><textarea class='field' id='mNote' rows='2'></textarea>" +
+        "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + S().slots.map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("") + "</select>" +
+        "<label>" + t("feeByDistance") + "</label><input class='field' id='mFee' type='number' min='0' step='0.01' placeholder='0' />" +
+        "<label>" + t("noteItems") + "</label><textarea class='field' id='mNote' rows='2'></textarea>" +
         '<p class="err" id="addErr"></p>' +
         '<button type="submit" class="btn-primary" style="width:100%;margin-top:10px">' + t("save") + "</button></form>";
     }
@@ -486,7 +528,7 @@
       openOrderId = id;
       const order = DataAPI.getOrder(id);
       if (!order) return;
-      document.getElementById("detailTitle").textContent = order.name || "Pesanan";
+      document.getElementById("detailTitle").textContent = order.name || t("orderNoun");
       const st = statusMeta(order.status);
       const flow = statusFlowFor(order);
       const slot = slotById(order.slot);
@@ -510,14 +552,14 @@
       document.getElementById("detailBody").innerHTML =
         '<div class="pills">' + statusPills(order) + (order.receiptNo ? ' <span class="spill">#' + escapeHtml(order.receiptNo) + "</span>" : "") + "</div>" +
         '<div class="meta-grid">' +
-        '<div><div class="k">Tarikh</div><div class="v">' + (iso ? formatDateMy(iso) : "—") + "</div></div>" +
-        '<div><div class="k">' + t("slot") + '</div><div class="v">' + (slot ? slot.label : "—") + "</div></div>" +
+        '<div><div class="k">' + t("date") + '</div><div class="v">' + (iso ? formatDateMy(iso) : "—") + "</div></div>" +
+        '<div><div class="k">' + t("slot") + '</div><div class="v">' + (slot ? slotLabel(slot) : "—") + "</div></div>" +
         '<div><div class="k">' + t("phone") + '</div><div class="v"><a href="tel:' + escapeHtml(phone) + '">' + escapeHtml(phone) + "</a></div></div>" +
-        '<div><div class="k">Cara</div><div class="v">' + orderTypeLabel(isDeliveryOnly() || order.type === "delivery" ? "delivery" : order.type) + "</div></div>" +
+        '<div><div class="k">' + t("howSent") + '</div><div class="v">' + orderTypeLabel(isDeliveryOnly() || order.type === "delivery" ? "delivery" : order.type) + "</div></div>" +
         (order.address ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + escapeHtml(order.address) + (order.lat != null && order.lng != null ? "<div class='hint'>" + Number(order.lat).toFixed(5) + ", " + Number(order.lng).toFixed(5) + "</div>" : "") + "</div></div>" : "") +
         "</div>" + itemsHtml +
-        '<div class="total-row"><span>Jumlah</span><span>' + money(orderTotal(order)) + "</span></div>" +
-        ((isDeliveryOnly() || order.type === "delivery") ? "<label>Caj hantar (RM)</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("save") + " caj hantar</button>" : "") +
+        '<div class="total-row"><span>' + t("total") + '</span><span>' + money(orderTotal(order)) + "</span></div>" +
+        ((isDeliveryOnly() || order.type === "delivery") ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "") +
         pays +
         '<div class="baki-row' + (baki <= 0 ? " zero" : "") + '"><span>' + t("balanceDue") + "</span><span>" + money(baki) + "</span></div>" +
         '<div id="proofSection"><div class="k" style="font-weight:800;margin:12px 0 6px">' + t("proofTitle") + "</div>" +
@@ -534,8 +576,8 @@
         paymentDisplayHtml({ compact: true, payment: S().payment, meta: true, title: t("paySection") }) +
         '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
         '<a class="btn-wa" id="waCust" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, paidStatus(order) ? "ready" : "payment")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("waCustomer") + "</a>" +
-        '<a class="btn-ghost" style="width:100%;margin-top:8px;display:flex" href="' + buildWhatsAppUrl(phone, "Assalamualaikum, " + (order.name || "") + ".\\n\\nLink jejak: " + trackUrl(order.id) + "\\n\\nKak Nur") + '" target="_blank" rel="noopener">Hantar link jejak</a>' +
-        '<button type="button" class="btn-dark" id="openReceipt" style="width:100%;margin-top:8px">Jana resit</button>' +
+        '<a class="btn-ghost" style="width:100%;margin-top:8px;display:flex" href="' + buildWhatsAppUrl(phone, "Assalamualaikum, " + (order.name || "") + ".\\n\\nLink jejak: " + trackUrl(order.id) + "\\n\\nKak Nur") + '" target="_blank" rel="noopener">' + t("sendTrackLink") + "</a>" +
+        '<button type="button" class="btn-dark" id="openReceipt" style="width:100%;margin-top:8px">' + t("generateReceipt") + "</button>" +
         '<button type="button" class="btn btn-danger" id="delOrder" style="width:100%;margin-top:8px">' + t("delete") + "</button>";
       openUiSheet("detailSheet");
       hydrateProofThumbs(document.getElementById("detailBody"));
@@ -609,7 +651,7 @@
       }
       if (e.target.id === "openReceipt") { closeUiSheets(); showView("receipt", order.id); return; }
       if (e.target.id === "delOrder") {
-        askConfirm("Padam pesanan?", (order.name || order.id) + " akan dipadam.", t("delete"), async () => {
+        askConfirm(t("deleteOrderQ"), t("deleteOrderMsg", { name: order.name || order.id }), t("delete"), async () => {
           await DataAPI.deleteOrder(order.id); closeUiSheets(); showView("orders");
         });
       }
@@ -620,9 +662,9 @@
       e.preventDefault();
       const name = val("mName"), phone = val("mPhone");
       const typ = val("mType") || defaultOrderType();
-      if (!name || !phone) { document.getElementById("addErr").textContent = "Nama dan telefon wajib."; document.getElementById("addErr").classList.add("show"); return; }
+      if (!name || !phone) { document.getElementById("addErr").textContent = t("errNamePhone"); document.getElementById("addErr").classList.add("show"); return; }
       if ((isDeliveryOnly() || typ === "delivery") && !val("mAddr")) {
-        document.getElementById("addErr").textContent = "Sila masukkan alamat penghantaran.";
+        document.getElementById("addErr").textContent = t("errAddress");
         document.getElementById("addErr").classList.add("show");
         return;
       }
@@ -630,13 +672,13 @@
         name: name, phone: phone, type: isDeliveryOnly() ? "delivery" : typ, address: val("mAddr"),
         date: val("mDate"), slot: val("mSlot"),
         deliveryFee: (isDeliveryOnly() || typ === "delivery") ? Number(val("mFee") || 0) : 0,
-        items: [{ id: "note", name: val("mNote") || "Pesanan manual", qty: 1, price: 0, opts: {}, note: "" }]
+        items: [{ id: "note", name: val("mNote") || t("orderManual"), qty: 1, price: 0, opts: {}, note: "" }]
       });
     });
     document.getElementById("app").addEventListener("click", (e) => {
       if (e.target.id === "parseWa") {
         const parsed = parseOrderMessage(document.getElementById("waPaste").value);
-        if (!parsed) { alert("Tidak dapat baca mesej."); return; }
+        if (!parsed) { alert(t("parseFail")); return; }
         saveNewOrder(parsed);
       }
     });
@@ -646,7 +688,7 @@
       const byCat = {};
       menu.forEach((m) => { (byCat[m.category] = byCat[m.category] || []).push(m); });
       let html = '<div class="list-head"><h2>' + t("menuPrices") + '</h2><button type="button" class="btn-primary" id="addMenuBtn">' + icon("plus", 16) + " " + t("addMenu") + "</button></div>" +
-        '<p class="hint" style="padding:0 16px 8px">Tekan item untuk edit. Harga & menu boleh diubah tanpa sunting kod.</p>';
+        '<p class="hint" style="padding:0 16px 8px">' + t("menuHint") + "</p>";
       Object.keys(byCat).forEach((cat) => {
         html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
         html += byCat[cat].map((m) =>
@@ -660,18 +702,18 @@
       document.getElementById("view-menu").innerHTML = html;
     }
     function menuEditForm(m) {
-      return '<label>Nama</label><input class="field" id="emName" value="' + escapeHtml(m.name) + '" />' +
-        '<label>Harga (RM)</label><input class="field" id="emPrice" type="number" value="' + m.price + '" />' +
-        '<label>Kategori</label><input class="field" id="emCat" value="' + escapeHtml(m.category || "set") + '" />' +
-        '<label>Penerangan</label><input class="field" id="emDesc" value="' + escapeHtml(m.desc || "") + '" />' +
+      return '<label>' + t("name") + '</label><input class="field" id="emName" value="' + escapeHtml(m.name) + '" />' +
+        '<label>' + t("priceRm") + '</label><input class="field" id="emPrice" type="number" value="' + m.price + '" />' +
+        '<label>' + t("category") + '</label><input class="field" id="emCat" value="' + escapeHtml(m.category || "set") + '" />' +
+        '<label>' + t("description") + '</label><input class="field" id="emDesc" value="' + escapeHtml(m.desc || "") + '" />' +
         '<label>Protein</label><input class="field" id="emProt" value="' + escapeHtml(m.protein || "") + '" />' +
-        '<label>Foto</label><input class="field" id="emPhoto" type="file" accept="image/*" />' +
-        '<label><input type="checkbox" id="emNB"' + (m.hasNB ? " checked" : "") + '> Pilihan nasi/bubur</label>' +
-        '<label><input type="checkbox" id="emCook"' + (m.hasCook ? " checked" : "") + '> Pilihan cara masak</label>' +
-        '<label><input type="checkbox" id="emSayur"' + (m.hasSayur ? " checked" : "") + '> Pilihan sayur</label>' +
+        '<label>' + t("photo") + '</label><input class="field" id="emPhoto" type="file" accept="image/*" />' +
+        '<label><input type="checkbox" id="emNB"' + (m.hasNB ? " checked" : "") + '> ' + t("optNbChoice") + '</label>' +
+        '<label><input type="checkbox" id="emCook"' + (m.hasCook ? " checked" : "") + '> ' + t("optCookChoice") + '</label>' +
+        '<label><input type="checkbox" id="emSayur"' + (m.hasSayur ? " checked" : "") + '> ' + t("optVegChoice") + '</label>' +
         '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
         '<button type="button" class="btn-primary" data-save-menu="' + m.id + '">' + t("save") + "</button>" +
-        '<button type="button" class="btn-ghost" data-toggle-menu="' + m.id + '">' + (m.active === false ? "Aktifkan" : "Nyahaktif") + "</button>" +
+        '<button type="button" class="btn-ghost" data-toggle-menu="' + m.id + '">' + (m.active === false ? t("activate") : t("deactivate")) + "</button>" +
         '<button type="button" class="btn-danger" data-del-menu="' + m.id + '">' + t("delete") + "</button></div>";
     }
 
@@ -690,7 +732,7 @@
             '<div class="pills"><span class="spill ' + mCls + '">' + method + "</span>" +
             (paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>" : '<span class="spill warn">' + t("unpaid") + "</span>") +
             "</div></div><div class='amt'>" + money(orderTotal(o)) + "</div></button>";
-        }).join("") : '<p class="hint" style="padding:16px">Tiada resit lagi.</p>');
+        }).join("") : '<p class="hint" style="padding:16px">' + t("noReceipts") + "</p>");
     }
 
     function renderCustomers() {
@@ -700,7 +742,7 @@
         (list.length ? list.map((c, i) =>
           '<div class="card" style="margin-bottom:8px"><strong>' + escapeHtml(c.name || "") + "</strong><br><span class='hint'>" + escapeHtml(c.phone || "") + " · " + escapeHtml(c.address || "") + "</span>" +
           '<div style="margin-top:8px"><button type="button" class="btn-danger" data-del-cust="' + i + '">' + t("delete") + "</button></div></div>"
-        ).join("") : '<p class="hint">Belum ada pelanggan tersimpan.</p>');
+        ).join("") : '<p class="hint">' + t("noCustomers") + "</p>");
     }
 
     function field(id, label, val, type) {
@@ -711,65 +753,65 @@
       document.getElementById("view-settings").innerHTML =
         '<div class="list-head"><h2>' + t("settings") + "</h2></div>" +
         '<div class="card" id="bizForm">' +
-        field("cafeName", "Nama kafe", s.cafeName) +
-        field("title", "Tajuk", s.title) +
-        field("tagline", "Tagline", s.tagline) +
-        field("location", "Lokasi", s.location) +
-        field("contactName", "Nama kenalan", s.contactName) +
-        field("whatsappDisplay", "WhatsApp (paparan)", s.whatsappDisplay) +
-        field("whatsappNumber", "WhatsApp (wa.me, 60…)", s.whatsappNumber) +
+        field("cafeName", t("fldCafeName"), s.cafeName) +
+        field("title", t("fldTitle"), s.title) +
+        field("tagline", t("fldTagline"), s.tagline) +
+        field("location", t("fldLocation"), s.location) +
+        field("contactName", t("fldContact"), s.contactName) +
+        field("whatsappDisplay", t("fldWaDisplay"), s.whatsappDisplay) +
+        field("whatsappNumber", t("fldWaNumber"), s.whatsappNumber) +
         field("tiktok", "TikTok", s.tiktok) +
-        field("hoursNote", "Waktu operasi", s.hoursNote) +
-        field("lastOrderNote", "Nota order", s.lastOrderNote) +
-        field("deliveryNote", "Nota delivery", s.deliveryNote || "") +
-        field("deliveryBy", "Penghantaran", s.deliveryBy) +
+        field("hoursNote", t("fldHours"), s.hoursNote) +
+        field("lastOrderNote", t("fldOrderNote"), s.lastOrderNote) +
+        field("deliveryNote", t("fldDeliveryNote"), s.deliveryNote || "") +
+        field("deliveryBy", t("fldDeliveryBy"), s.deliveryBy) +
         '<button type="button" class="btn-primary" data-save-biz style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
-        '<div class="sec-h" style="padding-left:0">Harga</div><div class="card">' +
-        (isPackageEnabled() ? field("packagePrice", "Harga pakej / hari (RM)", s.packagePrice, "number") : "") +
-        field("cafeAddress", "Alamat kafe (titik mula caj hantar)", s.cafeAddress || "") +
-        field("cafeLat", "Latitud kafe", s.cafeLat != null ? s.cafeLat : "", "number") +
-        field("cafeLng", "Longitud kafe", s.cafeLng != null ? s.cafeLng : "", "number") +
-        '<button type="button" class="btn-ghost" id="geocodeCafe" style="width:100%;margin:4px 0 10px">Cari koordinat dari alamat</button>' +
-        field("feeBase", "Caj asas (RM)", (s.deliveryFee && s.deliveryFee.base != null) ? s.deliveryFee.base : 6, "number") +
-        field("feeBaseKm", "Jarak asas (km)", (s.deliveryFee && s.deliveryFee.baseKm != null) ? s.deliveryFee.baseKm : 5, "number") +
-        field("feePerKm", "Caj setiap km tambahan (RM)", (s.deliveryFee && s.deliveryFee.perKm != null) ? s.deliveryFee.perKm : 0.5, "number") +
-        field("feeMaxKm", "Amaran / had jarak (km, 0 = tiada had)", (s.deliveryFee && s.deliveryFee.maxKm != null) ? s.deliveryFee.maxKm : 0, "number") +
-        '<p class="hint">Bawah jarak asas = caj asas. Kemudian +caj setiap km (dibundarkan ke atas). Pelanggan mesti pin lokasi. Had 0 tidak menyekat pesanan, hanya amaran jika diisi.</p>' +
+        '<div class="sec-h" style="padding-left:0">' + t("secPrices") + '</div><div class="card">' +
+        (isPackageEnabled() ? field("packagePrice", t("fldPkgPrice"), s.packagePrice, "number") : "") +
+        field("cafeAddress", t("fldCafeAddr"), s.cafeAddress || "") +
+        field("cafeLat", t("fldCafeLat"), s.cafeLat != null ? s.cafeLat : "", "number") +
+        field("cafeLng", t("fldCafeLng"), s.cafeLng != null ? s.cafeLng : "", "number") +
+        '<button type="button" class="btn-ghost" id="geocodeCafe" style="width:100%;margin:4px 0 10px">' + t("lookupCoords") + '</button>' +
+        field("feeBase", t("fldFeeBase"), (s.deliveryFee && s.deliveryFee.base != null) ? s.deliveryFee.base : 6, "number") +
+        field("feeBaseKm", t("fldFeeBaseKm"), (s.deliveryFee && s.deliveryFee.baseKm != null) ? s.deliveryFee.baseKm : 5, "number") +
+        field("feePerKm", t("fldFeePerKm"), (s.deliveryFee && s.deliveryFee.perKm != null) ? s.deliveryFee.perKm : 0.5, "number") +
+        field("feeMaxKm", t("fldFeeMaxKm"), (s.deliveryFee && s.deliveryFee.maxKm != null) ? s.deliveryFee.maxKm : 0, "number") +
+        '<p class="hint">' + t("feeHint") + "</p>" +
         '<button type="button" class="btn-primary" data-save-price style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
-        '<div class="sec-h" style="padding-left:0">Tarikh tutup</div><div class="card">' +
-        '<label>Tarikh tutup tambahan (YYYY-MM-DD, pisahkan dengan koma atau baris baru)</label>' +
+        '<div class="sec-h" style="padding-left:0">' + t("secClosedDates") + '</div><div class="card">' +
+        '<label>' + t("fldBlockedDates") + "</label>" +
         '<textarea class="field" id="blockedDates" rows="3" placeholder="2026-12-25, 2027-01-01">' + escapeHtml((s.blockedDates || []).join(", ")) + "</textarea>" +
-        '<label>Tempoh tempahan maksimum (hari dari hari ini)</label>' +
+        '<label>' + t("fldMaxAdvance") + "</label>" +
         '<input class="field" id="maxAdvanceDays" type="number" min="7" max="90" value="' + escapeHtml(String(s.maxAdvanceDays != null ? s.maxAdvanceDays : 28)) + '" />' +
-        '<p class="hint">TUTUP Sabtu &amp; Ahad, dan order sehari awal. Selepas 8.00 malam, esok juga ditutup. Tarikh dalam senarai ini akan dikelabukan pada kalendar pelanggan.</p>' +
+        '<p class="hint">' + t("datesHint") + "</p>" +
         '<button type="button" class="btn-primary" data-save-dates style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
-        '<div class="sec-h" style="padding-left:0">Bayaran</div><div class="card">' +
-        field("bank", "Bank", pay.bank) + field("accountNo", "No. akaun", pay.accountNo) +
-        field("accountName", "Nama akaun", pay.accountName) + field("regNo", "No. pendaftaran", pay.regNo) +
-        '<label>Logo</label><input class="field" id="logoFile" type="file" accept="image/*" />' +
+        '<div class="sec-h" style="padding-left:0">' + t("secPayment") + '</div><div class="card">' +
+        field("bank", t("fldBank"), pay.bank) + field("accountNo", t("fldAccountNo"), pay.accountNo) +
+        field("accountName", t("fldAccountName"), pay.accountName) + field("regNo", t("fldRegNo"), pay.regNo) +
+        '<label>' + t("fldLogo") + '</label><input class="field" id="logoFile" type="file" accept="image/*" />' +
         (s.logo ? '<img src="' + s.logo + '" alt="" style="width:80px;margin:8px 0;display:block">' : "") +
-        '<label>Gambar kad QR DuitNow</label><input class="field" id="qrFile" type="file" accept="image/*" />' +
-        '<p class="hint">Paparan QR pada skrin bayaran. Boleh ganti bila-bila masa.</p>' +
+        '<label>' + t("fldQrCard") + '</label><input class="field" id="qrFile" type="file" accept="image/*" />' +
+        '<p class="hint">' + t("qrHint") + "</p>" +
         (pay.qrCard || pay.qrImage ? '<img class="pay-qr" src="' + (pay.qrCard || pay.qrImage) + '" alt="QR DuitNow" style="max-width:180px;margin:8px auto;display:block">' : "") +
-        '<label>Gambar QR sahaja (untuk muat turun)</label><input class="field" id="qrOnlyFile" type="file" accept="image/*" />' +
+        '<label>' + t("fldQrOnly") + '</label><input class="field" id="qrOnlyFile" type="file" accept="image/*" />' +
         (pay.qrImage ? '<img class="pay-qr" src="' + pay.qrImage + '" alt="QR" style="max-width:140px;margin:8px auto;display:block">' : "") +
-        '<label>Gambar kad akaun bank</label><input class="field" id="bankFile" type="file" accept="image/*" />' +
-        '<p class="hint">Paparan no. akaun Maybank. Boleh ganti bila-bila masa.</p>' +
+        '<label>' + t("fldBankCard") + '</label><input class="field" id="bankFile" type="file" accept="image/*" />' +
+        '<p class="hint">' + t("bankHint") + "</p>" +
         (pay.bankCard ? '<img class="pay-bank" src="' + pay.bankCard + '" alt="Akaun bank" style="max-width:180px;margin:8px auto;display:block">' : "") +
         '<button type="button" class="btn-primary" data-save-pay style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
-        '<div class="sec-h" style="padding-left:0">Pilihan masakan</div><div class="card">' +
-        '<label>Nasi / Bubur (koma)</label><input class="field" id="optNb" value="' + escapeHtml((s.options.nb.keys || []).join(", ")) + '" />' +
-        '<label>Sayur</label><input class="field" id="optSayur" value="' + escapeHtml((s.options.sayur.keys || []).join(", ")) + '" />' +
-        '<label>Cara masak ayam</label><input class="field" id="optAyam" value="' + escapeHtml((s.options.cookAyam.keys || []).join(", ")) + '" />' +
-        '<label>Cara masak ikan</label><input class="field" id="optIkan" value="' + escapeHtml((s.options.cookIkan.keys || []).join(", ")) + '" />' +
+        '<div class="sec-h" style="padding-left:0">' + t("secCookOptions") + '</div><div class="card">' +
+        '<label>' + t("fldNb") + '</label><input class="field" id="optNb" value="' + escapeHtml((s.options.nb.keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldSayur") + '</label><input class="field" id="optSayur" value="' + escapeHtml((s.options.sayur.keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldCookAyam") + '</label><input class="field" id="optAyam" value="' + escapeHtml((s.options.cookAyam.keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldCookIkan") + '</label><input class="field" id="optIkan" value="' + escapeHtml((s.options.cookIkan.keys || []).join(", ")) + '" />' +
         '<button type="button" class="btn-primary" data-save-opt style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
-        '<div class="sec-h" style="padding-left:0">PIN</div><div class="card">' +
-        '<label>PIN baru</label><input class="field" id="newPin" type="password" inputmode="numeric" />' +
-        '<button type="button" class="btn-primary" data-save-pin style="width:100%;margin-top:10px">Tukar PIN</button></div>' +
-        '<div class="sec-h" style="padding-left:0">Sandaran</div><div class="card">' +
-        '<button type="button" class="btn-dark" id="exportJson" style="width:100%">Eksport JSON</button>' +
-        '<label>Import JSON</label><input class="field" id="importJson" type="file" accept="application/json,.json" />' +
-        '<p class="hint">Data kekal pada telefon ini sahaja (localStorage).</p></div>';
+        '<div class="sec-h" style="padding-left:0">' + t("secPin") + '</div><div class="card">' +
+        '<label>' + t("fldNewPin") + '</label><input class="field" id="newPin" type="password" inputmode="numeric" />' +
+        '<button type="button" class="btn-primary" data-save-pin style="width:100%;margin-top:10px">' + t("changePin") + '</button></div>' +
+        '<div class="sec-h" style="padding-left:0">' + t("secBackup") + '</div><div class="card">' +
+        '<button type="button" class="btn-dark" id="exportJson" style="width:100%">' + t("exportJson") + '</button>' +
+        '<label>' + t("importJson") + '</label><input class="field" id="importJson" type="file" accept="application/json,.json" />' +
+        '<p class="hint">' + t("backupHint") + "</p></div>";
     }
 
     function readFileAsData(file, max) {
@@ -799,19 +841,19 @@
           tiktok: val("tiktok"), hoursNote: val("hoursNote"), lastOrderNote: val("lastOrderNote"),
           deliveryNote: val("deliveryNote"), deliveryBy: val("deliveryBy")
         });
-        alert("Disimpan."); showView("settings");
+        alert(t("saved")); showView("settings");
       }
       if (e.target.id === "geocodeCafe") {
         const addr = val("cafeAddress");
-        if (!addr || typeof DeliveryPin === "undefined") { alert("Sila isi alamat kafe."); return; }
+        if (!addr || typeof DeliveryPin === "undefined") { alert(t("enterCafeAddr")); return; }
         try {
           const rows = await DeliveryPin.searchAddress(addr);
-          if (!rows.length) { alert("Alamat tidak dijumpai. Isi lat/lng sendiri."); return; }
+          if (!rows.length) { alert(t("addrNotFound")); return; }
           document.getElementById("cafeLat").value = rows[0].lat;
           document.getElementById("cafeLng").value = rows[0].lng;
-          alert("Koordinat diisi: " + rows[0].lat.toFixed(6) + ", " + rows[0].lng.toFixed(6) + "\n" + (rows[0].label || ""));
+          alert(t("coordsFilled", { coords: rows[0].lat.toFixed(6) + ", " + rows[0].lng.toFixed(6) + "\n" + (rows[0].label || "") }));
         } catch (err) {
-          alert(err.message || "Gagal cari koordinat.");
+          alert(err.message || t("geocodeFail"));
         }
         return;
       }
@@ -829,7 +871,7 @@
         };
         if (isPackageEnabled() && document.getElementById("packagePrice")) pricePatch.packagePrice = Number(val("packagePrice")) || 0;
         saveSettings(pricePatch);
-        alert("Harga & caj hantar disimpan.");
+        alert(t("savedPrices"));
         showView("settings");
       }
       if (e.target.matches("[data-save-dates]")) {
@@ -840,7 +882,7 @@
         if (!maxD || maxD < 7) maxD = 28;
         if (maxD > 90) maxD = 90;
         saveSettings({ blockedDates: blocked, maxAdvanceDays: maxD });
-        alert("Tarikh tutup disimpan.");
+        alert(t("savedDates"));
         showView("settings");
       }
       if (e.target.matches("[data-save-pay]")) {
@@ -856,7 +898,7 @@
         if (bankF) payment.bankCard = await readFileAsData(bankF, 1200);
         saveSettings(patch);
         document.getElementById("drawerLogo").src = S().logo || "logo.png";
-        alert("Disimpan."); showView("settings");
+        alert(t("saved")); showView("settings");
       }
       if (e.target.matches("[data-save-opt]")) {
         const split = (id) => val(id).split(",").map((x) => x.trim()).filter(Boolean);
@@ -867,13 +909,13 @@
           cookAyam: Object.assign({}, opt.cookAyam, { keys: split("optAyam"), defaults: split("optAyam")[0] }),
           cookIkan: Object.assign({}, opt.cookIkan, { keys: split("optIkan"), defaults: split("optIkan")[0] })
         }});
-        alert("Pilihan disimpan.");
+        alert(t("savedOptions"));
       }
       if (e.target.matches("[data-save-pin]")) {
         const pinv = document.getElementById("newPin").value.trim();
-        if (pinv.length < 4) { alert("PIN sekurang-kurangnya 4 digit."); return; }
+        if (pinv.length < 4) { alert(t("pinTooShort")); return; }
         saveSettings({ ownerPin: pinv, ownerPinIsPlaceholder: false });
-        alert("PIN dikemaskini.");
+        alert(t("pinUpdated"));
       }
       const em = e.target.closest("[data-edit-menu]");
       if (em && !e.target.closest("[data-save-menu],[data-del-menu],[data-toggle-menu]")) {
@@ -884,7 +926,7 @@
       if (e.target.id === "addMenuBtn") {
         const menu = S().menu.slice();
         const nid = Math.max.apply(null, menu.map((m) => Number(m.id) || 0)) + 1;
-        menu.push({ id: nid, name: "Item baru", price: 0, emoji: "🍽️", category: "set", protein: "ayam", desc: "", hasNB: true, hasCook: true, hasSayur: true, active: true });
+        menu.push({ id: nid, name: t("newItemName"), price: 0, emoji: "🍽️", category: "set", protein: "ayam", desc: "", hasNB: true, hasCook: true, hasSayur: true, active: true });
         saveSettings({ menu: menu }); editingMenuId = nid; renderMenuPage(); return;
       }
       const tm = e.target.closest("[data-toggle-menu]");
@@ -896,7 +938,7 @@
       if (dm) {
         const id = dm.getAttribute("data-del-menu");
         const item = S().menu.find((m) => String(m.id) === id);
-        askConfirm("Padam item menu?", (item && item.name) + " akan dibuang.", t("delete"), () => {
+        askConfirm(t("deleteMenuQ"), t("deleteMenuMsg", { name: (item && item.name) || "" }), t("delete"), () => {
           saveSettings({ menu: S().menu.filter((m) => String(m.id) !== id) }); editingMenuId = null; renderMenuPage();
         }); return;
       }
@@ -919,7 +961,7 @@
       if (dc) {
         const i = +dc.getAttribute("data-del-cust");
         const list = DataAPI.listCustomers();
-        askConfirm("Padam pelanggan?", (list[i] && list[i].name) || "", t("delete"), () => {
+        askConfirm(t("deleteCustomerQ"), (list[i] && list[i].name) || "", t("delete"), () => {
           list.splice(i, 1); DataAPI.saveCustomers(list); renderCustomers();
         });
       }
@@ -931,9 +973,9 @@
     document.getElementById("app").addEventListener("change", (e) => {
       if (e.target.id === "importJson" && e.target.files[0]) {
         const f = e.target.files[0];
-        askConfirm("Import sandaran?", "Data sedia ada akan diganti.", "Import", () => {
+        askConfirm(t("importBackupQ"), t("importBackupMsg"), t("importBtn"), () => {
           const r = new FileReader();
-          r.onload = () => { try { DataAPI.importAll(JSON.parse(r.result)); alert("Import berjaya."); renderSettings(); } catch (err) { alert("Fail tidak sah."); } };
+          r.onload = () => { try { DataAPI.importAll(JSON.parse(r.result)); alert(t("importOk")); renderSettings(); } catch (err) { alert(t("invalidFile")); } };
           r.readAsText(f);
         });
       }
@@ -955,13 +997,13 @@
     function renderReceipt(id) {
       const order = DataAPI.getOrder(id);
       const el = document.getElementById("view-receipt");
-      if (!order) { el.innerHTML = '<p class="hint">Pesanan tidak dijumpai.</p>'; return; }
-      const shareText = "Resit " + (order.receiptNo || "") + " — " + S().cafeName + "\n" + (order.name || "") + "\nJumlah: " + money(orderTotal(order));
+      if (!order) { el.innerHTML = '<p class="hint">' + t("orderNotFound") + "</p>"; return; }
+      const shareText = t("shareReceiptLead") + " " + (order.receiptNo || "") + " — " + S().cafeName + "\n" + (order.name || "") + "\n" + t("total") + ": " + money(orderTotal(order));
       el.innerHTML = '<div class="no-print r-toolbar">' +
-        '<button type="button" class="btn-ghost" id="backRec">← ' + t("orders") + "</button>" +
-        '<button type="button" class="btn-dark" id="dlPng">Muat turun PNG</button>' +
-        '<button type="button" class="btn-ghost" id="dlPdf">Cetak / PDF</button>' +
-        '<a class="btn-wa" href="' + buildWhatsAppUrl(order.phone, shareText) + '" target="_blank" rel="noopener" style="width:auto;margin:0">Kongsi di WhatsApp</a></div>' +
+        '<button type="button" class="btn-ghost" id="backRec">← ' + t("back") + "</button>" +
+        '<button type="button" class="btn-dark" id="dlPng">' + t("downloadPng") + '</button>' +
+        '<button type="button" class="btn-ghost" id="dlPdf">' + t("printPdf") + '</button>' +
+        '<a class="btn-wa" href="' + buildWhatsAppUrl(order.phone, shareText) + '" target="_blank" rel="noopener" style="width:auto;margin:0">' + t("shareWa") + '</a></div>' +
         receiptPaperHtml(order);
       document.getElementById("backRec").onclick = () => showView("receipts");
       document.getElementById("dlPdf").onclick = () => window.print();
@@ -1007,6 +1049,7 @@
       }
     });
 
+    applyOwnerChrome();
     DataAPI.init().then(async (mode) => {
       if (mode === "mcore") {
         showAuthForm();

@@ -117,7 +117,219 @@ const I18N = {
     proofHeicFail: "Format imej tidak disokong pada peranti ini. Sila tukar ke JPG, PNG atau PDF.",
     proofTooBig: "Imej masih terlalu besar selepas dimampatkan. Sila cuba gambar lain.",
     proofStorageFail: "Storan penuh atau gagal simpan bukti. Cuba imej lebih kecil.",
-    proofSubmitted: "Bukti dihantar / Menunggu pengesahan"
+    proofSubmitted: "Bukti dihantar / Menunggu pengesahan"    ,
+    itemsOne: "item",
+    itemsMany: "item",
+    perDay: "hari",
+    pickDate: "Pilih tarikh",
+    pickDates: "Pilih tarikh",
+    daysSelected: "{n} hari dipilih",
+    pkgSelected: "{n} hari pakej dipilih.",
+    noItems: "Tiada menu.",
+    calcFeePin: "Pin lokasi untuk kira",
+    deliveryFee: "Caj hantar",
+    pinMapAria: "Peta lokasi hantar",
+    closeAria: "Tutup",
+    langAria: "Bahasa",
+    backToast: "Tekan back sekali lagi untuk keluar",
+    hoursNote: "BUKA Isnin–Jumaat, 9.00 pagi–1.00 petang. TUTUP Sabtu & Ahad.",
+    lastOrderNote: "NOTA: order sehari awal untuk mengelakkan sebarang kesulitan.",
+    deliveryNote: "Caj hantar mengikut jarak: bawah 5 km RM6, +RM0.50 setiap km seterusnya.",
+    optNb: "Nasi / Bubur",
+    optVeg: "Sayur",
+    optCook: "Cara masak",
+    errName: "Sila masukkan nama.",
+    errNamePhone: "Nama dan telefon wajib.",
+    errPhone: "Sila masukkan no. telefon yang sah.",
+    errAddress: "Sila masukkan alamat penghantaran.",
+    errPin: "Sila pin lokasi rumah pada peta.",
+    errSlot: "Sila pilih waktu.",
+    errCart: "Troli masih kosong.",
+    errDates: "Sila pilih sekurang-kurangnya satu tarikh.",
+    submitFail: "Gagal hantar pesanan",
+    st_awaiting_payment: "Menunggu Bayaran",
+    st_proof_submitted: "Menunggu Pengesahan",
+    st_payment_confirmed: "Bayaran Disahkan",
+    st_in_calendar: "Dalam Kalendar",
+    st_cooking: "Sedang Dimasak",
+    st_ready: "Siap",
+    st_rider_booked: "Rider Ditempah",
+    st_rider_collect: "Rider Ambil",
+    st_on_the_way: "Dalam Perjalanan",
+    st_done: "Selesai",
+    secOrders: "Tempahan",
+    secCustomers: "Pelanggan",
+    secMenuReceipts: "Menu & Resit",
+    dashTodayTomorrow: "{today} tempahan hari ini. {tomorrow} esok.",
+    dashOverdueOne: "{n} tempahan dah lepas tarikh tapi belum selesai.",
+    dashOverdueMany: "{n} tempahan dah lepas tarikh tapi belum selesai.",
+    dashNewProofOne: "{n} ada bukti baru menunggu pengesahan.",
+    dashNewProofMany: "{n} ada bukti baru menunggu pengesahan.",
+    dashUpcomingSub: "{upcoming} akan datang · {tomorrow} esok",
+    customersUnpaidOne: "{n} pelanggan belum bayar",
+    customersUnpaidMany: "{n} pelanggan belum bayar",
+    ordersMarkReady: "tandakan siap atau selesai",
+    noOrders: "Tiada tempahan.",
+    noOrdersOnDate: "Tiada tempahan pada tarikh ini.",
+    noReceipts: "Tiada resit lagi.",
+    noCustomers: "Belum ada pelanggan tersimpan.",
+    noName: "Tanpa nama",
+    daysSuffix: "{n} hari",
+    balanceShort: "baki {amt}",
+    closedDay: "TUTUP",
+    orderNoun: "Pesanan",
+    addFromWa: "Tambah dari WhatsApp",
+    pasteWa: "Tampal mesej pesanan WhatsApp…",
+    readMessage: "Baca mesej",
+    orEnterManual: "Atau masukkan manual",
+    orderType: "Jenis",
+    howSent: "Cara",
+    feeByDistance: "Caj hantar (RM, mengikut jarak)",
+    noteItems: "Nota / item",
+    parseFail: "Tidak dapat baca mesej.",
+    orderManual: "Pesanan manual",
+    date: "Tarikh",
+    saveFee: "Simpan caj hantar",
+    feeRm: "Caj hantar (RM)",
+    sendTrackLink: "Hantar link jejak",
+    generateReceipt: "Jana resit",
+    deleteOrderQ: "Padam pesanan?",
+    deleteOrderMsg: "{name} akan dipadam.",
+    deleteMenuQ: "Padam item menu?",
+    deleteMenuMsg: "{name} akan dibuang.",
+    deleteCustomerQ: "Padam pelanggan?",
+    deleteQ: "Padam?",
+    importBackupQ: "Import sandaran?",
+    importBackupMsg: "Data sedia ada akan diganti.",
+    importOk: "Import berjaya.",
+    invalidFile: "Fail tidak sah.",
+    importBtn: "Import",
+    saved: "Disimpan.",
+    savedPrices: "Harga & caj hantar disimpan.",
+    savedDates: "Tarikh tutup disimpan.",
+    savedOptions: "Pilihan disimpan.",
+    pinTooShort: "PIN sekurang-kurangnya 4 digit.",
+    pinUpdated: "PIN dikemaskini.",
+    enterCafeAddr: "Sila isi alamat kafe.",
+    addrNotFound: "Alamat tidak dijumpai. Isi lat/lng sendiri.",
+    coordsFilled: "Koordinat diisi: {coords}",
+    geocodeFail: "Gagal cari koordinat.",
+    lookupCoords: "Cari koordinat dari alamat",
+    changePin: "Tukar PIN",
+    exportJson: "Eksport JSON",
+    importJson: "Import JSON",
+    backupHint: "Data kekal pada telefon ini sahaja (localStorage).",
+    menuHint: "Tekan item untuk edit. Harga & menu boleh diubah tanpa sunting kod.",
+    newItemName: "Item baru",
+    activate: "Aktifkan",
+    deactivate: "Nyahaktif",
+    priceRm: "Harga (RM)",
+    category: "Kategori",
+    description: "Penerangan",
+    photo: "Foto",
+    optNbChoice: "Pilihan nasi/bubur",
+    optCookChoice: "Pilihan cara masak",
+    optVegChoice: "Pilihan sayur",
+    downloadPng: "Muat turun PNG",
+    printPdf: "Cetak / PDF",
+    shareWa: "Kongsi di WhatsApp",
+    back: "Kembali",
+    orderNotFound: "Pesanan tidak dijumpai.",
+    shareReceiptLead: "Resit",
+    wrongPin: "PIN tidak tepat.",
+    email: "Emel",
+    password: "Katalaluan",
+    login: "Log masuk",
+    offlineMode: "Mod luar talian (demo PIN)",
+    ownerLoginTitle: "Log masuk pemilik",
+    ownerLoginHint: "Log masuk dengan emel kafe ({email}). Katalaluan tidak disimpan dalam app.",
+    offlinePinHint: "Mod luar talian / demo. Tukar PIN dalam Tetapan.",
+    loginFail: "Log masuk gagal. Semak emel/katalaluan, atau sahkan emel jika belum.",
+    rejectAndWa: "Tolak & WhatsApp",
+    secPrices: "Harga",
+    secClosedDates: "Tarikh tutup",
+    secPayment: "Bayaran",
+    secCookOptions: "Pilihan masakan",
+    secPin: "PIN",
+    secBackup: "Sandaran",
+    fldCafeName: "Nama kafe",
+    fldTitle: "Tajuk",
+    fldTagline: "Tagline",
+    fldLocation: "Lokasi",
+    fldContact: "Nama kenalan",
+    fldWaDisplay: "WhatsApp (paparan)",
+    fldWaNumber: "WhatsApp (wa.me, 60…)",
+    fldHours: "Waktu operasi",
+    fldOrderNote: "Nota order",
+    fldDeliveryNote: "Nota penghantaran",
+    fldDeliveryBy: "Penghantaran",
+    fldPkgPrice: "Harga pakej / hari (RM)",
+    fldCafeAddr: "Alamat kafe (titik mula caj hantar)",
+    fldCafeLat: "Latitud kafe",
+    fldCafeLng: "Longitud kafe",
+    fldFeeBase: "Caj asas (RM)",
+    fldFeeBaseKm: "Jarak asas (km)",
+    fldFeePerKm: "Caj setiap km tambahan (RM)",
+    fldFeeMaxKm: "Amaran / had jarak (km, 0 = tiada had)",
+    feeHint: "Bawah jarak asas = caj asas. Kemudian +caj setiap km (dibundarkan ke atas). Pelanggan mesti pin lokasi. Had 0 tidak menyekat pesanan, hanya amaran jika diisi.",
+    fldBlockedDates: "Tarikh tutup tambahan (YYYY-MM-DD, pisahkan dengan koma atau baris baru)",
+    fldMaxAdvance: "Tempoh tempahan maksimum (hari dari hari ini)",
+    datesHint: "TUTUP Sabtu & Ahad, dan order sehari awal. Selepas 8.00 malam, esok juga ditutup. Tarikh dalam senarai ini akan dikelabukan pada kalendar pelanggan.",
+    fldBank: "Bank",
+    fldAccountNo: "No. akaun",
+    fldAccountName: "Nama akaun",
+    fldRegNo: "No. pendaftaran",
+    fldLogo: "Logo",
+    fldQrCard: "Gambar kad QR DuitNow",
+    qrHint: "Paparan QR pada skrin bayaran. Boleh ganti bila-bila masa.",
+    fldQrOnly: "Gambar QR sahaja (untuk muat turun)",
+    fldBankCard: "Gambar kad akaun bank",
+    bankHint: "Paparan no. akaun Maybank. Boleh ganti bila-bila masa.",
+    fldNb: "Nasi / Bubur (koma)",
+    fldSayur: "Sayur",
+    fldCookAyam: "Cara masak ayam",
+    fldCookIkan: "Cara masak ikan",
+    fldNewPin: "PIN baru",
+    receiptTitle: "Resit",
+    billedTo: "Kepada",
+    receiptNoLabel: "RECEIPT NO:",
+    dayDate: "Hari / Tarikh",
+    colMenu: "Menu",
+    colQty: "Ktt",
+    colUnit: "Unit",
+    colTotal: "Jumlah",
+    roadDistance: "Jarak jalan",
+    estimateDistance: "Anggaran (lurus × 1.3)",
+    now: "Sekarang",
+    loadingOrder: "Membaca pesanan…",
+    enterTrackCode: "Sila buka link jejak yang dihantar oleh kafe, atau masukkan kod pesanan.",
+    trackCode: "Kod pesanan",
+    trackCodePh: "kod jejak",
+    orderLabel: "Pesanan {no}",
+    titleOwner: "Pemilik — Selera Lemuni Cafe",
+    titleTrack: "Jejak pesanan — Selera Lemuni Cafe",
+    titleMenu: "Selera Lemuni Cafe",
+    calPrev: "Bulan sebelumnya",
+    calNext: "Bulan seterusnya",
+    calTapDates: "Ketuk tarikh untuk pilih",
+    calDaysSelected: "{n} hari dipilih",
+    done: "Selesai",
+    close: "Tutup",
+    calcFee: "Mengira caj hantar…",
+    calcFail: "Tidak dapat kira jarak.",
+    feeQuote: "Caj hantar ({km}): {fee}",
+    farWarn: "Nampak jauh (lebih {max} km).",
+    locUnavailable: "Lokasi peranti tidak tersedia.",
+    gettingLoc: "Mencari lokasi anda…",
+    locFail: "Tidak dapat baca lokasi. Taip alamat atau pin pada peta.",
+    cafeShort: "Kafe",
+    mapLoadFail: "Peta tidak dapat dimuat. Anda masih boleh taip dan cari alamat.",
+    idbFail: "IndexedDB tidak dapat dibuka",
+    compressFail: "Gagal mampatkan imej",
+    noFile: "Tiada fail",
+    proofFile: "bukti",
+    loginEmail: "Log masuk dengan emel kafe"
+
   },
   en: {
     tagline: "Confinement meals",
@@ -236,7 +448,219 @@ const I18N = {
     proofHeicFail: "This image format is not supported on this device. Please use JPG, PNG or PDF.",
     proofTooBig: "The image is still too large after compression. Please try another photo.",
     proofStorageFail: "Storage is full or the proof could not be saved. Try a smaller image.",
-    proofSubmitted: "Proof sent / Awaiting confirmation"
+    proofSubmitted: "Proof sent / Awaiting confirmation"    ,
+    itemsOne: "item",
+    itemsMany: "items",
+    perDay: "day",
+    pickDate: "Pick a date",
+    pickDates: "Pick dates",
+    daysSelected: "{n} days selected",
+    pkgSelected: "{n} package days selected.",
+    noItems: "No items.",
+    calcFeePin: "Pin your house to calculate",
+    deliveryFee: "Delivery fee",
+    pinMapAria: "Delivery location map",
+    closeAria: "Close",
+    langAria: "Language",
+    backToast: "Press back again to exit",
+    hoursNote: "OPEN Monday–Friday, 9.00 am–1.00 pm. CLOSED Saturday & Sunday.",
+    lastOrderNote: "NOTE: please order one day ahead to avoid any inconvenience.",
+    deliveryNote: "Delivery fee by distance: under 5 km RM6, +RM0.50 for each extra km.",
+    optNb: "Rice / porridge",
+    optVeg: "Vegetables",
+    optCook: "Cooking style",
+    errName: "Please enter a name.",
+    errNamePhone: "Name and phone are required.",
+    errPhone: "Please enter a valid phone number.",
+    errAddress: "Please enter a delivery address.",
+    errPin: "Please pin your house on the map.",
+    errSlot: "Please pick a time.",
+    errCart: "Cart is empty.",
+    errDates: "Pick at least one date.",
+    submitFail: "Could not submit the order",
+    st_awaiting_payment: "Awaiting payment",
+    st_proof_submitted: "Awaiting review",
+    st_payment_confirmed: "Payment confirmed",
+    st_in_calendar: "In calendar",
+    st_cooking: "Cooking",
+    st_ready: "Ready",
+    st_rider_booked: "Rider booked",
+    st_rider_collect: "Rider collecting",
+    st_on_the_way: "On the way",
+    st_done: "Done",
+    secOrders: "Orders",
+    secCustomers: "Customers",
+    secMenuReceipts: "Menu & receipts",
+    dashTodayTomorrow: "{today} orders today. {tomorrow} tomorrow.",
+    dashOverdueOne: "{n} overdue order is still open.",
+    dashOverdueMany: "{n} overdue orders are still open.",
+    dashNewProofOne: "{n} with new proof awaiting review.",
+    dashNewProofMany: "{n} with new proof awaiting review.",
+    dashUpcomingSub: "{upcoming} upcoming · {tomorrow} tomorrow",
+    customersUnpaidOne: "{n} customer unpaid",
+    customersUnpaidMany: "{n} customers unpaid",
+    ordersMarkReady: "mark ready or done",
+    noOrders: "No orders.",
+    noOrdersOnDate: "No orders on this date.",
+    noReceipts: "No receipts yet.",
+    noCustomers: "No saved customers yet.",
+    noName: "No name",
+    daysSuffix: "{n} days",
+    balanceShort: "due {amt}",
+    closedDay: "CLOSED",
+    orderNoun: "Order",
+    addFromWa: "Add from WhatsApp",
+    pasteWa: "Paste a WhatsApp order message…",
+    readMessage: "Read message",
+    orEnterManual: "Or enter manually",
+    orderType: "Type",
+    howSent: "Type",
+    feeByDistance: "Delivery fee (RM, by distance)",
+    noteItems: "Notes / items",
+    parseFail: "Could not read the message.",
+    orderManual: "Manual order",
+    date: "Date",
+    saveFee: "Save delivery fee",
+    feeRm: "Delivery fee (RM)",
+    sendTrackLink: "Send tracking link",
+    generateReceipt: "Generate receipt",
+    deleteOrderQ: "Delete this order?",
+    deleteOrderMsg: "{name} will be deleted.",
+    deleteMenuQ: "Delete this menu item?",
+    deleteMenuMsg: "{name} will be removed.",
+    deleteCustomerQ: "Delete this customer?",
+    deleteQ: "Delete?",
+    importBackupQ: "Import backup?",
+    importBackupMsg: "Existing data will be replaced.",
+    importOk: "Import successful.",
+    invalidFile: "Invalid file.",
+    importBtn: "Import",
+    saved: "Saved.",
+    savedPrices: "Prices and delivery fee saved.",
+    savedDates: "Closed dates saved.",
+    savedOptions: "Options saved.",
+    pinTooShort: "PIN must be at least 4 digits.",
+    pinUpdated: "PIN updated.",
+    enterCafeAddr: "Please enter the cafe address.",
+    addrNotFound: "Address not found. Enter lat/lng yourself.",
+    coordsFilled: "Coordinates filled: {coords}",
+    geocodeFail: "Could not find coordinates.",
+    lookupCoords: "Look up coordinates from address",
+    changePin: "Change PIN",
+    exportJson: "Export JSON",
+    importJson: "Import JSON",
+    backupHint: "Data stays on this phone only (localStorage).",
+    menuHint: "Tap an item to edit. Prices and the menu can be changed without editing code.",
+    newItemName: "New item",
+    activate: "Activate",
+    deactivate: "Deactivate",
+    priceRm: "Price (RM)",
+    category: "Category",
+    description: "Description",
+    photo: "Photo",
+    optNbChoice: "Rice/porridge option",
+    optCookChoice: "Cooking-style option",
+    optVegChoice: "Vegetable option",
+    downloadPng: "Download PNG",
+    printPdf: "Print / PDF",
+    shareWa: "Share on WhatsApp",
+    back: "Back",
+    orderNotFound: "Order not found.",
+    shareReceiptLead: "Receipt",
+    wrongPin: "Incorrect PIN.",
+    email: "Email",
+    password: "Password",
+    login: "Log in",
+    offlineMode: "Offline mode (demo PIN)",
+    ownerLoginTitle: "Owner sign-in",
+    ownerLoginHint: "Sign in with the cafe email ({email}). The password is not stored in the app.",
+    offlinePinHint: "Offline / demo mode. Change the PIN in Settings.",
+    loginFail: "Sign-in failed. Check the email/password, or confirm the email if you have not yet.",
+    rejectAndWa: "Reject & WhatsApp",
+    secPrices: "Prices",
+    secClosedDates: "Closed dates",
+    secPayment: "Payment",
+    secCookOptions: "Cooking options",
+    secPin: "PIN",
+    secBackup: "Backup",
+    fldCafeName: "Cafe name",
+    fldTitle: "Title",
+    fldTagline: "Tagline",
+    fldLocation: "Location",
+    fldContact: "Contact name",
+    fldWaDisplay: "WhatsApp (display)",
+    fldWaNumber: "WhatsApp (wa.me, 60…)",
+    fldHours: "Opening hours",
+    fldOrderNote: "Order note",
+    fldDeliveryNote: "Delivery note",
+    fldDeliveryBy: "Fulfilment",
+    fldPkgPrice: "Package price / day (RM)",
+    fldCafeAddr: "Cafe address (delivery fee starting point)",
+    fldCafeLat: "Cafe latitude",
+    fldCafeLng: "Cafe longitude",
+    fldFeeBase: "Base fee (RM)",
+    fldFeeBaseKm: "Base distance (km)",
+    fldFeePerKm: "Fee per extra km (RM)",
+    fldFeeMaxKm: "Distance warning / cap (km, 0 = no cap)",
+    feeHint: "Under the base distance = base fee. Then +fee for each extra km (rounded up). Customers must pin their location. A cap of 0 does not block the order; it only warns if set.",
+    fldBlockedDates: "Extra closed dates (YYYY-MM-DD, separated by commas or new lines)",
+    fldMaxAdvance: "Maximum booking window (days from today)",
+    datesHint: "CLOSED Saturday & Sunday, and order one day ahead. After 8.00 pm, tomorrow is also closed. Dates in this list will be greyed out on the customer calendar.",
+    fldBank: "Bank",
+    fldAccountNo: "Account no.",
+    fldAccountName: "Account name",
+    fldRegNo: "Registration no.",
+    fldLogo: "Logo",
+    fldQrCard: "DuitNow QR card image",
+    qrHint: "Shown on the payment screen. You can replace it at any time.",
+    fldQrOnly: "QR-only image (for download)",
+    fldBankCard: "Bank account card image",
+    bankHint: "Shows the Maybank account number. You can replace it at any time.",
+    fldNb: "Rice / porridge (comma-separated)",
+    fldSayur: "Vegetables",
+    fldCookAyam: "Chicken cooking styles",
+    fldCookIkan: "Fish cooking styles",
+    fldNewPin: "New PIN",
+    receiptTitle: "Receipt",
+    billedTo: "Billed to",
+    receiptNoLabel: "RECEIPT NO:",
+    dayDate: "Day / Date",
+    colMenu: "Menu",
+    colQty: "Qty",
+    colUnit: "Unit",
+    colTotal: "Total",
+    roadDistance: "Road distance",
+    estimateDistance: "Estimate (straight line × 1.3)",
+    now: "Now",
+    loadingOrder: "Loading order…",
+    enterTrackCode: "Please open the tracking link sent by the cafe, or enter an order code.",
+    trackCode: "Order code",
+    trackCodePh: "tracking code",
+    orderLabel: "Order {no}",
+    titleOwner: "Owner — Selera Lemuni Cafe",
+    titleTrack: "Track order — Selera Lemuni Cafe",
+    titleMenu: "Selera Lemuni Cafe",
+    calPrev: "Previous month",
+    calNext: "Next month",
+    calTapDates: "Tap dates to add them",
+    calDaysSelected: "{n} days selected",
+    done: "Done",
+    close: "Close",
+    calcFee: "Calculating delivery fee…",
+    calcFail: "Could not calculate distance.",
+    feeQuote: "Delivery fee ({km}): {fee}",
+    farWarn: "This looks farther than {max} km.",
+    locUnavailable: "Location is not available on this device.",
+    gettingLoc: "Getting your location…",
+    locFail: "Could not get your location. Type an address or drop a pin.",
+    cafeShort: "Cafe",
+    mapLoadFail: "Map could not load. You can still type an address and search.",
+    idbFail: "Could not open IndexedDB",
+    compressFail: "Could not compress the image",
+    noFile: "No file",
+    proofFile: "proof",
+    loginEmail: "Sign in with the cafe email"
+
   }
 };
 
@@ -247,9 +671,71 @@ function setLang(lang) {
   localStorage.setItem("sl-lang", lang === "en" ? "en" : "ms");
   document.documentElement.lang = lang === "en" ? "en" : "ms";
 }
-function t(key) {
+function t(key, vars) {
   const lang = getLang();
-  return (I18N[lang] && I18N[lang][key]) || I18N.ms[key] || key;
+  let s = (I18N[lang] && I18N[lang][key]) || I18N.ms[key] || key;
+  if (vars && typeof vars === "object") {
+    s = String(s).replace(/\{(\w+)\}/g, function (_, k) {
+      return vars[k] != null ? String(vars[k]) : "";
+    });
+  }
+  return s;
+}
+function tn(n, oneKey, manyKey, vars) {
+  return t(Number(n) === 1 ? oneKey : manyKey, Object.assign({ n: n }, vars || {}));
+}
+function displaySettingNote(stored, key) {
+  const raw = String(stored || "").trim();
+  const msDefault = (I18N.ms && I18N.ms[key]) ? String(I18N.ms[key]).trim() : "";
+  let cfg = "";
+  try {
+    if (typeof CONFIG !== "undefined" && CONFIG && CONFIG[key] != null) cfg = String(CONFIG[key]).trim();
+  } catch (e) {}
+  if (!raw || raw === msDefault || (cfg && raw === cfg)) return t(key);
+  return raw;
+}
+function slotLabel(slot) {
+  let raw = "";
+  if (slot && typeof slot === "object") raw = slot.label || "";
+  else if (typeof slot === "string") {
+    const found = (typeof slotById === "function") ? slotById(slot) : null;
+    raw = (found && found.label) || slot;
+  }
+  if (!raw) return "";
+  if (typeof getLang !== "function" || getLang() !== "en") return raw;
+  return String(raw)
+    .replace(/\bpagi\b/g, "am")
+    .replace(/\btengahari\b/g, "noon")
+    .replace(/\bpetang\b/g, "pm");
+}
+function monShort(iso) {
+  if (!iso || typeof parseISODate !== "function") return "";
+  const en = typeof getLang === "function" && getLang() === "en";
+  const months = en
+    ? ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"]
+    : ["JAN","FEB","MAC","APR","MEI","JUN","JUL","OGO","SEP","OKT","NOV","DIS"];
+  return months[parseISODate(iso).getMonth()];
+}
+function dowShort(iso) {
+  if (!iso || typeof parseISODate !== "function") return "";
+  const en = typeof getLang === "function" && getLang() === "en";
+  const days = en
+    ? ["SUN","MON","TUE","WED","THU","FRI","SAT"]
+    : ["AHD","ISN","SEL","RAB","KHA","JUM","SAB"];
+  return days[parseISODate(iso).getDay()];
+}
+function monthNameFull(monthIndex) {
+  const en = typeof getLang === "function" && getLang() === "en";
+  const months = en
+    ? ["January","February","March","April","May","June","July","August","September","October","November","December"]
+    : ["Januari","Februari","Mac","April","Mei","Jun","Julai","Ogos","September","Oktober","November","Disember"];
+  return months[monthIndex] || "";
+}
+function optionGroupLabel(kind) {
+  if (kind === "nb") return t("optNb");
+  if (kind === "sayur") return t("optVeg");
+  if (kind === "cook" || kind === "cookAyam" || kind === "cookIkan") return t("optCook");
+  return kind;
 }
 
 const ICONS = {
@@ -297,7 +783,7 @@ function iconTile(name, tone, size) {
 
 function langToggleHtml() {
   const lang = getLang();
-  return '<div class="lang-toggle" role="group" aria-label="Language">' +
+  return '<div class="lang-toggle" role="group" aria-label="' + t("langAria") + '">' +
     '<button type="button" data-lang="ms" class="' + (lang === "ms" ? "on" : "") + '">BM</button>' +
     '<button type="button" data-lang="en" class="' + (lang === "en" ? "on" : "") + '">EN</button></div>';
 }
@@ -554,7 +1040,7 @@ function installBackTrap(opts) {
     }
     exitArmedAt = now;
     allowLeave = false;
-    showAppToast("Tekan back sekali lagi untuk keluar");
+    showAppToast(t("backToast"));
     armGuard();
   }
 
@@ -570,7 +1056,10 @@ function receiptDayDate(iso) {
   if (!iso) return "";
   if (typeof parseISODate !== "function" || typeof pad2 !== "function") return String(iso);
   const d = parseISODate(iso);
-  const days = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+  const en = typeof getLang === "function" && getLang() === "en";
+  const days = en
+    ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    : ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
   return days[d.getDay()] + " - " + pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(-2);
 }
 
@@ -582,7 +1071,7 @@ function receiptBrandLine() {
 }
 
 function receiptPaperHtml(order) {
-  if (!order) return '<p class="hint">Pesanan tidak dijumpai.</p>';
+  if (!order) return '<p class="hint">' + (typeof t === "function" ? t("orderNotFound") : "Pesanan tidak dijumpai.") + "</p>";
   const s = (typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {})) || {};
   const food = (typeof foodTotal === "function") ? foodTotal(order) : 0;
   const fee = (typeof lalamoveTotal === "function") ? lalamoveTotal(order) : 0;
@@ -624,12 +1113,12 @@ function receiptPaperHtml(order) {
     '<header class="r-head">' +
       '<img class="r-logo" src="' + escapeHtml(s.logo || "logo.png") + '" alt="' + escapeHtml(s.cafeName || "Selera Lemuni Cafe") + '" />' +
       (brand ? '<p class="r-reg">' + escapeHtml(brand) + "</p>" : "") +
-      '<h1 class="r-title">Receipt</h1>' +
+      '<h1 class="r-title">' + escapeHtml(typeof t === "function" ? t("receiptTitle") : "Receipt") + "</h1>" +
     "</header>" +
-    '<div class="receipt-grid"><div><h4>Billed to</h4><p>' + billed + "</p></div>" +
-    "<div><h4>Receipt no:</h4><p>" + escapeHtml(order.receiptNo || "—") + "</p>" +
-    "<h4>Day / Date</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
-    '<table class="r-table"><thead><tr><th>Menu</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Total</th></tr></thead><tbody>' +
+    '<div class="receipt-grid"><div><h4>' + escapeHtml(typeof t === "function" ? t("billedTo") : "Billed to") + "</h4><p>" + billed + "</p></div>" +
+    '<div class="r-meta"><h4>' + escapeHtml(typeof t === "function" ? t("receiptNoLabel") : "RECEIPT NO:") + "</h4><p>" + escapeHtml(order.receiptNo || "—") + "</p>" +
+    "<h4>" + escapeHtml(typeof t === "function" ? t("dayDate") : "Day / Date") + "</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
+    '<table class="r-table"><thead><tr><th>' + escapeHtml(typeof t === "function" ? t("colMenu") : "Menu") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colQty") : "Qty") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colUnit") : "Unit") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colTotal") : "Total") + "</th></tr></thead><tbody>" +
     (rows || '<tr><td colspan="4">—</td></tr>') + "</tbody></table>" +
     '<div class="r-totals">' + totals + "</div>" +
     '<p class="r-status">' + escapeHtml(statusLabel) + "</p>" +

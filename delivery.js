@@ -39,7 +39,7 @@
   function nomHeaders() {
     return {
       Accept: "application/json",
-      "Accept-Language": "ms,en"
+      "Accept-Language": (typeof getLang === "function" && getLang() === "en") ? "en,ms" : "ms,en"
     };
   }
 
@@ -163,7 +163,7 @@
     map.setView([origin.lat, origin.lng], 14);
     cafeMarker = L.circleMarker([origin.lat, origin.lng], {
       radius: 7, color: "#442930", weight: 2, fillColor: "#F8DEE7", fillOpacity: 1
-    }).addTo(map).bindTooltip("Kafe", { permanent: false });
+    }).addTo(map).bindTooltip((typeof t === "function" ? t("cafeShort") : "Kafe"), { permanent: false });
     map.on("click", (e) => {
       setPin(e.latlng.lat, e.latlng.lng, { reverse: true });
     });
@@ -190,12 +190,12 @@
     const my = ++seq;
     ensureMap();
     placeMarker(lat, lng);
-    setStatus(getLang() === "en" ? "Calculating delivery fee…" : "Mengira caj hantar…");
+    setStatus(t("calcFee"));
     let q;
     try {
       q = await quoteFor(lat, lng);
     } catch (e) {
-      setStatus(getLang() === "en" ? "Could not calculate distance." : "Tidak dapat kira jarak.", true);
+      setStatus(t("calcFail"), true);
       return;
     }
     if (my !== seq) return;
@@ -218,12 +218,10 @@
     quote = q;
     const kmTxt = formatDistanceKm(q.distanceKm);
     const src = deliveryDistanceSourceLabel(q.source);
-    let msg = (getLang() === "en" ? "Delivery fee " : "Caj hantar ") + "(" + kmTxt + "): " + money(q.fee);
+    let msg = t("feeQuote", { km: kmTxt, fee: money(q.fee) });
     if (src) msg += " · " + src;
     if (q.overMax) {
-      msg += " — " + (getLang() === "en"
-        ? ("This looks farther than " + q.maxKm + " km.")
-        : ("Nampak jauh (lebih " + q.maxKm + " km)."));
+      msg += " — " + t("farWarn", { max: q.maxKm });
     }
     setStatus(msg, !!q.overMax);
     if (typeof onChange === "function") onChange();
@@ -246,13 +244,13 @@
 
   function useMyLocation() {
     if (!navigator.geolocation) {
-      setStatus(getLang() === "en" ? "Location is not available on this device." : "Lokasi peranti tidak tersedia.", true);
+      setStatus(t("locUnavailable"), true);
       return;
     }
-    setStatus(getLang() === "en" ? "Getting your location…" : "Mencari lokasi anda…");
+    setStatus(t("gettingLoc"));
     navigator.geolocation.getCurrentPosition(
       (pos) => setPin(pos.coords.latitude, pos.coords.longitude, { reverse: true }),
-      () => setStatus(getLang() === "en" ? "Could not get your location. Type an address or drop a pin." : "Tidak dapat baca lokasi. Taip alamat atau pin pada peta.", true),
+      () => setStatus(t("locFail"), true),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   }
@@ -287,7 +285,7 @@
     bind();
     const origin = cafe();
     if (typeof L === "undefined") {
-      setStatus(getLang() === "en" ? "Map could not load. You can still type an address and search." : "Peta tidak dapat dimuat. Anda masih boleh taip dan cari alamat.", true);
+      setStatus(t("mapLoadFail"), true);
       return;
     }
     ensureMap();

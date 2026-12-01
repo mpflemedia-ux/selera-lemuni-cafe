@@ -472,6 +472,7 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px 16px;
   margin: 0 0 14px;
+  align-items: start;
 }
 .receipt-grid h4 {
   font-size: 0.7rem; letter-spacing: 0.06em;
@@ -484,6 +485,15 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   font-size: 0.78rem; color: #333; margin: 0;
   line-height: 1.4;
   overflow-wrap: anywhere; word-break: break-word;
+}
+.receipt-grid .r-meta {
+  text-align: right;
+  justify-self: stretch;
+}
+.receipt-grid .r-meta h4,
+.receipt-grid .r-meta p {
+  text-align: right;
+  margin-left: auto;
 }
 .r-table {
   width: 100%; border-collapse: collapse;

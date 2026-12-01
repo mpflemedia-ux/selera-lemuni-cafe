@@ -14,14 +14,15 @@
 </head>
 <body>
   <header class="hero">
+    <div class="hero-top"><div id="langSlot"></div></div>
     <div class="logo-tile sm">
       <img class="logo" id="logoImg" src="logo.png" alt="Selera Lemuni Cafe" />
     </div>
-    <span class="pill">Jejak pesanan</span>
+    <span class="pill" id="trackPill">Jejak pesanan</span>
     <h1 id="cafeTitle" class="sr-only">Selera Lemuni Cafe</h1>
   </header>
   <main class="wrap" style="padding:0 16px 32px" id="trackMain">
-    <div class="card"><p class="hint">Membaca pesanan…</p></div>
+    <div class="card"><p class="hint" id="trackLoading">Membaca pesanan…</p></div>
   </main>
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
@@ -34,22 +35,38 @@
     const s = S();
     document.getElementById("logoImg").src = s.logo || "logo.png";
     const main = document.getElementById("trackMain");
+    function applyTrackChrome() {
+      document.title = t("titleTrack");
+      document.documentElement.lang = getLang() === "en" ? "en" : "ms";
+      const slot = document.getElementById("langSlot");
+      if (slot) slot.innerHTML = langToggleHtml();
+      const pill = document.getElementById("trackPill");
+      if (pill) pill.textContent = t("track");
+      const loading = document.getElementById("trackLoading");
+      if (loading) loading.textContent = t("loadingOrder");
+    }
+    applyTrackChrome();
     const wa = buildWhatsAppUrl("Assalamualaikum " + (s.contactName || "Kak Nur") + ", saya nak tanya status pesanan" + (id ? " " + id : "") + ".");
     const proofState = { items: [], onChange: function () {} };
 
     function showMissing(extra) {
-      main.innerHTML = '<div class="card"><p>Pesanan tidak dijumpai.</p>' +
+      main.innerHTML = '<div class="card"><p>' + t("orderNotFound") + "</p>" +
         (extra ? '<p class="hint">' + extra + "</p>" : "") +
-        '<p class="hint">Kod: ' + escapeHtml(id) + "</p>" +
+        '<p class="hint">' + t("trackCode") + ': ' + escapeHtml(id) + "</p>" +
         '<a class="btn-wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp ' + escapeHtml(s.contactName || "kafe") + " · " + escapeHtml(s.whatsappDisplay) + "</a></div>";
     }
-    if (!id) {
-      main.innerHTML = '<div class="card"><p>Sila buka link jejak yang dihantar oleh kafe, atau masukkan kod pesanan.</p>' +
-        '<label>Kod pesanan</label><input class="field" id="tid" placeholder="kod jejak" />' +
-        '<button type="button" class="btn-primary" id="go" style="width:100%;margin-top:10px">Jejak</button></div>';
+    function showCodeForm() {
+      applyTrackChrome();
+      main.innerHTML = '<div class="card"><p>' + t("enterTrackCode") + "</p>" +
+        '<label>' + t("trackCode") + '</label><input class="field" id="tid" placeholder="' + escapeHtml(t("trackCodePh")) + '" />' +
+        '<button type="button" class="btn-primary" id="go" style="width:100%;margin-top:10px">' + t("track") + "</button></div>";
       document.getElementById("go").onclick = () => { location.search = "?id=" + encodeURIComponent(document.getElementById("tid").value.trim()); };
+    }
+    let renderTrack = async function () {};
+    if (!id) {
+      showCodeForm();
     } else {
-      async function renderTrack() {
+      renderTrack = async function () {
         let order = null;
         try {
           await DataAPI.init();
@@ -69,30 +86,30 @@
         const tl = flow.map((st, i) => {
           const meta = statusMeta(st);
           const cls = i < cur ? "done" : (i === cur ? "current done" : "");
-          const when = hist[st] ? formatDateTimeMy(hist[st]) : (i === cur ? "Sekarang" : "");
+          const when = hist[st] ? formatDateTimeMy(hist[st]) : (i === cur ? t("now") : "");
           return '<div class="tl-item ' + cls + '"><div class="tl-dot"></div><div><strong>' + escapeHtml(meta.label) + "</strong>" +
             (when ? '<div class="hint">' + escapeHtml(when) + "</div>" : "") + "</div></div>";
         }).join("");
         const lala = lalamoveTotal(order);
-        const payLabel = paidStatus(order) ? '<span class="spill ok">Lunas</span>'
+        const payLabel = paidStatus(order) ? '<span class="spill ok">' + t("paid") + '</span>'
           : (order.status === "proof_submitted" || hasPendingProof(order)
             ? '<span class="spill amber">' + t("proofSubmitted") + "</span>"
-            : '<span class="spill warn">Belum bayar</span>');
+            : '<span class="spill warn">' + t("unpaid") + "</span>");
         const canUpload = !paidStatus(order);
         const savedProofs = (order.proofs || []);
         const savedHtml = savedProofs.length
           ? '<div class="proof-list">' + savedProofs.map((p) => proofItemHtml(p, { canRemove: false })).join("") + "</div>"
           : "";
-        main.innerHTML = '<div class="card"><p class="hint">Pesanan ' + escapeHtml(order.receiptNo || order.id) + "</p>" +
+        main.innerHTML = '<div class="card"><p class="hint">' + t("orderLabel", { no: order.receiptNo || order.id }) + "</p>" +
           "<h2>" + escapeHtml(statusMeta(order.status).label) + "</h2>" +
           "<p>" + escapeHtml(order.name || "") + " · " + escapeHtml(isDeliveryOnly() || order.type === "delivery" ? orderTypeLabel("delivery") : orderTypeLabel(order.type)) + "</p>" +
-          '<div class="pills" style="margin-top:8px">' + ((isDeliveryOnly() || order.type === "delivery") ? '<span class="spill hantar">Hantar</span>' : '<span class="spill ambil">Ambil</span>') +
+          '<div class="pills" style="margin-top:8px">' + ((isDeliveryOnly() || order.type === "delivery") ? '<span class="spill hantar">' + t("delivery") + '</span>' : '<span class="spill ambil">' + t("pickup") + '</span>') +
           payLabel + "</div></div>" +
-          '<div class="sec-h">Status</div><div class="card"><div class="timeline">' + tl + "</div></div>" +
-          '<div class="sec-h">Ringkasan</div><div class="card">' + itemsHtml +
-          "<p>Makanan — " + money(foodTotal(order)) + "</p>" +
+          '<div class="sec-h">' + t("receiptStatus") + '</div><div class="card"><div class="timeline">' + tl + "</div></div>" +
+          '<div class="sec-h">' + t("summary") + '</div><div class="card">' + itemsHtml +
+          "<p>" + t("food") + " — " + money(foodTotal(order)) + "</p>" +
           ((isDeliveryOnly() || order.type === "delivery") ? "<p>" + escapeHtml(deliveryChargeLabel(order)) + " — " + money(lala) + (deliveryDistanceSourceLabel(order.distanceSource) ? " <span class='hint'>(" + escapeHtml(deliveryDistanceSourceLabel(order.distanceSource)) + ")</span>" : "") + "</p>" : "") +
-          "<p><strong>Jumlah: " + money(orderTotal(order)) + "</strong></p></div>" +
+          "<p><strong>" + t("total") + ": " + money(orderTotal(order)) + "</strong></p></div>" +
           paymentDisplayHtml({
             title: t("paySection"),
             hint: paidStatus(order) ? "" : t("payHint"),
@@ -127,6 +144,11 @@
       }
       renderTrack();
     }
+    bindLangToggle(() => {
+      applyTrackChrome();
+      if (!id) showCodeForm();
+      else renderTrack();
+    });
     installBackTrap();
   </script>
 </body>

@@ -87,7 +87,7 @@
             <button type="button" class="btn btn-ghost" id="useMyLoc">Guna lokasi saya</button>
           </div>
           <p class="hint" id="mapHint">Taip alamat atau pin lokasi rumah pada peta.</p>
-          <div id="deliveryMap" class="delivery-map" role="application" aria-label="Peta lokasi hantar"></div>
+          <div id="deliveryMap" class="delivery-map" role="application" aria-label="" id="deliveryMapAria"></div>
           <p class="hint" id="mapStatus"></p>
         </div>
         <div id="slotWrap">
@@ -174,8 +174,8 @@
     }
 
     function datePlaceholder() {
-      if (isPackage()) return getLang() === "en" ? "Pick dates" : "Pilih tarikh";
-      return getLang() === "en" ? "Pick a date" : "Pilih tarikh";
+      if (isPackage()) return t("pickDates");
+      return t("pickDate");
     }
     function syncDateField() {
       const hidden = document.getElementById("orderDate");
@@ -186,7 +186,7 @@
         const n = state.pkgDates.length;
         if (!n) text.textContent = datePlaceholder();
         else if (n === 1) text.textContent = formatDateMy(state.pkgDates[0]);
-        else text.textContent = getLang() === "en" ? (n + " days selected") : (n + " hari dipilih");
+        else text.textContent = t("daysSelected", { n: n });
         hidden.value = state.pkgDates[0] || "";
       } else {
         const v = hidden.value;
@@ -203,7 +203,7 @@
       const slot = document.getElementById("orderSlot");
       if (slot) {
         const curS = slot.value;
-        slot.innerHTML = S().slots.map((s) => '<option value="' + s.id + '">' + s.label + "</option>").join("");
+        slot.innerHTML = S().slots.map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("");
         if (curS) slot.value = curS;
       }
     }
@@ -258,10 +258,10 @@
       if (btnD) btnD.innerHTML = icon("truck", 18) + " " + t("delivery");
       applyFulfilmentUi();
       document.getElementById("estLabel").textContent = t("estimate");
-      document.getElementById("dateHint").textContent = [s.hoursNote, s.deliveryNote, s.lastOrderNote, s.location].filter(Boolean).join(" ");
+      document.getElementById("dateHint").textContent = [displaySettingNote(s.hoursNote, "hoursNote"), displaySettingNote(s.deliveryNote, "deliveryNote"), displaySettingNote(s.lastOrderNote, "lastOrderNote"), s.location].filter(Boolean).join(" ");
       document.getElementById("search").placeholder = t("search");
       const pkgHint = document.getElementById("pkgHint");
-      if (pkgHint) pkgHint.textContent = t("pkgHint") + " " + money(s.packagePrice) + "/" + (getLang()==="en"?"day":"hari") + ". " + (s.deliveryNote || "");
+      if (pkgHint) pkgHint.textContent = t("pkgHint") + " " + money(s.packagePrice) + "/" + t("perDay") + ". " + displaySettingNote(s.deliveryNote, "deliveryNote");
       document.getElementById("confirmPill").textContent = t("confirmTitle");
       document.getElementById("confirmHead").textContent = t("confirmHead");
       document.getElementById("sumLabel").textContent = t("summary");
@@ -295,11 +295,24 @@
         const box = document.getElementById("proofBox");
         if (box) { box.dataset.proofBound = ""; bindProofUploader(box, proofState); }
       }
+      document.title = t("titleMenu");
+      document.documentElement.lang = getLang() === "en" ? "en" : "ms";
+      const heroTitle = document.getElementById("heroTitle");
+      if (heroTitle) heroTitle.textContent = t("tagline") + " — " + (s.cafeName || "Selera Lemuni Cafe");
+      const mapEl = document.getElementById("deliveryMap");
+      if (mapEl) mapEl.setAttribute("aria-label", t("pinMapAria"));
+      const closeOpt = document.getElementById("closeOpt");
+      if (closeOpt) closeOpt.setAttribute("aria-label", t("closeAria"));
       fillDates();
       renderCats();
       renderMenu();
       renderPkg();
       renderEstimate();
+      if (document.getElementById("view-confirm") && !document.getElementById("view-confirm").classList.contains("hidden")) {
+        renderConfirm();
+        if (typeof updateWa === "function") updateWa();
+      }
+      if (typeof DateCal !== "undefined" && DateCal.isOpen && DateCal.isOpen() && typeof DateCal.render === "function") DateCal.render();
     }
 
     function renderCats() {
@@ -328,7 +341,7 @@
         return catOk && qOk;
       });
       const root = document.getElementById("menuList");
-      if (!items.length) { root.innerHTML = '<p class="hint">' + (getLang()==="en"?"No items.":"Tiada menu.") + "</p>"; return; }
+      if (!items.length) { root.innerHTML = '<p class="hint">' + t("noItems") + "</p>"; return; }
       const dateOk = !!document.getElementById("orderDate").value;
       root.innerHTML = items.map((m) => {
         const qty = itemQty(m.id);
@@ -350,7 +363,7 @@
     function renderPkg() {
       const n = state.pkgDates.length;
       document.getElementById("dateChips").innerHTML = n
-        ? '<p class="hint" style="margin:0">' + n + " " + t("pkgDay") + " " + (getLang()==="en" ? "selected." : "dipilih.") + "</p>"
+        ? '<p class="hint" style="margin:0">' + t("pkgSelected", { n: n }) + "</p>"
         : '<p class="hint" style="margin:0">' + t("pkgHint") + "</p>";
       const s = S();
       const root = document.getElementById("pkgDays");
@@ -374,9 +387,9 @@
         }).join("");
         return '<div class="card" style="margin-bottom:10px"><h3>' + formatDateMy(d) + "</h3>" + dishHtml + "</div>";
       }).join("") +
-        "<label>" + s.options.nb.label + "</label><div class='chips'>" +
+        "<label>" + optionGroupLabel("nb") + "</label><div class='chips'>" +
         s.options.nb.keys.map((k) => '<button type="button" class="chip' + (state.pkgNb === k ? " on" : "") + '" data-nb="' + k + '">' + k + "</button>").join("") +
-        "</div><label>" + s.options.sayur.label + "</label><div class='chips'>" +
+        "</div><label>" + optionGroupLabel("sayur") + "</label><div class='chips'>" +
         s.options.sayur.keys.map((k) => '<button type="button" class="chip' + (state.pkgSayur === k ? " on" : "") + '" data-sayur="' + k + '">' + k + "</button>").join("") + "</div>";
     }
 
@@ -385,11 +398,11 @@
       const tot = orderTotal(draft);
       let n = isPackage() ? state.pkgDates.length : state.cart.reduce((s, l) => s + l.qty, 0);
       document.getElementById("estTotal").textContent = money(tot).replace(" ", "");
-      document.getElementById("estCount").textContent = n + " " + (isPackage() ? t("pkgDay") : t("items"));
+      document.getElementById("estCount").textContent = isPackage() ? t("daysSuffix", { n: n }) : (n + " " + tn(n, "itemsOne", "itemsMany"));
       const onConfirm = !document.getElementById("view-confirm").classList.contains("hidden");
       const bar = document.getElementById("cartBar");
       document.getElementById("cartBarTotal").textContent = money(tot);
-      document.getElementById("cartBarMeta").textContent = n + " " + (isPackage() ? t("pkgDay") : t("items"));
+      document.getElementById("cartBarMeta").textContent = isPackage() ? t("daysSuffix", { n: n }) : (n + " " + tn(n, "itemsOne", "itemsMany"));
       bar.classList.toggle("hidden", onConfirm || n === 0);
     }
 
@@ -400,15 +413,15 @@
       document.getElementById("optTitle").textContent = item.name;
       let html = '<p class="hint">' + escapeHtml(item.desc || "") + " · " + money(item.price) + "</p>";
       if (item.hasNB) {
-        html += "<label>" + s.options.nb.label + "</label><div class='chips' id='optNB'>" +
+        html += "<label>" + optionGroupLabel("nb") + "</label><div class='chips' id='optNB'>" +
           s.options.nb.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + k + '">' + k + "</button>").join("") + "</div>";
       }
       if (cook) {
-        html += "<label>" + cook.label + "</label><div class='chips' id='optCook'>" +
+        html += "<label>" + optionGroupLabel("cook") + "</label><div class='chips' id='optCook'>" +
           cook.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + k + '">' + k + "</button>").join("") + "</div>";
       }
       if (item.hasSayur) {
-        html += "<label>" + s.options.sayur.label + "</label><div class='chips' id='optSayur'>" +
+        html += "<label>" + optionGroupLabel("sayur") + "</label><div class='chips' id='optSayur'>" +
           s.options.sayur.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + k + '">' + k + "</button>").join("") + "</div>";
       }
       html += "<label>" + t("note") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
@@ -480,19 +493,19 @@
     }
     function validateOrder(order, skipCust) {
       if (order.mode === "package") {
-        if (!order.days.length) return getLang()==="en" ? "Pick at least one date." : "Sila pilih sekurang-kurangnya satu tarikh.";
-      } else if (!order.items.length) return getLang()==="en" ? "Cart is empty." : "Troli masih kosong.";
+        if (!order.days.length) return t("errDates");
+      } else if (!order.items.length) return t("errCart");
       if (!skipCust) {
-        if (!order.name) return getLang()==="en" ? "Please enter a name." : "Sila masukkan nama.";
-        if (order.phone.replace(/\D/g, "").length < 8) return getLang()==="en" ? "Please enter a valid phone number." : "Sila masukkan no. telefon yang sah.";
-        if (order.type === "delivery" && !order.address) return getLang()==="en" ? "Please enter a delivery address." : "Sila masukkan alamat penghantaran.";
+        if (!order.name) return t("errName");
+        if (order.phone.replace(/\D/g, "").length < 8) return t("errPhone");
+        if (order.type === "delivery" && !order.address) return t("errAddress");
         if (order.type === "delivery" && !(typeof DeliveryPin !== "undefined" && DeliveryPin.hasPin())) {
-          return getLang()==="en" ? "Please pin your house on the map." : "Sila pin lokasi rumah pada peta.";
+          return t("errPin");
         }
       }
       if (order.mode === "set") {
         if (!order.date || !isDateOrderable(order.date)) return t("pickDateFirst");
-        if (!order.slot) return getLang()==="en" ? "Please pick a time." : "Sila pilih waktu.";
+        if (!order.slot) return t("errSlot");
       }
       return "";
     }
@@ -506,17 +519,17 @@
         html += (order.items || []).map((l) => "<p>" + escapeHtml(l.name) + " × " + l.qty + " — " + money(lineTotal(l)) + "<br><span class='hint'>" + escapeHtml(optsText(l.opts, menuById(l.id))) + "</span></p>").join("");
       }
       if (order.type === "delivery") {
-        html += "<p class='sum-line'><span>" + (getLang()==="en" ? "Food" : "Makanan") + "</span><span>" + money(foodTotal(order)) + "</span></p>";
+        html += "<p class='sum-line'><span>" + t("food") + "</span><span>" + money(foodTotal(order)) + "</span></p>";
         const pinOk = typeof DeliveryPin !== "undefined" && DeliveryPin.hasPin();
         if (pinOk) {
           const src = deliveryDistanceSourceLabel(order.distanceSource);
           html += "<p class='sum-line'><span>" + escapeHtml(deliveryChargeLabel(order)) + "</span><span>" + money(lalamoveTotal(order)) + "</span></p>";
           if (src) html += "<p class='hint' style='margin-top:-6px'>" + escapeHtml(src) + "</p>";
         } else {
-          html += "<p class='sum-line'><span>Caj hantar</span><span class='hint'>" + (getLang()==="en" ? "Pin your house to calculate" : "Pin lokasi untuk kira") + "</span></p>";
+          html += "<p class='sum-line'><span>" + t("deliveryFee") + "</span><span class='hint'>" + t("calcFeePin") + "</span></p>";
         }
       }
-      html += "<p class='sum-total'><span>" + (getLang()==="en" ? "Total" : "Jumlah") + "</span><span>" + money(orderTotal(order)) + "</span></p>";
+      html += "<p class='sum-total'><span>" + t("total") + "</span><span>" + money(orderTotal(order)) + "</span></p>";
       document.getElementById("confirmSummary").innerHTML = html || "<p class='hint'>" + t("emptyCart") + "</p>";
       updateWa();
     }

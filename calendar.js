@@ -34,9 +34,9 @@
     el.setAttribute("aria-labelledby", "dateCalMonth");
     el.innerHTML =
       '<div class="date-cal-head">' +
-        '<button type="button" class="date-cal-nav" data-cal-prev aria-label="Bulan sebelumnya">‹</button>' +
+        '<button type="button" class="date-cal-nav" data-cal-prev aria-label="' + (typeof t === 'function' ? t('calPrev') : 'Previous') + '">‹</button>' +
         '<div class="date-cal-month" id="dateCalMonth"></div>' +
-        '<button type="button" class="date-cal-nav" data-cal-next aria-label="Bulan seterusnya">›</button>' +
+        '<button type="button" class="date-cal-nav" data-cal-next aria-label="' + (typeof t === 'function' ? t('calNext') : 'Next') + '">›</button>' +
       "</div>" +
       '<div class="date-cal-dow" id="dateCalDow"></div>' +
       '<div class="date-cal-grid" id="dateCalGrid"></div>' +
@@ -70,6 +70,10 @@
     const next = el.querySelector("[data-cal-next]");
     prev.disabled = !canPrev();
     next.disabled = !canNext();
+    if (typeof t === "function") {
+      prev.setAttribute("aria-label", t("calPrev"));
+      next.setAttribute("aria-label", t("calNext"));
+    }
 
     const first = firstOfMonth(state.viewY, state.viewM);
     const startDow = (first.getDay() + 6) % 7; /* Mon=0 */
@@ -101,15 +105,13 @@
     if (state.mode === "multi") {
       const n = state.selected.length;
       foot.hidden = false;
-      foot.textContent = en
-        ? (n ? n + " day" + (n === 1 ? "" : "s") + " selected" : "Tap dates to add them")
-        : (n ? n + " hari dipilih" : "Ketuk tarikh untuk pilih");
+      foot.textContent = n ? t("calDaysSelected", { n: n }) : t("calTapDates");
       done.hidden = false;
-      done.textContent = en ? "Done" : "Selesai";
+      done.textContent = t("done");
     } else {
       foot.hidden = true;
       done.hidden = false;
-      done.textContent = en ? "Close" : "Tutup";
+      done.textContent = t("close");
     }
   }
 
@@ -158,6 +160,7 @@
   }
 
   const DateCal = {
+    render: render,
     isOpen: function () { return state.open; },
     selected: function () { return state.selected.slice(); },
     open: function (opts) {
