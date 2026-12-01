@@ -655,19 +655,12 @@
         const fresh = DataAPI.getOrder(saved.id) || saved;
         const msg = buildOrderMessage(fresh) + "\n\nJejak pesanan: " + trackUrl(fresh);
         const waUrl = buildWhatsAppUrl(msg);
-        // Clear cart and show menu FIRST, then open WhatsApp
+        // Mark for reset, clear cart data, then open WhatsApp immediately
+        try { sessionStorage.setItem("slc-just-sent", "1"); } catch (e) {}
         state.cart = [];
         state.pkgDates = [];
         persistCart();
-        document.getElementById("orderDate").value = "";
-        document.getElementById("custName").value = "";
-        document.getElementById("custPhone").value = "";
-        document.getElementById("address").value = "";
-        if (typeof DeliveryPin !== "undefined" && DeliveryPin.clear) DeliveryPin.clear();
-        showMenu();
-        updateCartBar();
-        renderMenu();
-        // Open WhatsApp in new context (mobile will switch apps)
+        // Open WhatsApp right away (mobile switches to app)
         window.location.href = waUrl;
       } catch (ex) {
         document.getElementById("formError").textContent = ex.message || String(ex);
