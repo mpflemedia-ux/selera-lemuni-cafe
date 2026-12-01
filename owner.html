@@ -109,13 +109,13 @@
     </div>
   </div>
 
-  <script src="config.js?v=7"></script>
+  <script src="config.js?v=8"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=7"></script>
-  <script src="ui.js?v=7"></script>
-  <script src="proofs.js?v=7"></script>
+  <script src="data.js?v=8"></script>
+  <script src="ui.js?v=8"></script>
+  <script src="proofs.js?v=8"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=7"></script>
+  <script src="delivery.js?v=8"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -651,15 +651,22 @@
       }
       if (e.target.id === "openReceipt") { closeUiSheets(); showView("receipt", order.id); return; }
       if (e.target.id === "delOrder") {
+        const oid = order.id;
         askConfirm(t("deleteOrderQ"), t("deleteOrderMsg", { name: order.name || order.id }), t("delete"), async () => {
-          await DataAPI.deleteOrder(order.id);
+          // Immediately hide any card for this order in the DOM
+          document.querySelectorAll("[data-open]").forEach((el) => {
+            if (el.getAttribute("data-open") === oid) {
+              const card = el.closest(".order-card, .card, article, .item") || el.parentElement;
+              if (card) card.style.display = "none";
+            }
+          });
           closeUiSheets();
-          if (typeof closeSheet === "function") closeSheet();
-          const sheet = document.querySelector(".sheet.open, .sheet.show, #orderSheet");
-          if (sheet) sheet.classList.remove("open", "show");
-          showView(view === "calendar" ? "calendar" : "orders");
-          if (view === "calendar" && typeof renderCalendar === "function") renderCalendar();
-          if (typeof renderOrders === "function") renderOrders();
+          document.querySelectorAll(".sheet, #detailSheet, #orderSheet").forEach((s) => s.classList.remove("open", "show"));
+          await DataAPI.deleteOrder(oid);
+          // Force re-render current view
+          if (view === "calendar") renderCalendar();
+          else if (view === "orders") renderOrders();
+          else showView("orders");
         });
       }
     });
