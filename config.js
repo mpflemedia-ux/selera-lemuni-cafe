@@ -18,7 +18,7 @@ const CONFIG = {
   tiktok: "@seleralemunicafe",
   hoursNote: "BUKA Isnin–Jumaat, 9.00 pagi–1.00 petang. TUTUP Sabtu & Ahad.",
   lastOrderNote: "NOTA: order sehari awal untuk mengelakkan sebarang kesulitan.",
-  deliveryNote: "Caj hantar mengikut jarak: bawah 5 km RM7, +RM0.50 setiap km seterusnya.",
+  deliveryNote: "",
 
   // REAL — WhatsApp Kak Nur, 013-2030 683
   whatsappNumber: "60132030683",
