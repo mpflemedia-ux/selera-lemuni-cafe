@@ -101,7 +101,8 @@ const CONFIG = {
     nb: { label: "Nasi / Bubur", keys: ["Nasi Putih", "Bubur"], defaults: "Nasi Putih" },
     sayur: { label: "Sayur", keys: ["Sayur Sawi", "Sayur Campur"], defaults: "Sayur Sawi" },
     cookAyam: { label: "Cara masak", keys: ["Bakar", "Sup Ayam", "Stim Halia", "Masak Halia", "Masak Lada Hitam"], defaults: "Bakar" },
-    cookIkan: { label: "Cara masak", keys: ["Bakar", "Stim Halia", "Stim Limau", "Stim Lemon", "Masak Asam", "Masak Lada Hitam", "Singgang (Putih)", "Pindang (Kuning)"], defaults: "Bakar" }
+    cookIkan: { label: "Cara masak", keys: ["Bakar", "Stim Halia", "Stim Limau", "Stim Lemon", "Masak Asam", "Masak Lada Hitam", "Singgang (Putih)", "Pindang (Kuning)"], defaults: "Bakar" },
+    cookSalmon: { label: "Cara masak", keys: ["Bakar"], defaults: "Bakar" }
   },
 
   packageProteins: [
@@ -195,6 +196,8 @@ function menuById(id) {
 
 function cookOptionsFor(item) {
   if (!item || !item.hasCook) return null;
+  const name = (item.name || "").toLowerCase();
+  if (name.indexOf("salmon") >= 0) return CONFIG.options.cookSalmon;
   return item.protein === "ayam" ? CONFIG.options.cookAyam : CONFIG.options.cookIkan;
 }
 
@@ -550,6 +553,8 @@ function menuById(id) {
 function cookOptionsFor(item) {
   if (!item || !item.hasCook) return null;
   const opt = S().options;
+  const name = (item.name || "").toLowerCase();
+  if (name.indexOf("salmon") >= 0) return opt.cookSalmon || opt.cookIkan;
   return item.protein === "ayam" ? opt.cookAyam : opt.cookIkan;
 }
 
