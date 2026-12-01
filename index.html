@@ -139,7 +139,7 @@
     }
     function persistCart() { localStorage.setItem(S().storage.cart, JSON.stringify(state.cart)); }
 
-    function isPackage() { return state.category === "package"; }
+    function isPackage() { return isPackageEnabled() && state.category === "package"; }
 
     function currentDraft() {
       const s = S();
@@ -247,7 +247,8 @@
       document.getElementById("estLabel").textContent = t("estimate");
       document.getElementById("dateHint").textContent = [s.hoursNote, s.deliveryNote, s.lastOrderNote, s.location].filter(Boolean).join(" ");
       document.getElementById("search").placeholder = t("search");
-      document.getElementById("pkgHint").textContent = t("pkgHint") + " " + money(s.packagePrice) + "/" + (getLang()==="en"?"day":"hari") + ". " + (s.deliveryNote || "");
+      const pkgHint = document.getElementById("pkgHint");
+      if (pkgHint) pkgHint.textContent = t("pkgHint") + " " + money(s.packagePrice) + "/" + (getLang()==="en"?"day":"hari") + ". " + (s.deliveryNote || "");
       document.getElementById("confirmPill").textContent = t("confirmTitle");
       document.getElementById("confirmHead").textContent = t("confirmHead");
       document.getElementById("sumLabel").textContent = t("summary");
@@ -289,9 +290,10 @@
         { id: "semua", name: t("all") },
         { id: "set", name: t("setDaily") },
         { id: "grill", name: t("grill") },
-        { id: "lauk", name: t("laukSahaja") },
-        { id: "package", name: t("package") }
+        { id: "lauk", name: t("laukSahaja") }
       ];
+      if (isPackageEnabled()) cats.push({ id: "package", name: t("package") });
+      if (state.category === "package" && !isPackageEnabled()) state.category = "semua";
       document.getElementById("catRow").innerHTML = cats.map((c) =>
         '<button type="button" class="cat-chip' + (state.category === c.id ? " on" : "") + '" data-cat="' + c.id + '">' + escapeHtml(c.name) + "</button>"
       ).join("");

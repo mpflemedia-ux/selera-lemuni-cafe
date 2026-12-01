@@ -721,7 +721,7 @@
         field("deliveryBy", "Penghantaran", s.deliveryBy) +
         '<button type="button" class="btn-primary" data-save-biz style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">Harga</div><div class="card">' +
-        field("packagePrice", "Harga pakej / hari (RM)", s.packagePrice, "number") +
+        (isPackageEnabled() ? field("packagePrice", "Harga pakej / hari (RM)", s.packagePrice, "number") : "") +
         field("defaultDeliveryFee", "Caj hantar lalai (RM, cadangan — isi jumlah sebenar pada setiap pesanan)", s.defaultDeliveryFee != null ? s.defaultDeliveryFee : s.lalamoveRate || 0, "number") +
         '<p class="hint">Delivery Lalamove, caj mengikut kawasan. Bukan caj tetap sehari.</p>' +
         '<button type="button" class="btn-primary" data-save-price style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
@@ -792,7 +792,9 @@
       }
       if (e.target.matches("[data-save-price]")) {
         const fee = Number(val("defaultDeliveryFee")) || 0;
-        saveSettings({ packagePrice: Number(val("packagePrice")) || 0, defaultDeliveryFee: fee, lalamoveRate: fee });
+        const pricePatch = { defaultDeliveryFee: fee, lalamoveRate: fee };
+        if (isPackageEnabled() && document.getElementById("packagePrice")) pricePatch.packagePrice = Number(val("packagePrice")) || 0;
+        saveSettings(pricePatch);
         alert("Harga disimpan.");
       }
       if (e.target.matches("[data-save-dates]")) {

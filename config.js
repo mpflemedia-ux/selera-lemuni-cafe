@@ -29,9 +29,11 @@ const CONFIG = {
   ownerPin: "1234",
   ownerPinIsPlaceholder: true,
 
-  /* Harga pakej — boleh diubah dalam Tetapan. Caj hantar Lalamove mengikut kawasan:
+  /* Harga pakej — hanya digunakan jika packageEnabled = true. Caj hantar Lalamove mengikut kawasan:
      pemilik isi jumlah sebenar pada setiap pesanan. defaultDeliveryFee = cadangan awal (bukan caj tetap). */
   packagePrice: 18,
+  /* Set true to bring back the Pakej tab and multi-day builder. */
+  packageEnabled: false,
   defaultDeliveryFee: 0,
   lalamoveRate: 0,
   /* Extra closed dates (YYYY-MM-DD). Owner can edit in Tetapan. Weekends are always closed. */
@@ -103,18 +105,18 @@ const CONFIG = {
 
   categories: [
     { id: "semua", name: "Semua", emoji: "✨" },
-    { id: "set", name: "Set Harian", emoji: "🍚" },
+    { id: "set", name: "Nasi & Bubur", emoji: "🍚" },
     { id: "grill", name: "Grill", emoji: "🥗" },
     { id: "lauk", name: "Lauk Sahaja", emoji: "🥘" }
   ],
 
   /* Menu sebenar dari poster / papan Mike. Buah oren termasuk dalam setiap set. Lauk sahaja = protein sahaja, tanpa nasi. */
   menu: [
-    { id: 1, code: "SLC-SET-01", name: "Nasi Putih/Bubur + Ayam", price: 12, emoji: "🍗", category: "set", protein: "ayam", desc: "Set harian ayam. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 2, code: "SLC-SET-02", name: "Nasi Putih/Bubur + Ikan Siakap", price: 15, emoji: "🐟", category: "set", protein: "ikan", desc: "Set harian ikan siakap. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 3, code: "SLC-SET-03", name: "Nasi Putih/Bubur + Ikan Tenggiri", price: 20, emoji: "🐠", category: "set", protein: "ikan", desc: "Set harian ikan tenggiri. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 4, code: "SLC-SET-04", name: "Nasi Putih/Bubur + Ikan Merah", price: 25, emoji: "🐡", category: "set", protein: "ikan", desc: "Set harian ikan merah. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 5, code: "SLC-SET-05", name: "Nasi Putih/Bubur + Ikan Salmon", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "Set harian ikan salmon. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 1, code: "SLC-SET-01", name: "Nasi Putih/Bubur + Ayam", price: 12, emoji: "🍗", category: "set", protein: "ayam", desc: "Ayam. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 2, code: "SLC-SET-02", name: "Nasi Putih/Bubur + Ikan Siakap", price: 15, emoji: "🐟", category: "set", protein: "ikan", desc: "Ikan siakap. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 3, code: "SLC-SET-03", name: "Nasi Putih/Bubur + Ikan Tenggiri", price: 20, emoji: "🐠", category: "set", protein: "ikan", desc: "Ikan tenggiri. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 4, code: "SLC-SET-04", name: "Nasi Putih/Bubur + Ikan Merah", price: 25, emoji: "🐡", category: "set", protein: "ikan", desc: "Ikan merah. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 5, code: "SLC-SET-05", name: "Nasi Putih/Bubur + Ikan Salmon", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "Ikan salmon. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
     { id: 6, code: "SLC-GRILL-01", name: "Butter Rice + Chicken Grilled", price: 15, emoji: "🥗", category: "grill", protein: "grill", desc: "Nasi butter dengan ayam grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false },
     { id: 7, code: "SLC-GRILL-02", name: "Butter Rice + Salmon Grilled", price: 28, emoji: "🍣", category: "grill", protein: "grill", desc: "Nasi butter dengan salmon grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false },
     { id: 8, code: "SLC-LAUK-01", name: "Ayam", price: 8, emoji: "🍗", category: "lauk", protein: "ayam", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
@@ -151,6 +153,12 @@ function fulfilmentMode() {
 }
 function isDeliveryOnly() {
   return fulfilmentMode() === "delivery";
+}
+function isPackageEnabled() {
+  try {
+    if (typeof S === "function") return S().packageEnabled === true;
+  } catch (e) { /* ignore */ }
+  return !!(CONFIG && CONFIG.packageEnabled);
 }
 function defaultOrderType() {
   return isDeliveryOnly() ? "delivery" : "pickup";
