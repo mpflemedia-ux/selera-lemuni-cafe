@@ -183,16 +183,30 @@ const DataAPI = {
     return DataAPI._putCache(order);
   },
 
+  _deletedKey: function () { return (CONFIG.storage.orders || "slc-orders") + "-deleted"; },
+  _deletedIds: function () {
+    try { return JSON.parse(localStorage.getItem(DataAPI._deletedKey()) || "[]"); } catch (e) { return []; }
+  },
+  _markDeleted: function (id, mcoreId) {
+    const ids = DataAPI._deletedIds();
+    if (id && ids.indexOf(id) < 0) ids.push(id);
+    if (mcoreId && ids.indexOf(mcoreId) < 0) ids.push(mcoreId);
+    try { localStorage.setItem(DataAPI._deletedKey(), JSON.stringify(ids.slice(-500))); } catch (e) {}
+  },
+  _isDeleted: function (o) {
+    const ids = DataAPI._deletedIds();
+    return ids.indexOf(o.id) >= 0 || (o.mcoreOrderId && ids.indexOf(o.mcoreOrderId) >= 0);
+  },
+
   deleteOrder: function (id) {
     const order = DataAPI.getOrder(id);
-    if (DataAPI.live() && order && order.mcoreOrderId) {
-      return DataAPI._sb.rpc("slc_owner_delete_order", { p_order_id: order.mcoreOrderId }).then(function () {
-        DataAPI._cache = DataAPI._cache.filter((o) => o !== order && o.id !== id);
-        DataAPI._writeLocal(DataAPI._cache);
-      });
-    }
-    DataAPI._cache = DataAPI._cache.filter((o) => o.id !== id && o.mcoreOrderId !== id);
+    DataAPI._markDeleted(id, order && order.mcoreOrderId);
+    DataAPI._cache = DataAPI._cache.filter((o) => o.id !== id && o.mcoreOrderId !== id && o !== order);
     DataAPI._writeLocal(DataAPI._cache);
+    if (DataAPI.live() && order && order.mcoreOrderId) {
+      return DataAPI._sb.rpc("slc_owner_delete_order", { p_order_id: order.mcoreOrderId }).catch(function () {});
+    }
+    return Promise.resolve();
   },
 
   refreshOrders: async function () {
@@ -206,7 +220,7 @@ const DataAPI = {
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
     if (error) throw error;
-    DataAPI._cache = (data || []).map(DataAPI.mapRow);
+    DataAPI._cache = (data || []).map(DataAPI.mapRow).filter((o) => !DataAPI._isDeleted(o));
     DataAPI._writeLocal(DataAPI._cache);
     return DataAPI._cache;
   },
