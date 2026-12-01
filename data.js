@@ -32,7 +32,7 @@ function slcApplyPublicMenu(payload) {
   const st = payload.settings;
   const merge = {};
   ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
-    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "fulfilment", "categories"].forEach((k) => {
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee"].forEach((k) => {
     if (st[k] != null) merge[k] = st[k];
   });
   if (Array.isArray(st.menu) && st.menu.length) merge.menu = st.menu;
@@ -142,6 +142,10 @@ const DataAPI = {
       date: row.primary_date || row.date,
       deliveryFee: Number(row.delivery_fee != null ? row.delivery_fee : row.deliveryFee) || 0,
       address: row.delivery_address || row.address || "",
+      lat: row.delivery_lat != null ? Number(row.delivery_lat) : (row.lat != null ? Number(row.lat) : null),
+      lng: row.delivery_lng != null ? Number(row.delivery_lng) : (row.lng != null ? Number(row.lng) : null),
+      distanceKm: row.distance_km != null ? Number(row.distance_km) : (row.distanceKm != null ? Number(row.distanceKm) : null),
+      distanceSource: row.distance_source || row.distanceSource || "",
       name: row.customer_name || row.name || "",
       phone: row.customer_phone || row.phone || "",
       items: items,
@@ -227,6 +231,10 @@ const DataAPI = {
       slot: order.slot || "",
       date: order.date || "",
       notes: order.notes || "",
+      lat: order.lat,
+      lng: order.lng,
+      distance_km: order.distanceKm,
+      distance_source: order.distanceSource || "",
       items: (order.items || []).map((it) => ({
         code: slcMenuCode(it),
         qty: it.qty,
@@ -249,7 +257,9 @@ const DataAPI = {
       status: data.status || "awaiting_payment",
       paid: false,
       createdAt: new Date().toISOString(),
-      statusHistory: [{ status: "awaiting_payment", at: new Date().toISOString() }]
+      statusHistory: [{ status: "awaiting_payment", at: new Date().toISOString() }],
+      deliveryFee: data.delivery_fee != null ? Number(data.delivery_fee) : order.deliveryFee,
+      distanceKm: data.distance_km != null ? Number(data.distance_km) : order.distanceKm
     });
     return DataAPI._putCache(saved);
   },
@@ -359,6 +369,8 @@ const DataAPI = {
       whatsappNumber: s.whatsappNumber, whatsappDisplay: s.whatsappDisplay,
       packagePrice: s.packagePrice, packageEnabled: s.packageEnabled === true,
       defaultDeliveryFee: s.defaultDeliveryFee,
+      cafeAddress: s.cafeAddress, cafeLat: s.cafeLat, cafeLng: s.cafeLng,
+      deliveryFee: s.deliveryFee,
       blockedDates: s.blockedDates || [], maxAdvanceDays: s.maxAdvanceDays,
       fulfilment: s.fulfilment || "delivery",
       categories: s.categories,

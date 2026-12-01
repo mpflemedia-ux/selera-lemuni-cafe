@@ -113,6 +113,8 @@
   <script src="data.js"></script>
   <script src="ui.js"></script>
   <script src="proofs.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="delivery.js"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -497,7 +499,9 @@
       }
       const lala = lalamoveTotal(order);
       if (isDeliveryOnly() || order.type === "delivery") {
-        itemsHtml += '<div class="item-row"><div class="left">Delivery (Lalamove)<div class="sub">Caj mengikut kawasan</div></div><div>' + (lala ? money(lala) : "—") + "</div></div>";
+        const src = deliveryDistanceSourceLabel(order.distanceSource);
+        const sub = [formatDistanceKm(order.distanceKm), src].filter(Boolean).join(" · ");
+        itemsHtml += '<div class="item-row"><div class="left">' + escapeHtml(deliveryChargeLabel(order)) + (sub ? '<div class="sub">' + escapeHtml(sub) + "</div>" : "") + "</div><div>" + (lala ? money(lala) : "—") + "</div></div>";
       }
       const baki = orderBalance(order);
       const stages = flow.map((id) => '<button type="button" data-stage="' + id + '" class="' + (order.status === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
@@ -510,10 +514,10 @@
         '<div><div class="k">' + t("slot") + '</div><div class="v">' + (slot ? slot.label : "—") + "</div></div>" +
         '<div><div class="k">' + t("phone") + '</div><div class="v"><a href="tel:' + escapeHtml(phone) + '">' + escapeHtml(phone) + "</a></div></div>" +
         '<div><div class="k">Cara</div><div class="v">' + orderTypeLabel(isDeliveryOnly() || order.type === "delivery" ? "delivery" : order.type) + "</div></div>" +
-        (order.address ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + escapeHtml(order.address) + "</div></div>" : "") +
+        (order.address ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + escapeHtml(order.address) + (order.lat != null && order.lng != null ? "<div class='hint'>" + Number(order.lat).toFixed(5) + ", " + Number(order.lng).toFixed(5) + "</div>" : "") + "</div></div>" : "") +
         "</div>" + itemsHtml +
         '<div class="total-row"><span>Jumlah</span><span>' + money(orderTotal(order)) + "</span></div>" +
-        ((isDeliveryOnly() || order.type === "delivery") ? "<label>Caj hantar Lalamove (RM, mengikut kawasan)</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("save") + " caj hantar</button>" : "") +
+        ((isDeliveryOnly() || order.type === "delivery") ? "<label>Caj hantar (RM)</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("save") + " caj hantar</button>" : "") +
         pays +
         '<div class="baki-row' + (baki <= 0 ? " zero" : "") + '"><span>' + t("balanceDue") + "</span><span>" + money(baki) + "</span></div>" +
         '<div id="proofSection"><div class="k" style="font-weight:800;margin:12px 0 6px">' + t("proofTitle") + "</div>" +
@@ -722,8 +726,15 @@
         '<button type="button" class="btn-primary" data-save-biz style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">Harga</div><div class="card">' +
         (isPackageEnabled() ? field("packagePrice", "Harga pakej / hari (RM)", s.packagePrice, "number") : "") +
-        field("defaultDeliveryFee", "Caj hantar lalai (RM, cadangan — isi jumlah sebenar pada setiap pesanan)", s.defaultDeliveryFee != null ? s.defaultDeliveryFee : s.lalamoveRate || 0, "number") +
-        '<p class="hint">Delivery Lalamove, caj mengikut kawasan. Bukan caj tetap sehari.</p>' +
+        field("cafeAddress", "Alamat kafe (titik mula caj hantar)", s.cafeAddress || "") +
+        field("cafeLat", "Latitud kafe", s.cafeLat != null ? s.cafeLat : "", "number") +
+        field("cafeLng", "Longitud kafe", s.cafeLng != null ? s.cafeLng : "", "number") +
+        '<button type="button" class="btn-ghost" id="geocodeCafe" style="width:100%;margin:4px 0 10px">Cari koordinat dari alamat</button>' +
+        field("feeBase", "Caj asas (RM)", (s.deliveryFee && s.deliveryFee.base != null) ? s.deliveryFee.base : 6, "number") +
+        field("feeBaseKm", "Jarak asas (km)", (s.deliveryFee && s.deliveryFee.baseKm != null) ? s.deliveryFee.baseKm : 5, "number") +
+        field("feePerKm", "Caj setiap km tambahan (RM)", (s.deliveryFee && s.deliveryFee.perKm != null) ? s.deliveryFee.perKm : 0.5, "number") +
+        field("feeMaxKm", "Amaran / had jarak (km, 0 = tiada had)", (s.deliveryFee && s.deliveryFee.maxKm != null) ? s.deliveryFee.maxKm : 0, "number") +
+        '<p class="hint">Bawah jarak asas = caj asas. Kemudian +caj setiap km (dibundarkan ke atas). Pelanggan mesti pin lokasi. Had 0 tidak menyekat pesanan, hanya amaran jika diisi.</p>' +
         '<button type="button" class="btn-primary" data-save-price style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">Tarikh tutup</div><div class="card">' +
         '<label>Tarikh tutup tambahan (YYYY-MM-DD, pisahkan dengan koma atau baris baru)</label>' +
@@ -790,12 +801,36 @@
         });
         alert("Disimpan."); showView("settings");
       }
+      if (e.target.id === "geocodeCafe") {
+        const addr = val("cafeAddress");
+        if (!addr || typeof DeliveryPin === "undefined") { alert("Sila isi alamat kafe."); return; }
+        try {
+          const rows = await DeliveryPin.searchAddress(addr);
+          if (!rows.length) { alert("Alamat tidak dijumpai. Isi lat/lng sendiri."); return; }
+          document.getElementById("cafeLat").value = rows[0].lat;
+          document.getElementById("cafeLng").value = rows[0].lng;
+          alert("Koordinat diisi: " + rows[0].lat.toFixed(6) + ", " + rows[0].lng.toFixed(6) + "\n" + (rows[0].label || ""));
+        } catch (err) {
+          alert(err.message || "Gagal cari koordinat.");
+        }
+        return;
+      }
       if (e.target.matches("[data-save-price]")) {
-        const fee = Number(val("defaultDeliveryFee")) || 0;
-        const pricePatch = { defaultDeliveryFee: fee, lalamoveRate: fee };
+        const pricePatch = {
+          cafeAddress: val("cafeAddress"),
+          cafeLat: Number(val("cafeLat")),
+          cafeLng: Number(val("cafeLng")),
+          deliveryFee: {
+            base: Number(val("feeBase")) || 0,
+            baseKm: Number(val("feeBaseKm")) || 0,
+            perKm: Number(val("feePerKm")) || 0,
+            maxKm: Number(val("feeMaxKm")) || 0
+          }
+        };
         if (isPackageEnabled() && document.getElementById("packagePrice")) pricePatch.packagePrice = Number(val("packagePrice")) || 0;
         saveSettings(pricePatch);
-        alert("Harga disimpan.");
+        alert("Harga & caj hantar disimpan.");
+        showView("settings");
       }
       if (e.target.matches("[data-save-dates]")) {
         const blocked = (typeof parseBlockedDates === "function")
@@ -916,7 +951,7 @@
         });
       }
       const lala = lalamoveTotal(order);
-      if (lala > 0) lines.push({ menu: "LALAMOVE (mengikut kawasan)", qty: 1, unit: lala, total: lala });
+      if (lala > 0) lines.push({ menu: deliveryChargeLabel(order).toUpperCase(), qty: 1, unit: lala, total: lala });
       return lines;
     }
     function renderReceipt(id) {

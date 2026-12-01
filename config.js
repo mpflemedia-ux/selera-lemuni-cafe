@@ -18,7 +18,7 @@ const CONFIG = {
   tiktok: "@seleralemunicafe",
   hoursNote: "BUKA Isnin–Jumaat, 9.00 pagi–1.00 petang. TUTUP Sabtu & Ahad.",
   lastOrderNote: "NOTA: order sehari awal untuk mengelakkan sebarang kesulitan.",
-  deliveryNote: "Delivery Lalamove, caj mengikut kawasan.",
+  deliveryNote: "Caj hantar mengikut jarak: bawah 5 km RM6, +RM0.50 setiap km seterusnya.",
 
   // REAL — WhatsApp Kak Nur, 013-2030 683
   whatsappNumber: "60132030683",
@@ -36,6 +36,15 @@ const CONFIG = {
   packageEnabled: false,
   defaultDeliveryFee: 0,
   lalamoveRate: 0,
+  /* Origin: 289 Jalan Seri Gedung, Taman Seri Gedung, 08000 Sungai Petani, Kedah.
+     OSM spells the estate Taman Sri Gedung. Point below reverse-geocodes to
+     Jalan Sri Gedung 6 inside that taman (house 289 is not individually mapped).
+     Editable in owner Tetapan. */
+  cafeAddress: "289 Jalan Seri Gedung, Taman Seri Gedung, 08000 Sungai Petani, Kedah",
+  cafeLat: 5.603435,
+  cafeLng: 100.484082,
+  /* Bawah baseKm km = base RM; then + perKm for each extra km (ceiled). maxKm 0 = no block. */
+  deliveryFee: { base: 6, baseKm: 5, perKm: 0.5, maxKm: 0 },
   /* Extra closed dates (YYYY-MM-DD). Owner can edit in Tetapan. Weekends are always closed. */
   blockedDates: [],
   /* How far ahead a customer may book, in days from today. */
@@ -675,10 +684,15 @@ function buildOrderMessage(order) {
       if (note) lines.push("  Nota: " + note);
     });
   }
-  const lala = lalamoveTotal(order);
+  lines.push("• Makanan — " + money(foodTotal(order)));
   if (order.type === "delivery") {
-    if (lala > 0) lines.push("• Delivery (Lalamove) — " + money(lala));
-    else lines.push("• Delivery (Lalamove) — caj mengikut kawasan (akan disahkan oleh kafe)");
+    const lala = lalamoveTotal(order);
+    if (lala > 0 || (order.distanceKm != null && order.distanceKm !== "")) {
+      const src = deliveryDistanceSourceLabel(order.distanceSource);
+      lines.push("• " + deliveryChargeLabel(order) + " — " + money(lala) + (src ? " (" + src + ")" : ""));
+    } else {
+      lines.push("• Caj hantar — pin lokasi untuk kira");
+    }
   }
   lines.push("----------------");
   lines.push("");
@@ -697,4 +711,58 @@ function buildOrderMessage(order) {
     lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
   }
   return lines.join("\n");
+}
+
+
+function deliveryFeeSettings() {
+  let s = CONFIG;
+  try { if (typeof S === "function") s = S() || CONFIG; } catch (e) { /* ignore */ }
+  const d = (s && s.deliveryFee) || {};
+  const num = (v, fallback) => {
+    const n = Number(v);
+    return (v == null || v === "" || !isFinite(n)) ? fallback : n;
+  };
+  return {
+    base: num(d.base != null ? d.base : s.deliveryFeeBase, 6),
+    baseKm: num(d.baseKm != null ? d.baseKm : s.deliveryFeeBaseKm, 5),
+    perKm: num(d.perKm != null ? d.perKm : s.deliveryFeePerKm, 0.5),
+    maxKm: num(d.maxKm != null ? d.maxKm : s.deliveryMaxKm, 0),
+    cafeLat: num(s.cafeLat, 5.603435),
+    cafeLng: num(s.cafeLng, 100.484082),
+    cafeAddress: (s && s.cafeAddress) || CONFIG.cafeAddress || ""
+  };
+}
+
+function feeFromDistanceKm(km, settings) {
+  const st = settings || deliveryFeeSettings();
+  const d = Math.max(0, Number(km) || 0);
+  if (d <= st.baseKm) return Math.round(st.base * 100) / 100;
+  const extra = Math.ceil(d - st.baseKm);
+  return Math.round((st.base + extra * st.perKm) * 100) / 100;
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (x) => Number(x) * Math.PI / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function formatDistanceKm(km) {
+  if (km == null || !isFinite(Number(km))) return "";
+  return Number(km).toFixed(1) + " km";
+}
+
+function deliveryChargeLabel(order) {
+  const km = order && (order.distanceKm != null ? order.distanceKm : order.distance_km);
+  const txt = formatDistanceKm(km);
+  return txt ? ("Caj hantar (" + txt + ")") : "Caj hantar";
+}
+
+function deliveryDistanceSourceLabel(source) {
+  if (source === "osrm") return typeof getLang === "function" && getLang() === "en" ? "Road distance" : "Jarak jalan";
+  if (source === "haversine") return typeof getLang === "function" && getLang() === "en" ? "Estimate (straight line × 1.3)" : "Anggaran (lurus × 1.3)";
+  return "";
 }

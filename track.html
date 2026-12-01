@@ -90,7 +90,8 @@
           payLabel + "</div></div>" +
           '<div class="sec-h">Status</div><div class="card"><div class="timeline">' + tl + "</div></div>" +
           '<div class="sec-h">Ringkasan</div><div class="card">' + itemsHtml +
-          ((isDeliveryOnly() || order.type === "delivery") ? "<p>Delivery (Lalamove) — " + (lala ? money(lala) : "caj mengikut kawasan") + "</p>" : "") +
+          "<p>Makanan — " + money(foodTotal(order)) + "</p>" +
+          ((isDeliveryOnly() || order.type === "delivery") ? "<p>" + escapeHtml(deliveryChargeLabel(order)) + " — " + money(lala) + (deliveryDistanceSourceLabel(order.distanceSource) ? " <span class='hint'>(" + escapeHtml(deliveryDistanceSourceLabel(order.distanceSource)) + ")</span>" : "") + "</p>" : "") +
           "<p><strong>Jumlah: " + money(orderTotal(order)) + "</strong></p></div>" +
           paymentDisplayHtml({
             title: t("paySection"),
