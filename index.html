@@ -25,8 +25,13 @@
       <div class="book-card">
         <div class="book-row">
           <div>
-            <label for="orderDate" id="dateLabel"></label>
-            <select class="field" id="orderDate"></select>
+            <div class="date-picker">
+              <label id="dateLabel" for="orderDateBtn"></label>
+              <button type="button" class="field date-field" id="orderDateBtn" aria-haspopup="dialog" aria-expanded="false">
+                <span class="date-field-text" id="orderDateText">Pilih tarikh</span>
+              </button>
+              <input type="hidden" id="orderDate" value="" />
+            </div>
           </div>
           <div class="seg" id="typeSeg">
             <button type="button" data-type="pickup" class="on" id="btnPickup"></button>
@@ -110,6 +115,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
   <script src="data.js"></script>
   <script src="ui.js"></script>
+  <script src="calendar.js"></script>
   <script src="proofs.js"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
@@ -154,17 +160,60 @@
       return state.cart.filter((l) => String(l.id) === String(id)).reduce((n, l) => n + l.qty, 0);
     }
 
+    function datePlaceholder() {
+      if (isPackage()) return getLang() === "en" ? "Pick dates" : "Pilih tarikh";
+      return getLang() === "en" ? "Pick a date" : "Pilih tarikh";
+    }
+    function syncDateField() {
+      const hidden = document.getElementById("orderDate");
+      const text = document.getElementById("orderDateText");
+      const btn = document.getElementById("orderDateBtn");
+      if (!hidden || !text) return;
+      if (isPackage()) {
+        const n = state.pkgDates.length;
+        if (!n) text.textContent = datePlaceholder();
+        else if (n === 1) text.textContent = formatDateMy(state.pkgDates[0]);
+        else text.textContent = getLang() === "en" ? (n + " days selected") : (n + " hari dipilih");
+        hidden.value = state.pkgDates[0] || "";
+      } else {
+        const v = hidden.value;
+        text.textContent = v && isDateOrderable(v) ? formatDateMy(v) : datePlaceholder();
+        if (v && !isDateOrderable(v)) hidden.value = "";
+      }
+      if (btn && typeof icon === "function") {
+        const label = text.textContent;
+        btn.innerHTML = icon("calendar", 18) + '<span class="date-field-text" id="orderDateText">' + escapeHtml(label) + "</span>";
+      }
+    }
     function fillDates() {
-      const dates = upcomingOrderableDates(16);
-      const sel = document.getElementById("orderDate");
-      const cur = sel.value;
-      const ph = getLang() === "en" ? "Pick a date" : "Pilih tarikh";
-      sel.innerHTML = '<option value="">' + ph + "</option>" + dates.map((d) => '<option value="' + d + '">' + formatDateMy(d) + "</option>").join("");
-      if (cur && dates.indexOf(cur) >= 0) sel.value = cur;
+      syncDateField();
       const slot = document.getElementById("orderSlot");
-      const curS = slot.value;
-      slot.innerHTML = S().slots.map((s) => '<option value="' + s.id + '">' + s.label + "</option>").join("");
-      if (curS) slot.value = curS;
+      if (slot) {
+        const curS = slot.value;
+        slot.innerHTML = S().slots.map((s) => '<option value="' + s.id + '">' + s.label + "</option>").join("");
+        if (curS) slot.value = curS;
+      }
+    }
+    function openOrderCalendar() {
+      const multi = isPackage();
+      DateCal.open({
+        mode: multi ? "multi" : "single",
+        selected: multi ? state.pkgDates.slice() : (document.getElementById("orderDate").value || ""),
+        onChange: function (val) {
+          if (multi) {
+            const next = (val || []).slice().sort();
+            state.pkgDates.filter((d) => next.indexOf(d) < 0).forEach((d) => { delete state.pkgDays[d]; });
+            state.pkgDates = next;
+            document.getElementById("orderDate").value = next[0] || "";
+            renderPkg();
+          } else {
+            document.getElementById("orderDate").value = val || "";
+            renderMenu();
+          }
+          syncDateField();
+          renderEstimate();
+        }
+      });
     }
 
     function applyCopy() {
@@ -258,11 +307,10 @@
     }
 
     function renderPkg() {
-      const dates = upcomingOrderableDates(16);
-      document.getElementById("dateChips").innerHTML = dates.map((d) => {
-        const on = state.pkgDates.indexOf(d) >= 0;
-        return '<button type="button" class="chip' + (on ? " on" : "") + '" data-date="' + d + '">' + formatDateMy(d).replace(", ", "<br>") + "</button>";
-      }).join("") || '<p class="hint">' + t("pickDateFirst") + "</p>";
+      const n = state.pkgDates.length;
+      document.getElementById("dateChips").innerHTML = n
+        ? '<p class="hint" style="margin:0">' + (getLang()==="en" ? (n + " package day" + (n===1?"":"s") + " selected.") : (n + " hari pakej dipilih.")) + "</p>"
+        : '<p class="hint" style="margin:0">' + t("pkgHint") + "</p>";
       const s = S();
       const root = document.getElementById("pkgDays");
       if (!state.pkgDates.length) { root.innerHTML = ""; return; }
@@ -432,6 +480,13 @@
       state.category = b.getAttribute("data-cat");
       document.getElementById("setPanel").classList.toggle("hidden", isPackage());
       document.getElementById("pkgPanel").classList.toggle("hidden", !isPackage());
+      if (isPackage()) {
+        const cur = document.getElementById("orderDate").value;
+        if (cur && isDateOrderable(cur) && state.pkgDates.indexOf(cur) < 0) state.pkgDates = [cur];
+      } else if (state.pkgDates.length && !document.getElementById("orderDate").value) {
+        document.getElementById("orderDate").value = state.pkgDates[0];
+      }
+      syncDateField();
       renderCats(); renderMenu(); renderPkg(); renderEstimate();
     });
     document.getElementById("search").addEventListener("input", (e) => { state.query = e.target.value; renderMenu(); });
@@ -493,7 +548,8 @@
       document.getElementById("addrWrap").classList.toggle("hidden", state.orderType !== "delivery");
       renderEstimate(); if (!document.getElementById("view-confirm").classList.contains("hidden")) renderConfirm();
     });
-    document.getElementById("orderDate").addEventListener("change", () => { renderMenu(); renderEstimate(); });
+    document.getElementById("orderDateBtn").addEventListener("click", (e) => { e.preventDefault(); openOrderCalendar(); });
+    document.getElementById("orderDate").addEventListener("change", () => { syncDateField(); renderMenu(); renderEstimate(); });
     document.getElementById("cartBarBtn").addEventListener("click", showConfirm);
     document.getElementById("backMenu").addEventListener("click", showMenu);
     document.getElementById("closeOpt").addEventListener("click", closeUiSheets);

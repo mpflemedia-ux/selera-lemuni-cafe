@@ -333,10 +333,15 @@ function openUiSheet(id) {
 }
 function closeUiSheets() {
   document.querySelectorAll(".sheet").forEach((s) => { s.classList.remove("open"); s.setAttribute("aria-hidden", "true"); });
+  if (typeof DateCal !== "undefined" && DateCal.isOpen && DateCal.isOpen()) DateCal.close();
   const ov = document.getElementById("overlay");
   if (ov) {
     ov.classList.remove("open");
-    setTimeout(() => { if (!document.querySelector(".sheet.open") && !document.querySelector(".drawer.open")) ov.hidden = true; }, 250);
+    setTimeout(() => {
+      if (!document.querySelector(".sheet.open") && !document.querySelector(".drawer.open") && !(typeof DateCal !== "undefined" && DateCal.isOpen && DateCal.isOpen())) {
+        ov.hidden = true;
+      }
+    }, 250);
   }
 }
 

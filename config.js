@@ -34,6 +34,10 @@ const CONFIG = {
   packagePrice: 18,
   defaultDeliveryFee: 0,
   lalamoveRate: 0,
+  /* Extra closed dates (YYYY-MM-DD). Owner can edit in Tetapan. Weekends are always closed. */
+  blockedDates: [],
+  /* How far ahead a customer may book, in days from today. */
+  maxAdvanceDays: 28,
   logo: "logo.png",
   qrCard: "duitnow-card.png",
   bankCard: "bank-card.png",
@@ -210,7 +214,10 @@ function parseISODate(iso) {
 function formatDateMy(iso) {
   if (!iso) return "";
   const dt = parseISODate(iso);
-  const days = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+  const en = typeof getLang === "function" && getLang() === "en";
+  const days = en
+    ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    : ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
   return days[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
 }
 
@@ -218,7 +225,7 @@ function todayISO(now) {
   return toISODate(now || new Date());
 }
 
-/* Tutup Sabtu & Ahad. Order sehari awal: tarikh hidangan mestilah selepas hari ini. */
+/* Tutup Sabtu & Ahad. Order sehari awal. Selepas 8.00 malam, esok juga ditutup. */
 function lunchCutoff(iso) {
   const d = parseISODate(iso);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 20, 0, 0, 0);
@@ -233,11 +240,35 @@ function isClosedDay(iso) {
   return day === 0 || day === 6;
 }
 
+function parseBlockedDates(raw) {
+  if (Array.isArray(raw)) return raw.map(String).map((s) => s.trim()).filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s));
+  return String(raw || "").split(/[,\s]+/).map((s) => s.trim()).filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s));
+}
+
+function blockedDatesList() {
+  const s = typeof S === "function" ? S() : CONFIG;
+  return parseBlockedDates(s.blockedDates || CONFIG.blockedDates || []);
+}
+
+function maxAdvanceDays() {
+  const s = typeof S === "function" ? S() : CONFIG;
+  const n = Number(s.maxAdvanceDays != null ? s.maxAdvanceDays : CONFIG.maxAdvanceDays);
+  return n > 0 ? n : 28;
+}
+
+function isBlockedDate(iso) {
+  return blockedDatesList().indexOf(iso) >= 0;
+}
+
 function isDateOrderable(iso, now) {
   now = now || new Date();
   if (!iso) return false;
   if (isClosedDay(iso)) return false;
+  if (isBlockedDate(iso)) return false;
   if (iso <= todayISO(now)) return false;
+  if (now >= lunchCutoff(iso)) return false;
+  const last = toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + maxAdvanceDays()));
+  if (iso > last) return false;
   return true;
 }
 

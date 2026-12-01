@@ -716,6 +716,13 @@
         field("defaultDeliveryFee", "Caj hantar lalai (RM, cadangan — isi jumlah sebenar pada setiap pesanan)", s.defaultDeliveryFee != null ? s.defaultDeliveryFee : s.lalamoveRate || 0, "number") +
         '<p class="hint">Delivery Lalamove, caj mengikut kawasan. Bukan caj tetap sehari.</p>' +
         '<button type="button" class="btn-primary" data-save-price style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">Tarikh tutup</div><div class="card">' +
+        '<label>Tarikh tutup tambahan (YYYY-MM-DD, pisahkan dengan koma atau baris baru)</label>' +
+        '<textarea class="field" id="blockedDates" rows="3" placeholder="2026-12-25, 2027-01-01">' + escapeHtml((s.blockedDates || []).join(", ")) + "</textarea>" +
+        '<label>Tempoh tempahan maksimum (hari dari hari ini)</label>' +
+        '<input class="field" id="maxAdvanceDays" type="number" min="7" max="90" value="' + escapeHtml(String(s.maxAdvanceDays != null ? s.maxAdvanceDays : 28)) + '" />' +
+        '<p class="hint">TUTUP Sabtu &amp; Ahad, dan order sehari awal. Selepas 8.00 malam, esok juga ditutup. Tarikh dalam senarai ini akan dikelabukan pada kalendar pelanggan.</p>' +
+        '<button type="button" class="btn-primary" data-save-dates style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">Bayaran</div><div class="card">' +
         field("bank", "Bank", pay.bank) + field("accountNo", "No. akaun", pay.accountNo) +
         field("accountName", "Nama akaun", pay.accountName) + field("regNo", "No. pendaftaran", pay.regNo) +
@@ -778,6 +785,17 @@
         const fee = Number(val("defaultDeliveryFee")) || 0;
         saveSettings({ packagePrice: Number(val("packagePrice")) || 0, defaultDeliveryFee: fee, lalamoveRate: fee });
         alert("Harga disimpan.");
+      }
+      if (e.target.matches("[data-save-dates]")) {
+        const blocked = (typeof parseBlockedDates === "function")
+          ? parseBlockedDates(val("blockedDates"))
+          : val("blockedDates").split(/[,\s]+/).filter(Boolean);
+        let maxD = Number(val("maxAdvanceDays"));
+        if (!maxD || maxD < 7) maxD = 28;
+        if (maxD > 90) maxD = 90;
+        saveSettings({ blockedDates: blocked, maxAdvanceDays: maxD });
+        alert("Tarikh tutup disimpan.");
+        showView("settings");
       }
       if (e.target.matches("[data-save-pay]")) {
         const payment = Object.assign({}, S().payment, { bank: val("bank"), accountNo: val("accountNo"), accountName: val("accountName"), regNo: val("regNo") });
