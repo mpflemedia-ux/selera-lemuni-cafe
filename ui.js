@@ -76,6 +76,12 @@ const I18N = {
     inCatalog: "Dalam katalog",
     hidden: "Tidak aktif",
     receiptIntro: "Setiap tempahan yang disahkan dapat resit bernombor. Tekan resit untuk lihat, muat turun atau hantar.",
+    receiptThanks: "Terima kasih. Selamat menjamu selera.",
+    receiptPaid: "Dibayar",
+    receiptUnpaid: "Belum bayar",
+    receiptStatus: "Status",
+    receiptSubtotal: "Subtotal",
+    receiptTotal: "Jumlah",
     bankTransfer: "Pindahan bank",
     duitnow: "QR DuitNow",
     save: "Simpan",
@@ -188,6 +194,12 @@ const I18N = {
     inCatalog: "In catalogue",
     hidden: "Inactive",
     receiptIntro: "Confirmed orders get a numbered receipt. Tap one to view, download or share.",
+    receiptThanks: "Thank you. Enjoy your meal.",
+    receiptPaid: "Paid",
+    receiptUnpaid: "Unpaid",
+    receiptStatus: "Status",
+    receiptSubtotal: "Subtotal",
+    receiptTotal: "Total",
     bankTransfer: "Bank transfer",
     duitnow: "DuitNow QR",
     save: "Save",
@@ -549,4 +561,69 @@ function installBackTrap(opts) {
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) armGuard();
   });
+}
+
+
+function receiptBrandLine() {
+  const s = (typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {})) || {};
+  const pay = s.payment || {};
+  const reg = (pay.regNo || "").trim();
+  return reg ? ("Com.Reg.No " + reg) : "";
+}
+
+function receiptPaperHtml(order) {
+  if (!order) return '<p class="hint">Pesanan tidak dijumpai.</p>';
+  const s = (typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {})) || {};
+  const food = (typeof foodTotal === "function") ? foodTotal(order) : 0;
+  const fee = (typeof lalamoveTotal === "function") ? lalamoveTotal(order) : 0;
+  const total = (typeof orderTotal === "function") ? orderTotal(order) : (food + fee);
+  const dates = (typeof orderDates === "function") ? orderDates(order) : (order.date ? [order.date] : []);
+  const dayDate = dates.length
+    ? (typeof shortDateMy === "function" ? shortDateMy(dates[0]) : dates[0]) + (dates.length > 1 && typeof shortDateMy === "function" ? " – " + shortDateMy(dates[dates.length - 1]) : "")
+    : (typeof shortDateMy === "function" && typeof todayISO === "function" ? shortDateMy(todayISO()) : "");
+  const foodLines = (order.mode === "package")
+    ? (order.days || []).map((d) => ({ menu: packageDayLabel(d), sub: "", qty: 1, unit: s.packagePrice, total: s.packagePrice }))
+    : (order.items || []).map((l) => {
+        const extra = (typeof optsText === "function") ? optsText(l.opts, typeof menuById === "function" ? menuById(l.id) : null) : "";
+        const unit = l.price != null ? l.price : l.unit_price;
+        const tot = typeof lineTotal === "function" ? lineTotal(l) : (Number(unit) || 0) * (Number(l.qty) || 1);
+        return { menu: l.name || "", sub: extra, qty: l.qty, unit: unit, total: tot };
+      });
+  const rows = foodLines.map((l) =>
+    "<tr><td>" + escapeHtml(String(l.menu)) + (l.sub ? '<div class="r-opt">' + escapeHtml(l.sub) + "</div>" : "") +
+    '</td><td class="num">' + escapeHtml(String(l.qty)) +
+    '</td><td class="num">' + money(l.unit) + '</td><td class="num">' + money(l.total) + "</td></tr>"
+  ).join("");
+  const paid = typeof paidStatus === "function" ? paidStatus(order) : !!order.paid;
+  const statusLabel = (typeof t === "function" ? t("receiptStatus") : "Status") + ": " +
+    (paid ? (typeof t === "function" ? t("receiptPaid") : "Dibayar") : (typeof t === "function" ? t("receiptUnpaid") : "Belum bayar"));
+  const brand = receiptBrandLine();
+  const loc = s.location || "";
+  const thanks = typeof t === "function" ? t("receiptThanks") : "Terima kasih. Selamat menjamu selera.";
+  const isDel = (typeof isDeliveryOnly === "function" && isDeliveryOnly()) || order.type === "delivery";
+  let billed = escapeHtml(order.name || "");
+  if (order.address) billed += "<br>" + escapeHtml(order.address);
+  if (order.phone) billed += "<br>" + escapeHtml(order.phone);
+  if (isDel) billed += "<br>Hantar";
+  let totals = '<div class="r-tot-row"><span>' + escapeHtml(typeof t === "function" ? t("receiptSubtotal") : "Subtotal") + "</span><span>" + money(food) + "</span></div>";
+  if (isDel && (fee > 0 || (order.distanceKm != null && order.distanceKm !== ""))) {
+    const feeLbl = typeof deliveryChargeLabel === "function" ? deliveryChargeLabel(order) : "Caj hantar";
+    totals += '<div class="r-tot-row"><span>' + escapeHtml(feeLbl) + "</span><span>" + money(fee) + "</span></div>";
+  }
+  totals += '<div class="r-tot-row grand"><span>' + escapeHtml(typeof t === "function" ? t("receiptTotal") : "Jumlah") + "</span><span>" + money(total) + "</span></div>";
+  return '<div class="receipt-paper" id="receiptPaper">' +
+    '<header class="r-head">' +
+      '<img class="r-logo" src="' + escapeHtml(s.logo || "logo.png") + '" alt="' + escapeHtml(s.cafeName || "Selera Lemuni Cafe") + '" />' +
+      (brand ? '<p class="r-reg">' + escapeHtml(brand) + "</p>" : "") +
+      '<h1 class="r-title">Receipt</h1>' +
+    "</header>" +
+    '<div class="receipt-grid"><div><h4>Billed to</h4><p>' + billed + "</p></div>" +
+    "<div><h4>Receipt</h4><p>No. " + escapeHtml(order.receiptNo || "—") + "</p>" +
+    "<h4>Day / Date</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
+    '<table class="r-table"><thead><tr><th>Menu</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Total</th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="4">—</td></tr>') + "</tbody></table>" +
+    '<div class="r-totals">' + totals + "</div>" +
+    '<p class="r-status">' + escapeHtml(statusLabel) + "</p>" +
+    '<p class="r-thanks">' + escapeHtml(thanks) + (loc ? "<br>" + escapeHtml(loc) : "") + "</p>" +
+  "</div>";
 }

@@ -950,37 +950,19 @@
           lines.push({ menu: label, qty: l.qty, unit: l.price, total: lineTotal(l) });
         });
       }
-      const lala = lalamoveTotal(order);
-      if (lala > 0) lines.push({ menu: deliveryChargeLabel(order).toUpperCase(), qty: 1, unit: lala, total: lala });
       return lines;
     }
     function renderReceipt(id) {
       const order = DataAPI.getOrder(id);
       const el = document.getElementById("view-receipt");
       if (!order) { el.innerHTML = '<p class="hint">Pesanan tidak dijumpai.</p>'; return; }
-      const s = S(), pay = s.payment, lines = receiptLines(order);
-      const sub = orderTotal(order);
-      const dates = orderDates(order);
-      const dayDate = dates.length ? shortDateMy(dates[0]) + (dates.length > 1 ? " – " + shortDateMy(dates[dates.length - 1]) : "") : shortDateMy(todayISO());
-      const rows = lines.map((l) => "<tr><td>" + escapeHtml(String(l.menu)) + '</td><td class="num">' + escapeHtml(String(l.qty)) + '</td><td class="num">' + money(l.unit) + '</td><td class="num">' + money(l.total) + "</td></tr>").join("");
-      const shareText = "Resit " + (order.receiptNo || "") + " — " + s.cafeName + "\n" + (order.name || "") + "\nJumlah: " + money(sub);
-      el.innerHTML = '<div class="no-print" style="padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap">' +
+      const shareText = "Resit " + (order.receiptNo || "") + " — " + S().cafeName + "\n" + (order.name || "") + "\nJumlah: " + money(orderTotal(order));
+      el.innerHTML = '<div class="no-print r-toolbar">' +
         '<button type="button" class="btn-ghost" id="backRec">← ' + t("orders") + "</button>" +
         '<button type="button" class="btn-dark" id="dlPng">Muat turun PNG</button>' +
         '<button type="button" class="btn-ghost" id="dlPdf">Cetak / PDF</button>' +
         '<a class="btn-wa" href="' + buildWhatsAppUrl(order.phone, shareText) + '" target="_blank" rel="noopener" style="width:auto;margin:0">Kongsi di WhatsApp</a></div>' +
-        '<div class="receipt-paper" id="receiptPaper">' +
-        '<img class="r-logo" src="' + (s.logo || "logo.png") + '" alt="" />' +
-        '<div style="display:flex;justify-content:flex-end"><div class="r-title">Receipt</div></div>' +
-        '<div class="receipt-grid"><div><h4>BILLED TO:</h4><p>' + escapeHtml(order.name || "") + "<br>" +
-        escapeHtml(order.address || s.location) + "<br>" + escapeHtml(order.phone || "") +
-        ((isDeliveryOnly() || order.type === "delivery") ? "<br>Hantar: Lalamove" : "") + "</p></div>" +
-        "<div><h4>RECEIPT :</h4><p>NO. " + escapeHtml(order.receiptNo || "—") + "</p><h4 style='margin-top:8px'>DAY/DATE:</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
-        '<table class="r-table"><thead><tr><th>MENU</th><th class="num">QTY</th><th class="num">UNIT PRICE</th><th class="num">TOTAL</th></tr></thead><tbody>' + rows + "</tbody></table>" +
-        '<div class="r-foot"><div><h4>PAYABLE TO:</h4><p>Bank ' + escapeHtml(pay.bank) + '<br><span class="pay-acc">Account ' + escapeHtml(pay.accountNo) + "</span><br>" +
-        escapeHtml(pay.accountName) + "<br>Com.Reg.No " + escapeHtml(pay.regNo) + "</p></div>" +
-        '<div class="r-tot"><span>SUBTOTAL</span><span>' + money(sub) + "</span><span>TAX</span><span>-</span><span class='grand'>TOTAL</span><span class='grand'>" + money(sub) + "</span></div></div>" +
-        '<div class="r-pay-imgs"><img src="' + (pay.qrCard || pay.qrImage || "duitnow-card.png") + '" alt="QR DuitNow" /></div></div>';
+        receiptPaperHtml(order);
       document.getElementById("backRec").onclick = () => showView("receipts");
       document.getElementById("dlPdf").onclick = () => window.print();
       document.getElementById("dlPng").onclick = async () => {
