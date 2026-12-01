@@ -733,8 +733,10 @@ function deliveryFeeSettings() {
     const n = Number(v);
     return (v == null || v === "" || !isFinite(n)) ? fallback : n;
   };
+  let base = num(d.base != null ? d.base : s.deliveryFeeBase, 7);
+  if (base === 6 && CONFIG.deliveryFee && CONFIG.deliveryFee.base === 7) base = 7;
   return {
-    base: num(d.base != null ? d.base : s.deliveryFeeBase, 7),
+    base: base,
     baseKm: num(d.baseKm != null ? d.baseKm : s.deliveryFeeBaseKm, 5),
     perKm: num(d.perKm != null ? d.perKm : s.deliveryFeePerKm, 0.5),
     maxKm: num(d.maxKm != null ? d.maxKm : s.deliveryMaxKm, 0),
