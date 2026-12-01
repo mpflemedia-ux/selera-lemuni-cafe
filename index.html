@@ -1,1 +1,700 @@
-PLACEHOLDER_WILL_REPLACE
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#442930" />
+  <meta name="referrer" content="origin" />
+  <title>Makanan Berpantang by Selera Lemuni Cafe</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <div id="view-menu" class="pad-bottom">
+    <header class="hero">
+      <div class="hero-top"><div id="langSlot"></div></div>
+      <div class="logo-tile"><img class="logo" id="logoImg" src="logo.png" alt="Selera Lemuni Cafe" /></div>
+      <h1 id="heroTitle" class="sr-only">Makanan Berpantang by Selera Lemuni Cafe</h1>
+      <p class="hero-desc" id="heroDesc"></p>
+    </header>
+
+    <div class="sticky-est">
+      <div class="book-card">
+        <div class="book-row delivery-only" id="bookRow">
+          <div>
+            <div class="date-picker">
+              <label id="dateLabel" for="orderDateBtn"></label>
+              <button type="button" class="field date-field" id="orderDateBtn" aria-haspopup="dialog" aria-expanded="false">
+                <span class="date-field-text" id="orderDateText">Pilih tarikh</span>
+              </button>
+              <input type="hidden" id="orderDate" value="" />
+            </div>
+          </div>
+          <div class="seg hidden" id="typeSeg">
+            <button type="button" data-type="pickup" id="btnPickup"></button>
+            <button type="button" data-type="delivery" class="on" id="btnDelivery"></button>
+          </div>
+        </div>
+        <div class="estimate">
+          <span class="est-label" id="estLabel"></span>
+          <strong class="est-total" id="estTotal">RM0.00</strong>
+          <span class="est-count" id="estCount">0 item</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="hint-banner" id="dateHint"></p>
+    <div class="cat-row" id="catRow"></div>
+    <div id="setPanel">
+      <div class="search-wrap"><label class="search"><input id="search" type="search" placeholder="" autocomplete="off" /></label></div>
+      <h2 class="sec-h" id="secTitle"></h2>
+      <main class="menu" id="menuList"></main>
+    </div>
+    <div id="pkgPanel" class="hidden">
+      <p class="hint" style="padding:0 16px" id="pkgHint"></p>
+      <div class="chips" id="dateChips" style="padding:8px 16px"></div>
+      <div id="pkgDays" style="padding:0 16px 16px"></div>
+    </div>
+  </div>
+
+  <div id="view-confirm" class="hidden pad-bottom">
+    <header class="hero">
+      <div class="logo-tile sm"><img class="logo" src="logo.png" alt="" /></div>
+      <span class="pill" id="confirmPill"></span>
+      <h1 class="hero-name" id="confirmHead"></h1>
+    </header>
+    <div class="wrap" style="padding:0 16px 16px">
+      <div class="sec-h" id="sumLabel" style="padding-left:0"></div>
+      <div class="card" id="confirmSummary"></div>
+      <form class="card" id="confirmForm" novalidate style="margin-top:12px">
+        <h3 id="custInfoLabel" style="margin-bottom:4px"></h3>
+        <label for="custName" id="lblName"></label>
+        <input class="field" id="custName" required placeholder="" autocomplete="name" />
+        <label for="custPhone" id="lblPhone"></label>
+        <input class="field" id="custPhone" type="tel" required placeholder="012-3456789" />
+        <div id="addrWrap">
+          <label for="address" id="lblAddr"></label>
+          <div class="addr-search">
+            <textarea class="field" id="address" rows="2" autocomplete="street-address"></textarea>
+            <div id="addrSuggest" class="addr-suggest hidden" role="listbox"></div>
+          </div>
+          <div class="map-actions">
+            <button type="button" class="btn btn-ghost" id="useMyLoc">Guna lokasi saya</button>
+          </div>
+          <p class="hint" id="mapHint">Taip alamat atau pin lokasi rumah pada peta.</p>
+          <div id="deliveryMap" class="delivery-map" role="application" aria-label="" id="deliveryMapAria"></div>
+          <p class="hint" id="mapStatus"></p>
+        </div>
+        <div id="slotWrap">
+          <label for="orderSlot" id="lblSlot"></label>
+          <select class="field" id="orderSlot"></select>
+        </div>
+      </form>
+      <div id="payBox"></div>
+      <div id="proofMount"></div>
+      <p class="err" id="formError"></p>
+      <a class="btn-wa is-disabled" id="waBtn" href="#" target="_blank" rel="noopener" aria-disabled="true"></a>
+      <button type="button" class="btn btn-ghost" id="backMenu" style="width:100%;margin-top:8px"></button>
+    </div>
+  </div>
+
+  <div class="cart-bar hidden" id="cartBar">
+    <button type="button" class="cart-bar-btn" id="cartBarBtn">
+      <span><strong id="cartBarTotal">RM 0.00</strong><br /><span style="opacity:.85;font-size:.86rem" id="cartBarMeta"></span></span>
+      <span class="go" id="cartBarGo"></span>
+    </button>
+  </div>
+
+  <div class="overlay" id="overlay" hidden></div>
+  <section class="sheet" id="optSheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="optTitle"></h2>
+      <button type="button" class="icon-btn" id="closeOpt" aria-label="Close">✕</button>
+    </div>
+    <div class="sheet-body" id="optBody"></div>
+  </section>
+
+  <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
+
+  <script src="config.js?v=11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
+  <script src="data.js"></script>
+  <script src="ui.js"></script>
+  <script src="calendar.js"></script>
+  <script src="proofs.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="delivery.js"></script>
+  <script>
+    const proofState = { items: [], onChange: function () { updateWa(); } };
+    const state = {
+      category: "semua",
+      query: "",
+      cart: loadCart(),
+      pkgDates: [],
+      pkgDays: {},
+      pkgNb: "Nasi Putih",
+      pkgSayur: "Sawi",
+      orderType: "delivery",
+      pendingItem: null
+    };
+    function loadCart() {
+      try {
+        const raw = localStorage.getItem(S().storage.cart);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) { return []; }
+    }
+    function persistCart() { localStorage.setItem(S().storage.cart, JSON.stringify(state.cart)); }
+
+    function isPackage() { return isPackageEnabled() && state.category === "package"; }
+
+    function currentDraft() {
+      const s = S();
+      const date = document.getElementById("orderDate").value;
+      const slot = (document.getElementById("orderSlot") || {}).value || "";
+      if (isPackage()) {
+        const days = state.pkgDates.map((d) => {
+          const day = Object.assign({}, state.pkgDays[d] || { date: d, dishes: [] });
+          day.nb = state.pkgNb; day.sayur = state.pkgSayur;
+          return day;
+        });
+        return { mode: "package", type: state.orderType, days, items: [], date, slot, packagePrice: s.packagePrice, lalamoveRate: s.lalamoveRate };
+      }
+      return { mode: "set", type: state.orderType, items: state.cart, date, slot };
+    }
+
+    function itemQty(id) {
+      return state.cart.filter((l) => String(l.id) === String(id)).reduce((n, l) => n + l.qty, 0);
+    }
+
+    function datePlaceholder() {
+      if (isPackage()) return t("pickDates");
+      return t("pickDate");
+    }
+    function syncDateField() {
+      const hidden = document.getElementById("orderDate");
+      const text = document.getElementById("orderDateText");
+      const btn = document.getElementById("orderDateBtn");
+      if (!hidden || !text) return;
+      if (isPackage()) {
+        const n = state.pkgDates.length;
+        if (!n) text.textContent = datePlaceholder();
+        else if (n === 1) text.textContent = formatDateMy(state.pkgDates[0]);
+        else text.textContent = t("daysSelected", { n: n });
+        hidden.value = state.pkgDates[0] || "";
+      } else {
+        const v = hidden.value;
+        text.textContent = v && isDateOrderable(v) ? formatDateMy(v) : datePlaceholder();
+        if (v && !isDateOrderable(v)) hidden.value = "";
+      }
+      if (btn && typeof icon === "function") {
+        const label = text.textContent;
+        btn.innerHTML = icon("calendar", 18) + '<span class="date-field-text" id="orderDateText">' + escapeHtml(label) + "</span>";
+      }
+    }
+    function fillDates() {
+      syncDateField();
+      const slot = document.getElementById("orderSlot");
+      if (slot) {
+        const curS = slot.value;
+        slot.innerHTML = S().slots.map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("");
+        if (curS) slot.value = curS;
+      }
+    }
+    function openOrderCalendar() {
+      const multi = isPackage();
+      DateCal.open({
+        mode: multi ? "multi" : "single",
+        selected: multi ? state.pkgDates.slice() : (document.getElementById("orderDate").value || ""),
+        onChange: function (val) {
+          if (multi) {
+            const next = (val || []).slice().sort();
+            state.pkgDates.filter((d) => next.indexOf(d) < 0).forEach((d) => { delete state.pkgDays[d]; });
+            state.pkgDates = next;
+            document.getElementById("orderDate").value = next[0] || "";
+            renderPkg();
+          } else {
+            document.getElementById("orderDate").value = val || "";
+            renderMenu();
+          }
+          syncDateField();
+          renderEstimate();
+        }
+      });
+    }
+
+
+    function applyFulfilmentUi() {
+      const only = typeof isDeliveryOnly === "function" ? isDeliveryOnly() : true;
+      if (only) state.orderType = "delivery";
+      const seg = document.getElementById("typeSeg");
+      const row = document.getElementById("bookRow") || document.querySelector(".book-row");
+      if (seg) seg.classList.toggle("hidden", only);
+      if (row) row.classList.toggle("delivery-only", only);
+      const addr = document.getElementById("addrWrap");
+      if (addr) addr.classList.toggle("hidden", !only && state.orderType !== "delivery");
+      const addrInput = document.getElementById("address");
+      if (addrInput) {
+        if (only || state.orderType === "delivery") addrInput.setAttribute("required", "");
+        else addrInput.removeAttribute("required");
+      }
+      document.querySelectorAll("#typeSeg button").forEach((x) => x.classList.toggle("on", x.getAttribute("data-type") === state.orderType));
+    }
+
+    function applyCopy() {
+      const s = S();
+      document.getElementById("langSlot").innerHTML = langToggleHtml();
+      document.getElementById("heroDesc").textContent = t("heroDesc") + " " + (s.location || "");
+      document.getElementById("dateLabel").textContent = t("dateLabel");
+      const btnP = document.getElementById("btnPickup");
+      const btnD = document.getElementById("btnDelivery");
+      if (btnP) btnP.innerHTML = icon("bag", 18) + " " + t("pickup");
+      if (btnD) btnD.innerHTML = icon("truck", 18) + " " + t("delivery");
+      applyFulfilmentUi();
+      document.getElementById("estLabel").textContent = t("estimate");
+      document.getElementById("dateHint").textContent = [displaySettingNote(s.hoursNote, "hoursNote"), displaySettingNote(s.lastOrderNote, "lastOrderNote"), s.location].filter(Boolean).join(" ");
+      document.getElementById("search").placeholder = t("search");
+      const pkgHint = document.getElementById("pkgHint");
+      if (pkgHint) pkgHint.textContent = t("pkgHint") + " " + money(s.packagePrice) + "/" + t("perDay") + ".";
+      document.getElementById("confirmPill").textContent = t("confirmTitle");
+      document.getElementById("confirmHead").textContent = t("confirmHead");
+      document.getElementById("sumLabel").textContent = t("summary");
+      document.getElementById("custInfoLabel").textContent = t("custInfo");
+      document.getElementById("lblName").textContent = t("name");
+      document.getElementById("lblPhone").textContent = t("phone");
+      document.getElementById("lblAddr").textContent = t("address");
+      const useLoc = document.getElementById("useMyLoc");
+      if (useLoc) useLoc.textContent = t("useMyLoc");
+      const mapHint = document.getElementById("mapHint");
+      if (mapHint) mapHint.textContent = t("mapHint");
+      document.getElementById("lblSlot").textContent = t("slot");
+      document.getElementById("waBtn").textContent = t("sendWa");
+      document.getElementById("backMenu").textContent = t("backMenu");
+      document.getElementById("cartBarGo").textContent = t("continue");
+      document.getElementById("logoImg").src = s.logo || "logo.png";
+      document.getElementById("payBox").innerHTML = paymentDisplayHtml({
+        title: t("payTo"),
+        hint: t("payHint"),
+        payment: s.payment
+      });
+      const proofMount = document.getElementById("proofMount");
+      if (proofMount) {
+        proofMount.innerHTML = proofUploaderHtml({
+          title: t("proofTitle"),
+          hint: t("proofHint"),
+          waHint: t("proofWaHint")
+        });
+        const box = document.getElementById("proofBox");
+        if (box) { box.dataset.proofBound = ""; bindProofUploader(box, proofState); }
+      }
+      document.title = t("titleMenu");
+      document.documentElement.lang = getLang() === "en" ? "en" : "ms";
+      const heroTitle = document.getElementById("heroTitle");
+      if (heroTitle) heroTitle.textContent = t("tagline") + " — " + (s.cafeName || "Selera Lemuni Cafe");
+      const mapEl = document.getElementById("deliveryMap");
+      if (mapEl) mapEl.setAttribute("aria-label", t("pinMapAria"));
+      const closeOpt = document.getElementById("closeOpt");
+      if (closeOpt) closeOpt.setAttribute("aria-label", t("closeAria"));
+      fillDates();
+      renderCats();
+      renderMenu();
+      renderPkg();
+      renderEstimate();
+      if (document.getElementById("view-confirm") && !document.getElementById("view-confirm").classList.contains("hidden")) {
+        renderConfirm();
+        if (typeof updateWa === "function") updateWa();
+      }
+      if (typeof DateCal !== "undefined" && DateCal.isOpen && DateCal.isOpen() && typeof DateCal.render === "function") DateCal.render();
+    }
+
+    function renderCats() {
+      const cats = [
+        { id: "semua", name: t("all") },
+        { id: "set", name: t("setDaily") },
+        { id: "grill", name: t("grill") },
+        { id: "lauk", name: t("laukSahaja") }
+      ];
+      if (isPackageEnabled()) cats.push({ id: "package", name: t("package") });
+      if (state.category === "package" && !isPackageEnabled()) state.category = "semua";
+      document.getElementById("catRow").innerHTML = cats.map((c) =>
+        '<button type="button" class="cat-chip' + (state.category === c.id ? " on" : "") + '" data-cat="' + c.id + '">' + escapeHtml(c.name) + "</button>"
+      ).join("");
+      const titles = { semua: t("all"), set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), package: t("package") };
+      document.getElementById("secTitle").textContent = titles[state.category] || t("all");
+    }
+
+    function renderMenu() {
+      const q = state.query.trim().toLowerCase();
+      const items = activeMenu().filter((m) => {
+        if (state.category === "package" || state.category === "semua") { /* semua shows all */ }
+        const catOk = state.category === "semua" || m.category === state.category;
+        if (state.category === "package") return false;
+        const qOk = !q || m.name.toLowerCase().includes(q) || (m.desc || "").toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+      const root = document.getElementById("menuList");
+      if (!items.length) { root.innerHTML = '<p class="hint">' + t("noItems") + "</p>"; return; }
+      const dateOk = !!document.getElementById("orderDate").value;
+      root.innerHTML = items.map((m) => {
+        const qty = itemQty(m.id);
+        const photo = m.photo
+          ? '<div class="thumb tone-' + menuIconTone(m) + '"><img src="' + m.photo + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px"></div>'
+          : '<div class="thumb tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 34) + "</div>";
+        return '<article class="menu-card" data-id="' + m.id + '">' + photo +
+          '<div class="name">' + escapeHtml(m.name) + "</div>" +
+          '<div class="desc">' + escapeHtml(m.desc || "") + "</div>" +
+          '<div class="row2"><div class="price">' + money(m.price) + "</div>" +
+          '<div class="stepper">' +
+          '<button type="button" data-act="dec" data-id="' + m.id + '"' + (qty ? "" : " disabled") + ">−</button>" +
+          '<span class="qty">' + qty + "</span>" +
+          '<button type="button" data-act="inc" data-id="' + m.id + '"' + (dateOk ? "" : " disabled") + ">+</button>" +
+          "</div></div></article>";
+      }).join("");
+    }
+
+    function renderPkg() {
+      const n = state.pkgDates.length;
+      document.getElementById("dateChips").innerHTML = n
+        ? '<p class="hint" style="margin:0">' + t("pkgSelected", { n: n }) + "</p>"
+        : '<p class="hint" style="margin:0">' + t("pkgHint") + "</p>";
+      const s = S();
+      const root = document.getElementById("pkgDays");
+      if (!state.pkgDates.length) { root.innerHTML = ""; return; }
+      root.innerHTML = state.pkgDates.map((d) => {
+        let day = state.pkgDays[d];
+        if (!day) {
+          day = { date: d, dishes: [{ protein: "ayam", cook: s.options.cookAyam.defaults }, { protein: "siakap", cook: s.options.cookIkan.defaults }] };
+          state.pkgDays[d] = day;
+        }
+        const dishHtml = [0, 1].map((i) => {
+          const dish = day.dishes[i] || { protein: "ayam", cook: s.options.cookAyam.defaults };
+          const prot = proteinById(dish.protein) || s.packageProteins[0];
+          const cooks = s.options[prot.cookGroup].keys;
+          return "<label>Lauk " + (i + 1) + "</label>" +
+            '<select class="field pkg-prot" data-date="' + d + '" data-i="' + i + '">' +
+            s.packageProteins.map((p) => '<option value="' + p.id + '"' + (p.id === dish.protein ? " selected" : "") + ">" + escapeHtml(p.name) + "</option>").join("") +
+            "</select><div class='chips' style='margin:8px 0'>" +
+            cooks.map((c) => '<button type="button" class="chip' + (c === dish.cook ? " on" : "") + '" data-date="' + d + '" data-i="' + i + '" data-cook="' + escapeHtml(c) + '">' + escapeHtml(c) + "</button>").join("") +
+            "</div>";
+        }).join("");
+        return '<div class="card" style="margin-bottom:10px"><h3>' + formatDateMy(d) + "</h3>" + dishHtml + "</div>";
+      }).join("") +
+        "<label>" + optionGroupLabel("nb") + "</label><div class='chips'>" +
+        s.options.nb.keys.map((k) => '<button type="button" class="chip' + (state.pkgNb === k ? " on" : "") + '" data-nb="' + k + '">' + k + "</button>").join("") +
+        "</div><label>" + optionGroupLabel("sayur") + "</label><div class='chips'>" +
+        s.options.sayur.keys.map((k) => '<button type="button" class="chip' + (state.pkgSayur === k ? " on" : "") + '" data-sayur="' + k + '">' + k + "</button>").join("") + "</div>";
+    }
+
+    function renderEstimate() {
+      const draft = currentDraft();
+      const tot = orderTotal(draft);
+      let n = isPackage() ? state.pkgDates.length : state.cart.reduce((s, l) => s + l.qty, 0);
+      document.getElementById("estTotal").textContent = money(tot).replace(" ", "");
+      document.getElementById("estCount").textContent = isPackage() ? t("daysSuffix", { n: n }) : (n + " " + tn(n, "itemsOne", "itemsMany"));
+      const onConfirm = !document.getElementById("view-confirm").classList.contains("hidden");
+      const bar = document.getElementById("cartBar");
+      document.getElementById("cartBarTotal").textContent = money(tot);
+      document.getElementById("cartBarMeta").textContent = isPackage() ? t("daysSuffix", { n: n }) : (n + " " + tn(n, "itemsOne", "itemsMany"));
+      bar.classList.toggle("hidden", onConfirm || n === 0);
+    }
+
+    function openOptions(item) {
+      state.pendingItem = item;
+      const s = S();
+      const cook = cookOptionsFor(item);
+      document.getElementById("optTitle").textContent = item.name;
+      let html = '<p class="hint">' + escapeHtml(item.desc || "") + " · " + money(item.price) + "</p>";
+      if (item.hasNB) {
+        html += "<label>" + optionGroupLabel("nb") + "</label><div class='chips' id='optNB'>" +
+          s.options.nb.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + k + '">' + k + "</button>").join("") + "</div>";
+      }
+      if (cook) {
+        html += "<label>" + optionGroupLabel("cook") + "</label><div class='chips' id='optCook'>" +
+          cook.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + k + '">' + k + "</button>").join("") + "</div>";
+      }
+      if (item.hasSayur) {
+        html += "<label>" + optionGroupLabel("sayur") + "</label><div class='chips' id='optSayur'>" +
+          s.options.sayur.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + k + '">' + k + "</button>").join("") + "</div>";
+      }
+      html += "<label>" + t("note") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
+      html += '<button type="button" class="btn-primary" id="confirmAdd" style="width:100%;margin-top:12px">' + t("add") + "</button>";
+      document.getElementById("optBody").innerHTML = html;
+      openUiSheet("optSheet");
+    }
+
+    function addLine(item, opts, note) {
+      const key = JSON.stringify(opts || {});
+      const ex = state.cart.find((l) => String(l.id) === String(item.id) && JSON.stringify(l.opts || {}) === key && (l.note || "") === (note || ""));
+      if (ex) ex.qty += 1;
+      else state.cart.push({ id: item.id, name: item.name, price: item.price, qty: 1, opts: opts || {}, note: note || "" });
+      persistCart();
+      renderMenu(); renderEstimate();
+    }
+    function decItem(id) {
+      for (let i = state.cart.length - 1; i >= 0; i--) {
+        if (String(state.cart[i].id) === String(id)) {
+          state.cart[i].qty -= 1;
+          if (state.cart[i].qty <= 0) state.cart.splice(i, 1);
+          break;
+        }
+      }
+      persistCart();
+      renderMenu(); renderEstimate();
+    }
+
+    function showConfirm() {
+      const draft = currentDraft();
+      const err = validateOrder(Object.assign({}, draft, { name: "x", phone: "0123456789" }), true);
+      if (err) { alert(err); return; }
+      document.getElementById("view-menu").classList.add("hidden");
+      document.getElementById("view-confirm").classList.remove("hidden");
+      applyFulfilmentUi();
+      document.getElementById("slotWrap").classList.toggle("hidden", isPackage());
+      closeUiSheets();
+      renderConfirm();
+      renderEstimate();
+      window.scrollTo(0, 0);
+      if (typeof DeliveryPin !== "undefined") {
+        DeliveryPin.init(function () { renderConfirm(); updateWa(); });
+        DeliveryPin.invalidate();
+      }
+    }
+    function showMenu() {
+      document.getElementById("view-confirm").classList.add("hidden");
+      document.getElementById("view-menu").classList.remove("hidden");
+      renderEstimate();
+      window.scrollTo(0, 0);
+    }
+
+    function gatherOrder() {
+      const d = currentDraft();
+      d.name = document.getElementById("custName").value.trim();
+      d.phone = document.getElementById("custPhone").value.trim();
+      d.address = document.getElementById("address").value.trim();
+      d.slot = document.getElementById("orderSlot").value;
+      const pin = (typeof DeliveryPin !== "undefined" && DeliveryPin.get()) || null;
+      if (pin) {
+        d.lat = pin.lat;
+        d.lng = pin.lng;
+        d.distanceKm = pin.distanceKm;
+        d.distanceSource = pin.source;
+        d.deliveryFee = pin.fee;
+        if (pin.address && !d.address) d.address = pin.address;
+      }
+      return d;
+    }
+    function validateOrder(order, skipCust) {
+      if (order.mode === "package") {
+        if (!order.days.length) return t("errDates");
+      } else if (!order.items.length) return t("errCart");
+      if (!skipCust) {
+        if (!order.name) return t("errName");
+        if (order.phone.replace(/\D/g, "").length < 8) return t("errPhone");
+        if (order.type === "delivery" && !order.address) return t("errAddress");
+        if (order.type === "delivery" && !(typeof DeliveryPin !== "undefined" && DeliveryPin.hasPin())) {
+          return t("errPin");
+        }
+      }
+      if (order.mode === "set") {
+        if (!order.date || !isDateOrderable(order.date)) return t("pickDateFirst");
+        if (!order.slot) return t("errSlot");
+      }
+      return "";
+    }
+    function renderConfirm() {
+      const order = gatherOrder();
+      let html = "";
+      if (order.mode === "package") {
+        html += "<p><strong>" + t("package") + "</strong> — " + dayCount(order) + " × " + money(S().packagePrice) + "</p>";
+        html += (order.days || []).map((d) => "<p>" + escapeHtml(packageDayLabel(d)) + "</p>").join("");
+      } else {
+        html += (order.items || []).map((l) => "<p>" + escapeHtml(l.name) + " × " + l.qty + " — " + money(lineTotal(l)) + "<br><span class='hint'>" + escapeHtml(optsText(l.opts, menuById(l.id))) + "</span></p>").join("");
+      }
+      if (order.type === "delivery") {
+        html += "<p class='sum-line'><span>" + t("food") + "</span><span>" + money(foodTotal(order)) + "</span></p>";
+        const pinOk = typeof DeliveryPin !== "undefined" && DeliveryPin.hasPin();
+        if (pinOk) {
+          const src = deliveryDistanceSourceLabel(order.distanceSource);
+          html += "<p class='sum-line'><span>" + escapeHtml(deliveryChargeLabel(order)) + "</span><span>" + money(lalamoveTotal(order)) + "</span></p>";
+          if (src) html += "<p class='hint' style='margin-top:-6px'>" + escapeHtml(src) + "</p>";
+        } else {
+          html += "<p class='sum-line'><span>" + t("deliveryFee") + "</span><span class='hint'>" + t("calcFeePin") + "</span></p>";
+        }
+      }
+      html += "<p class='sum-total'><span>" + t("total") + "</span><span>" + money(orderTotal(order)) + "</span></p>";
+      document.getElementById("confirmSummary").innerHTML = html || "<p class='hint'>" + t("emptyCart") + "</p>";
+      updateWa();
+    }
+    function updateWa() {
+      const order = gatherOrder();
+      if (proofState.items && proofState.items.length) {
+        order.proofs = proofState.items.map((p) => ({ status: "pending", filename: p.filename }));
+      }
+      const err = validateOrder(order);
+      const btn = document.getElementById("waBtn");
+      const errEl = document.getElementById("formError");
+      if (err) {
+        btn.classList.add("is-disabled"); btn.setAttribute("aria-disabled", "true"); btn.setAttribute("href", "#");
+        if (document.getElementById("confirmForm").dataset.tried === "1") { errEl.textContent = err; errEl.classList.add("show"); }
+        else errEl.classList.remove("show");
+      } else {
+        errEl.classList.remove("show");
+        btn.classList.remove("is-disabled"); btn.setAttribute("aria-disabled", "false");
+        btn.setAttribute("href", buildWhatsAppUrl(buildOrderMessage(order)));
+      }
+    }
+
+    document.getElementById("catRow").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cat]"); if (!b) return;
+      state.category = b.getAttribute("data-cat");
+      document.getElementById("setPanel").classList.toggle("hidden", isPackage());
+      document.getElementById("pkgPanel").classList.toggle("hidden", !isPackage());
+      if (isPackage()) {
+        const cur = document.getElementById("orderDate").value;
+        if (cur && isDateOrderable(cur) && state.pkgDates.indexOf(cur) < 0) state.pkgDates = [cur];
+      } else if (state.pkgDates.length && !document.getElementById("orderDate").value) {
+        document.getElementById("orderDate").value = state.pkgDates[0];
+      }
+      syncDateField();
+      renderCats(); renderMenu(); renderPkg(); renderEstimate();
+    });
+    document.getElementById("search").addEventListener("input", (e) => { state.query = e.target.value; renderMenu(); });
+    document.getElementById("menuList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-act]"); if (!btn) return;
+      const id = btn.getAttribute("data-id");
+      const item = menuById(id);
+      if (!item) return;
+      if (btn.getAttribute("data-act") === "dec") { decItem(id); return; }
+      if (!document.getElementById("orderDate").value) { alert(t("pickDateFirst")); return; }
+      if (item.hasNB || item.hasCook || item.hasSayur) openOptions(item);
+      else addLine(item, {}, "");
+    });
+    document.getElementById("optBody").addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (chip && chip.parentElement) {
+        chip.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("on"));
+        chip.classList.add("on");
+      }
+      if (e.target.id === "confirmAdd" && state.pendingItem) {
+        const pick = (id) => { const el = document.getElementById(id); const a = el && el.querySelector(".chip.on"); return a ? a.getAttribute("data-v") : ""; };
+        const item = state.pendingItem;
+        const opts = {};
+        if (item.hasNB) opts.nb = pick("optNB") || S().options.nb.defaults;
+        if (item.hasCook) opts.cook = pick("optCook") || (cookOptionsFor(item) || {}).defaults;
+        if (item.hasSayur) opts.sayur = pick("optSayur") || S().options.sayur.defaults;
+        addLine(item, opts, (document.getElementById("optNote") || {}).value || "");
+        closeUiSheets();
+      }
+    });
+    document.getElementById("dateChips").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-date]"); if (!b) return;
+      const d = b.getAttribute("data-date");
+      const i = state.pkgDates.indexOf(d);
+      if (i >= 0) { state.pkgDates.splice(i, 1); delete state.pkgDays[d]; }
+      else { state.pkgDates.push(d); state.pkgDates.sort(); }
+      renderPkg(); renderEstimate();
+    });
+    document.getElementById("pkgDays").addEventListener("change", (e) => {
+      const sel = e.target.closest(".pkg-prot"); if (!sel) return;
+      const d = sel.getAttribute("data-date"), i = +sel.getAttribute("data-i");
+      const prot = proteinById(sel.value);
+      state.pkgDays[d].dishes[i] = { protein: sel.value, cook: S().options[prot.cookGroup].defaults };
+      renderPkg(); renderEstimate();
+    });
+    document.getElementById("pkgDays").addEventListener("click", (e) => {
+      const cook = e.target.closest("[data-cook]");
+      if (cook) {
+        state.pkgDays[cook.getAttribute("data-date")].dishes[+cook.getAttribute("data-i")].cook = cook.getAttribute("data-cook");
+        renderPkg(); renderEstimate(); return;
+      }
+      const nb = e.target.closest("[data-nb]"); if (nb) { state.pkgNb = nb.getAttribute("data-nb"); renderPkg(); }
+      const sy = e.target.closest("[data-sayur]"); if (sy) { state.pkgSayur = sy.getAttribute("data-sayur"); renderPkg(); }
+    });
+    document.getElementById("typeSeg").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-type]"); if (!b) return;
+      state.orderType = b.getAttribute("data-type");
+      document.querySelectorAll("#typeSeg button").forEach((x) => x.classList.toggle("on", x === b));
+      document.getElementById("addrWrap").classList.toggle("hidden", state.orderType !== "delivery");
+      renderEstimate(); if (!document.getElementById("view-confirm").classList.contains("hidden")) renderConfirm();
+    });
+    document.getElementById("orderDateBtn").addEventListener("click", (e) => { e.preventDefault(); openOrderCalendar(); });
+    document.getElementById("orderDate").addEventListener("change", () => { syncDateField(); renderMenu(); renderEstimate(); });
+    document.getElementById("cartBarBtn").addEventListener("click", showConfirm);
+    document.getElementById("backMenu").addEventListener("click", showMenu);
+    document.getElementById("closeOpt").addEventListener("click", closeUiSheets);
+    document.getElementById("overlay").addEventListener("click", closeUiSheets);
+    ["custName", "custPhone", "address", "orderSlot"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateWa);
+      document.getElementById(id).addEventListener("change", () => { renderConfirm(); updateWa(); });
+    });
+    document.getElementById("waBtn").addEventListener("click", async (e) => {
+      document.getElementById("confirmForm").dataset.tried = "1";
+      const order = gatherOrder();
+      const err = validateOrder(order);
+      if (err) {
+        e.preventDefault();
+        document.getElementById("formError").textContent = err;
+        document.getElementById("formError").classList.add("show");
+        return;
+      }
+      e.preventDefault();
+      const btn = document.getElementById("waBtn");
+      btn.classList.add("is-disabled");
+      try {
+        const saved = await DataAPI.submitCustomerOrder(order);
+        if (proofState.items && proofState.items.length) {
+          await attachPendingProofs(saved.id, proofState.items);
+          proofState.items = [];
+        }
+        const fresh = DataAPI.getOrder(saved.id) || saved;
+        const msg = buildOrderMessage(fresh) + "\n\nJejak pesanan: " + trackUrl(fresh);
+        const waUrl = buildWhatsAppUrl(msg);
+        // Clear cart and reset to fresh main page
+        state.cart = [];
+        state.pkgDates = [];
+        persistCart();
+        document.getElementById("orderDate").value = "";
+        document.getElementById("custName").value = "";
+        document.getElementById("custPhone").value = "";
+        document.getElementById("address").value = "";
+        if (typeof DeliveryPin !== "undefined" && DeliveryPin.clear) DeliveryPin.clear();
+        showMenu();
+        updateCartBar();
+        renderMenu();
+        // Open WhatsApp
+        window.open(waUrl, "_blank", "noopener");
+        btn.classList.remove("is-disabled");
+      } catch (ex) {
+        document.getElementById("formError").textContent = ex.message || String(ex);
+        document.getElementById("formError").classList.add("show");
+        btn.classList.remove("is-disabled");
+      }
+    });
+    bindLangToggle(() => applyCopy());
+    installBackTrap({
+      closeTop: function () {
+        if (typeof DeliveryPin !== "undefined" && DeliveryPin.isSuggestOpen && DeliveryPin.isSuggestOpen()) {
+          DeliveryPin.closeSuggest();
+          return true;
+        }
+        if (slcCloseTopOverlay()) return true;
+        const confirm = document.getElementById("view-confirm");
+        if (confirm && !confirm.classList.contains("hidden")) { showMenu(); return true; }
+        return false;
+      },
+      isMain: function () {
+        const confirm = document.getElementById("view-confirm");
+        return !confirm || confirm.classList.contains("hidden");
+      },
+      goMain: function () { showMenu(); }
+    });
+    DataAPI.init().then(() => applyCopy()).catch(() => applyCopy());
+  </script>
+</body>
+</html>
