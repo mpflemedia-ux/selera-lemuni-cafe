@@ -17,7 +17,6 @@
     <header class="hero">
       <div class="hero-top"><div id="langSlot"></div></div>
       <div class="logo-tile"><img class="logo" id="logoImg" src="logo.png" alt="Selera Lemuni Cafe" /></div>
-      <span class="pill" id="taglinePill"></span>
       <h1 id="heroTitle" class="sr-only">Makanan Berpantang by Selera Lemuni Cafe</h1>
       <p class="hero-desc" id="heroDesc"></p>
     </header>
@@ -58,7 +57,7 @@
 
   <div id="view-confirm" class="hidden pad-bottom">
     <header class="hero">
-      <div class="logo-tile" style="width:120px;height:120px"><img class="logo" src="logo.png" alt="" /></div>
+      <div class="logo-tile sm"><img class="logo" src="logo.png" alt="" /></div>
       <span class="pill" id="confirmPill"></span>
       <h1 class="hero-name" id="confirmHead"></h1>
     </header>
@@ -171,7 +170,6 @@
     function applyCopy() {
       const s = S();
       document.getElementById("langSlot").innerHTML = langToggleHtml();
-      document.getElementById("taglinePill").textContent = t("tagline");
       document.getElementById("heroDesc").textContent = t("heroDesc") + " " + (s.location || "");
       document.getElementById("dateLabel").textContent = t("dateLabel");
       document.getElementById("btnPickup").innerHTML = icon("bag", 18) + " " + t("pickup");
