@@ -292,7 +292,7 @@ const I18N = {
     fldNewPin: "PIN baru",
     receiptTitle: "Resit",
     billedTo: "Kepada",
-    receiptNoLabel: "RECEIPT NO:",
+    receiptNoLabel: "NO RESIT:",
     dayDate: "Hari / Tarikh",
     colMenu: "Menu",
     colQty: "Ktt",
