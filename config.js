@@ -104,10 +104,11 @@ const CONFIG = {
   categories: [
     { id: "semua", name: "Semua", emoji: "✨" },
     { id: "set", name: "Set Harian", emoji: "🍚" },
-    { id: "grill", name: "Grill", emoji: "🥗" }
+    { id: "grill", name: "Grill", emoji: "🥗" },
+    { id: "lauk", name: "Lauk Sahaja", emoji: "🥘" }
   ],
 
-  /* Menu sebenar dari poster Mike. Buah oren termasuk dalam setiap set. */
+  /* Menu sebenar dari poster / papan Mike. Buah oren termasuk dalam setiap set. Lauk sahaja = protein sahaja, tanpa nasi. */
   menu: [
     { id: 1, code: "SLC-SET-01", name: "Nasi Putih/Bubur + Ayam", price: 12, emoji: "🍗", category: "set", protein: "ayam", desc: "Set harian ayam. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
     { id: 2, code: "SLC-SET-02", name: "Nasi Putih/Bubur + Ikan Siakap", price: 15, emoji: "🐟", category: "set", protein: "ikan", desc: "Set harian ikan siakap. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
@@ -115,7 +116,12 @@ const CONFIG = {
     { id: 4, code: "SLC-SET-04", name: "Nasi Putih/Bubur + Ikan Merah", price: 25, emoji: "🐡", category: "set", protein: "ikan", desc: "Set harian ikan merah. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
     { id: 5, code: "SLC-SET-05", name: "Nasi Putih/Bubur + Ikan Salmon", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "Set harian ikan salmon. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
     { id: 6, code: "SLC-GRILL-01", name: "Butter Rice + Chicken Grilled", price: 15, emoji: "🥗", category: "grill", protein: "grill", desc: "Nasi butter dengan ayam grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false },
-    { id: 7, code: "SLC-GRILL-02", name: "Butter Rice + Salmon Grilled", price: 28, emoji: "🍣", category: "grill", protein: "grill", desc: "Nasi butter dengan salmon grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false }
+    { id: 7, code: "SLC-GRILL-02", name: "Butter Rice + Salmon Grilled", price: 28, emoji: "🍣", category: "grill", protein: "grill", desc: "Nasi butter dengan salmon grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false },
+    { id: 8, code: "SLC-LAUK-01", name: "Ayam", price: 8, emoji: "🍗", category: "lauk", protein: "ayam", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 9, code: "SLC-LAUK-02", name: "Siakap", price: 10, emoji: "🐟", category: "lauk", protein: "ikan", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 10, code: "SLC-LAUK-03", name: "Tenggiri", price: 12, emoji: "🐠", category: "lauk", protein: "ikan", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 11, code: "SLC-LAUK-04", name: "Salmon", price: 20, emoji: "🍣", category: "lauk", protein: "ikan", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 12, code: "SLC-LAUK-05", name: "Ikan Merah", price: 16, emoji: "🐡", category: "lauk", protein: "ikan", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false }
   ]
 };
 
@@ -189,9 +195,11 @@ function statusMeta(id) {
 }
 
 function includedSides(item) {
-  if (!item) return "Buah oren";
+  if (!item) return "";
+  if (item.category === "lauk") return "";
   if (item.hasSayur) return "Sayur & buah oren";
-  return "Buah oren";
+  if (item.category === "grill" || item.category === "set") return "Buah oren";
+  return "";
 }
 
 function optsText(opts, item) {
@@ -204,7 +212,7 @@ function optsText(opts, item) {
     return base;
   }
   const parts = [opts.nb, opts.cook, opts.sayur].filter(Boolean);
-  const extra = item ? includedSides(item) : "Buah oren";
+  const extra = item ? includedSides(item) : "";
   if (extra) parts.push(extra);
   return parts.join(", ");
 }

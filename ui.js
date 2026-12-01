@@ -14,6 +14,7 @@ const I18N = {
     all: "Semua",
     setDaily: "Set Harian",
     grill: "Grill",
+    laukSahaja: "Lauk Sahaja",
     package: "Pakej",
     search: "Cari menu…",
     continue: "Teruskan",
@@ -120,6 +121,7 @@ const I18N = {
     all: "All",
     setDaily: "Daily set",
     grill: "Grill",
+    laukSahaja: "Lauk only",
     package: "Package",
     search: "Search menu…",
     continue: "Continue",
@@ -294,9 +296,14 @@ function menuIconName(item) {
 function menuIconTone(item) {
   if (!item) return "yellow";
   if (item.category === "grill") return "green";
+  if (item.category === "lauk") return item.protein === "ayam" ? "peach" : "blue";
   if (item.protein === "ayam") return "yellow";
   if (item.protein === "ikan") return "blue";
   return "peach";
+}
+function categoryLabel(cat) {
+  const map = { set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), package: t("package"), semua: t("all") };
+  return map[cat] || cat;
 }
 
 function paidStatus(order) {

@@ -8,12 +8,14 @@ function slcMenuCode(itemOrId) {
     if (found && found.code) return found.code;
     const n = Number(itemOrId.id);
     if (n >= 1 && n <= 7) return n <= 5 ? "SLC-SET-0" + n : "SLC-GRILL-0" + (n - 5);
+    if (n >= 8 && n <= 12) return "SLC-LAUK-0" + (n - 7);
     return "";
   }
   const found = typeof menuById === "function" ? menuById(itemOrId) : null;
   if (found && found.code) return found.code;
   const n = Number(itemOrId);
   if (n >= 1 && n <= 7) return n <= 5 ? "SLC-SET-0" + n : "SLC-GRILL-0" + (n - 5);
+  if (n >= 8 && n <= 12) return "SLC-LAUK-0" + (n - 7);
   return "";
 }
 
@@ -21,7 +23,7 @@ function slcMenuIdFromCode(code) {
   const menu = (typeof S === "function" ? S().menu : null) || (typeof CONFIG !== "undefined" ? CONFIG.menu : []) || [];
   const hit = menu.find((m) => m.code === code);
   if (hit) return hit.id;
-  const map = { "SLC-SET-01": 1, "SLC-SET-02": 2, "SLC-SET-03": 3, "SLC-SET-04": 4, "SLC-SET-05": 5, "SLC-GRILL-01": 6, "SLC-GRILL-02": 7 };
+  const map = { "SLC-SET-01": 1, "SLC-SET-02": 2, "SLC-SET-03": 3, "SLC-SET-04": 4, "SLC-SET-05": 5, "SLC-GRILL-01": 6, "SLC-GRILL-02": 7, "SLC-LAUK-01": 8, "SLC-LAUK-02": 9, "SLC-LAUK-03": 10, "SLC-LAUK-04": 11, "SLC-LAUK-05": 12 };
   return map[code] || code;
 }
 
@@ -30,7 +32,7 @@ function slcApplyPublicMenu(payload) {
   const st = payload.settings;
   const merge = {};
   ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
-    "whatsappNumber", "whatsappDisplay", "packagePrice", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "fulfilment"].forEach((k) => {
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "fulfilment", "categories"].forEach((k) => {
     if (st[k] != null) merge[k] = st[k];
   });
   if (Array.isArray(st.menu) && st.menu.length) merge.menu = st.menu;
@@ -358,6 +360,7 @@ const DataAPI = {
       packagePrice: s.packagePrice, defaultDeliveryFee: s.defaultDeliveryFee,
       blockedDates: s.blockedDates || [], maxAdvanceDays: s.maxAdvanceDays,
       fulfilment: s.fulfilment || "delivery",
+      categories: s.categories,
       slots: s.slots, options: s.options, packageProteins: s.packageProteins,
       menu: (s.menu || []).map((m) => Object.assign({}, m))
     };

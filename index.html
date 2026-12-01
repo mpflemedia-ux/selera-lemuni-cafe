@@ -289,12 +289,13 @@
         { id: "semua", name: t("all") },
         { id: "set", name: t("setDaily") },
         { id: "grill", name: t("grill") },
+        { id: "lauk", name: t("laukSahaja") },
         { id: "package", name: t("package") }
       ];
       document.getElementById("catRow").innerHTML = cats.map((c) =>
         '<button type="button" class="cat-chip' + (state.category === c.id ? " on" : "") + '" data-cat="' + c.id + '">' + escapeHtml(c.name) + "</button>"
       ).join("");
-      const titles = { semua: t("all"), set: t("setDaily"), grill: t("grill"), package: t("package") };
+      const titles = { semua: t("all"), set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), package: t("package") };
       document.getElementById("secTitle").textContent = titles[state.category] || t("all");
     }
 

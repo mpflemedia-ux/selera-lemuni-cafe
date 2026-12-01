@@ -644,7 +644,7 @@
       let html = '<div class="list-head"><h2>' + t("menuPrices") + '</h2><button type="button" class="btn-primary" id="addMenuBtn">' + icon("plus", 16) + " " + t("addMenu") + "</button></div>" +
         '<p class="hint" style="padding:0 16px 8px">Tekan item untuk edit. Harga & menu boleh diubah tanpa sunting kod.</p>';
       Object.keys(byCat).forEach((cat) => {
-        html += '<div class="group-h">' + (cat === "grill" ? t("grill") : t("setDaily")) + "</div>";
+        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
         html += byCat[cat].map((m) =>
           '<button type="button" class="mh-row" data-edit-menu="' + m.id + '">' +
           '<span class="icon-tile sm tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 20) + "</span>" +
