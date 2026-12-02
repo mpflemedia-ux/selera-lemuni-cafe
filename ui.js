@@ -135,6 +135,7 @@ const I18N = {
     backToast: "Tekan back sekali lagi untuk keluar",
     hoursNote: "BUKA Isnin–Jumaat, 9.00 pagi–1.00 petang. TUTUP Sabtu & Ahad.",
     lastOrderNote: "NOTA: order sehari awal untuk mengelakkan sebarang kesulitan.",
+    hoursHeading: "Waktu Operasi",
     deliveryNote: "Caj hantar mengikut jarak: bawah 5 km RM7, +RM0.50 setiap km seterusnya.",
     optNb: "Nasi / Bubur",
     optVeg: "Sayur",
@@ -467,6 +468,7 @@ const I18N = {
     backToast: "Press back again to exit",
     hoursNote: "OPEN Monday–Friday, 9.00 am–1.00 pm. CLOSED Saturday & Sunday.",
     lastOrderNote: "NOTE: please order one day ahead to avoid any inconvenience.",
+    hoursHeading: "Opening Hours",
     deliveryNote: "Delivery fee by distance: RM7 for the first 5 km, +RM0.50 for each extra km.",
     optNb: "Rice / porridge",
     optVeg: "Vegetables",
@@ -695,6 +697,51 @@ function displaySettingNote(stored, key) {
   } catch (e) {}
   if (!raw || raw === msDefault || (cfg && raw === cfg)) return t(key);
   return raw;
+}
+function tidyDashSpaces(s) {
+  return String(s || "").replace(/\s*[–—-]\s*/g, " – ").trim();
+}
+function tidySentence(s) {
+  s = String(s || "").trim();
+  if (!s) return "";
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function parseHoursNote(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { days: "", closed: "" };
+  const m = text.match(/^(?:BUKA|OPEN)\s+(.+?)\s*[.]\s*(?:TUTUP|CLOSED)\s+(.+?)\.?$/i)
+    || text.match(/^(?:BUKA|OPEN)\s+(.+?)\s+(?:TUTUP|CLOSED)\s+(.+?)\.?$/i)
+    || text.match(/^(.+?)\s*[.]\s*(?:TUTUP|CLOSED)\s+(.+?)\.?$/i);
+  if (!m) return { days: "", closed: "" };
+  const openPart = m[1].trim().replace(/[.,;]+$/, "");
+  const closedPart = m[2].trim().replace(/[.,;]+$/, "");
+  const bits = openPart.split(",");
+  const days = bits.length >= 2
+    ? tidyDashSpaces(bits[0]) + " • " + tidyDashSpaces(bits.slice(1).join(","))
+    : tidyDashSpaces(openPart);
+  const prefix = (typeof getLang === "function" && getLang() === "en") ? "Closed" : "Tutup";
+  const closed = tidyDashSpaces(
+    /^(Tutup|Closed)\b/i.test(closedPart)
+      ? tidySentence(closedPart)
+      : prefix + " " + closedPart
+  );
+  return { days, closed };
+}
+function hoursHeroHtml(s) {
+  s = s || {};
+  const hoursRaw = displaySettingNote(s.hoursNote, "hoursNote");
+  const noteRaw = displaySettingNote(s.lastOrderNote, "lastOrderNote");
+  const loc = String(s.location || "").trim();
+  const parsed = parseHoursNote(hoursRaw);
+  const note = tidySentence(String(noteRaw || "").replace(/^(NOTA|NOTE)\s*:\s*/i, ""));
+  const esc = (typeof escapeHtml === "function") ? escapeHtml : function (x) { return String(x || ""); };
+  const parts = ['<p class="hh-label">' + esc(t("hoursHeading")) + "</p>"];
+  if (parsed.days) parts.push('<p class="hh-days">' + esc(parsed.days) + "</p>");
+  if (parsed.closed) parts.push('<p class="hh-closed">' + esc(parsed.closed) + "</p>");
+  if (!parsed.days && !parsed.closed && hoursRaw) parts.push('<p class="hh-days">' + esc(hoursRaw) + "</p>");
+  if (note) parts.push('<p class="hh-note">' + esc(note) + "</p>");
+  if (loc) parts.push('<p class="hh-loc">' + esc(loc) + "</p>");
+  return parts.join("");
 }
 function slotLabel(slot) {
   let raw = "";

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
@@ -20,7 +20,7 @@
       <div class="hero-top"><div id="langSlot"></div></div>
       <div class="logo-tile"><img class="logo" id="logoImg" src="logo.png" alt="Selera Lemuni Cafe" /></div>
       <h1 id="heroTitle" class="sr-only">Makanan Berpantang by Selera Lemuni Cafe</h1>
-      <p class="hero-desc" id="heroDesc"></p>
+      <div class="hero-hours" id="heroHours"></div>
     </header>
 
     <div class="sticky-est">
@@ -48,7 +48,6 @@
       </div>
     </div>
 
-    <p class="hint-banner" id="dateHint"></p>
     <div class="cat-row" id="catRow"></div>
     <div id="setPanel">
       <div class="search-wrap"><label class="search"><input id="search" type="search" placeholder="" autocomplete="off" /></label></div>
@@ -125,7 +124,7 @@
   <script src="config.js?v=14"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
   <script src="data.js?v=14"></script>
-  <script src="ui.js?v=14"></script>
+  <script src="ui.js?v=16"></script>
   <script src="calendar.js?v=14"></script>
   <script src="proofs.js?v=14"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -250,7 +249,8 @@
     function applyCopy() {
       const s = S();
       document.getElementById("langSlot").innerHTML = langToggleHtml();
-      document.getElementById("heroDesc").textContent = t("heroDesc") + " " + (s.location || "");
+      const heroHours = document.getElementById("heroHours");
+      if (heroHours) heroHours.innerHTML = hoursHeroHtml(s);
       document.getElementById("dateLabel").textContent = t("dateLabel");
       const btnP = document.getElementById("btnPickup");
       const btnD = document.getElementById("btnDelivery");
@@ -258,7 +258,6 @@
       if (btnD) btnD.innerHTML = icon("truck", 18) + " " + t("delivery");
       applyFulfilmentUi();
       document.getElementById("estLabel").textContent = t("estimate");
-      document.getElementById("dateHint").textContent = [displaySettingNote(s.hoursNote, "hoursNote"), displaySettingNote(s.lastOrderNote, "lastOrderNote"), s.location].filter(Boolean).join(" ");
       document.getElementById("search").placeholder = t("search");
       const pkgHint = document.getElementById("pkgHint");
       if (pkgHint) pkgHint.textContent = t("pkgHint") + " " + money(s.packagePrice) + "/" + t("perDay") + ".";
