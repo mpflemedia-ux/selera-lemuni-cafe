@@ -82,16 +82,23 @@
   }
 
   async function osrmKm(from, to) {
-    const url = OSRM + from.lng + "," + from.lat + ";" + to.lng + "," + to.lat + "?overview=false";
+    const url = OSRM + from.lng + "," + from.lat + ";" + to.lng + "," + to.lat + "?overview=false&alternatives=true";
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);
     try {
       const res = await fetch(url, { signal: ctrl.signal, referrerPolicy: "origin" });
       if (!res.ok) throw new Error("OSRM " + res.status);
       const data = await res.json();
-      const meters = data && data.routes && data.routes[0] && data.routes[0].distance;
-      if (meters == null || !isFinite(Number(meters))) throw new Error("OSRM empty");
-      return Number(meters) / 1000;
+      const routes = (data && data.routes) || [];
+      let best = null;
+      routes.forEach((r) => {
+        const meters = r && r.distance;
+        if (meters == null || !isFinite(Number(meters))) return;
+        const km = Number(meters) / 1000;
+        if (best == null || km < best) best = km;
+      });
+      if (best == null) throw new Error("OSRM empty");
+      return best;
     } finally {
       clearTimeout(t);
     }
@@ -99,15 +106,21 @@
 
   async function quoteFor(lat, lng) {
     const origin = cafe();
-    let km, source;
+    let osrm = null;
     try {
-      km = await osrmKm(origin, { lat: lat, lng: lng });
-      source = "osrm";
+      osrm = await osrmKm(origin, { lat: lat, lng: lng });
     } catch (e) {
-      km = haversineKm(origin.lat, origin.lng, lat, lng) * 1.3;
-      source = "haversine";
+      osrm = null;
     }
-    km = Math.round(km * 1000) / 1000;
+    const routed = (typeof routeDistanceKm === "function")
+      ? routeDistanceKm(origin, { lat: lat, lng: lng }, osrm)
+      : (function () {
+          const cap = haversineKm(origin.lat, origin.lng, lat, lng) * 1.3;
+          if (osrm != null && osrm <= cap + 0.0005) return { distanceKm: Math.round(osrm * 1000) / 1000, source: "osrm" };
+          return { distanceKm: Math.round(cap * 1000) / 1000, source: "haversine" };
+        })();
+    const km = routed.distanceKm;
+    const source = routed.source;
     const fee = feeFromDistanceKm(km);
     const st = deliveryFeeSettings();
     const warn = st.maxKm > 0 && km > st.maxKm;

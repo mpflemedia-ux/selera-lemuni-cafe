@@ -36,13 +36,13 @@ const CONFIG = {
   packageEnabled: false,
   defaultDeliveryFee: 0,
   lalamoveRate: 0,
-  /* Origin: 289 Jalan Seri Gedung, Taman Seri Gedung, 08000 Sungai Petani, Kedah.
-     OSM spells the estate Taman Sri Gedung. Point below reverse-geocodes to
-     Jalan Sri Gedung 6 inside that taman (house 289 is not individually mapped).
-     Editable in owner Tetapan. */
-  cafeAddress: "289 Jalan Seri Gedung, Taman Seri Gedung, 08000 Sungai Petani, Kedah",
-  cafeLat: 5.603435,
-  cafeLng: 100.484082,
+  /* Origin: 289 Jalan Seri Gedung 10, Taman Seri Gedung, 08000 Sungai Petani, Kedah.
+     OSM spells the estate Taman Sri Gedung / street "Jalan Seri Gedung 10" (way 682283467).
+     House 289 is not individually mapped; coords are the mid-point of that 207 m street
+     (was previously on Jalan Sri Gedung 6, ~70 m west). Editable in owner Tetapan. */
+  cafeAddress: "289 Jalan Seri Gedung 10, Taman Seri Gedung, 08000 Sungai Petani, Kedah",
+  cafeLat: 5.603254,
+  cafeLng: 100.484691,
   /* Quick-delivery pins shown above the checkout address field. Owner settings may override. */
   quickLocations: [
     {
@@ -964,8 +964,8 @@ function deliveryFeeSettings() {
     baseKm: num(d.baseKm != null ? d.baseKm : s.deliveryFeeBaseKm, 5),
     perKm: num(d.perKm != null ? d.perKm : s.deliveryFeePerKm, 0.5),
     maxKm: num(d.maxKm != null ? d.maxKm : s.deliveryMaxKm, 0),
-    cafeLat: num(s.cafeLat, 5.603435),
-    cafeLng: num(s.cafeLng, 100.484082),
+    cafeLat: num(s.cafeLat, 5.603254),
+    cafeLng: num(s.cafeLng, 100.484691),
     cafeAddress: (s && s.cafeAddress) || CONFIG.cafeAddress || ""
   };
 }
@@ -985,6 +985,22 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   const dLng = toRad(lng2 - lng1);
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/* Official fallback / detour cap: straight-line × 1.3. Trust OSRM only when it
+   sits between 0.85× straight and this cap. Longer OSRM routes are treated as
+   OSM detours (e.g. the old 6 km Bakar Arang loop to Puteri Ayu). */
+const ROUTE_DETOUR_FACTOR = 1.3;
+const ROUTE_MIN_FACTOR = 0.85;
+
+function routeDistanceKm(origin, dest, osrmKm) {
+  const straight = haversineKm(origin.lat, origin.lng, dest.lat, dest.lng);
+  const cap = Math.max(0, straight * (typeof ROUTE_DETOUR_FACTOR === 'number' ? ROUTE_DETOUR_FACTOR : 1.3));
+  const osrm = (osrmKm == null ? NaN : Number(osrmKm));
+  if (isFinite(osrm) && osrm >= 0 && osrm <= cap + 0.0005 && osrm + 0.0005 >= straight * (typeof ROUTE_MIN_FACTOR === 'number' ? ROUTE_MIN_FACTOR : 0.85)) {
+    return { distanceKm: Math.round(osrm * 1000) / 1000, source: "osrm", straightKm: straight, capKm: cap };
+  }
+  return { distanceKm: Math.round(cap * 1000) / 1000, source: "haversine", straightKm: straight, capKm: cap };
 }
 
 function formatDistanceKm(km) {

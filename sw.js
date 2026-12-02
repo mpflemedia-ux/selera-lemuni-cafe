@@ -1,6 +1,6 @@
 /* Selera Lemuni Cafe service worker.
    Bump CACHE_VERSION together with the ?v= query on CSS/JS in the HTML pages. */
-const CACHE_VERSION = "26";
+const CACHE_VERSION = "27";
 const CACHE_NAME = "slc-v" + CACHE_VERSION;
 
 const PRECACHE = [
@@ -8,13 +8,13 @@ const PRECACHE = [
   "./track.html",
   "./owner.html",
   "./offline.html",
-  "./styles.css?v=26",
-  "./config.js?v=26",
-  "./data.js?v=26",
-  "./ui.js?v=26",
-  "./calendar.js?v=26",
-  "./proofs.js?v=26",
-  "./delivery.js?v=26",
+  "./styles.css?v=27",
+  "./config.js?v=27",
+  "./data.js?v=27",
+  "./ui.js?v=27",
+  "./calendar.js?v=27",
+  "./proofs.js?v=27",
+  "./delivery.js?v=27",
   "./bg-poster.webp",
   "./bg-poster.jpg",
   "./logo.png",
@@ -76,10 +76,10 @@ async function precache() {
   }
 }
 
-async function networkFirst(request) {
+async function networkFirst(request, fetchInit) {
   const cache = await caches.open(CACHE_NAME);
   try {
-    const fresh = await fetch(request);
+    const fresh = await fetch(request, fetchInit || { cache: "reload" });
     if (canCache(fresh)) cache.put(request, fresh.clone());
     return fresh;
   } catch (err) {
@@ -118,8 +118,10 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (shouldBypass(url)) return;
+  /* Never intercept sw.js — the browser must see a fresh worker file. */
+  if (url.pathname.endsWith("/sw.js") || url.pathname === "/sw.js") return;
   if (isHtmlRequest(request, url)) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(request, { cache: "reload" }));
     return;
   }
   event.respondWith(staleWhileRevalidate(request));
