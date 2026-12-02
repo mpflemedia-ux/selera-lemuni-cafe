@@ -122,18 +122,18 @@ const CONFIG = {
 
   /* Menu sebenar dari poster / papan Mike. Buah oren termasuk dalam setiap set. Lauk sahaja = protein sahaja, tanpa nasi. */
   menu: [
-    { id: 1, code: "SLC-SET-01", name: "Nasi Putih/Bubur + Ayam", price: 12, emoji: "🍗", category: "set", protein: "ayam", desc: "Ayam. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 2, code: "SLC-SET-02", name: "Nasi Putih/Bubur + Ikan Siakap", price: 15, emoji: "🐟", category: "set", protein: "ikan", desc: "Ikan siakap. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 3, code: "SLC-SET-03", name: "Nasi Putih/Bubur + Ikan Tenggiri", price: 20, emoji: "🐠", category: "set", protein: "ikan", desc: "Ikan tenggiri. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 4, code: "SLC-SET-04", name: "Nasi Putih/Bubur + Ikan Merah", price: 25, emoji: "🐡", category: "set", protein: "ikan", desc: "Ikan merah. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 5, code: "SLC-SET-05", name: "Nasi Putih/Bubur + Ikan Salmon", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "Ikan salmon. Termasuk Sayur & Buah Oren.", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 6, code: "SLC-GRILL-01", name: "Butter Rice + Chicken Grilled", price: 15, emoji: "🥗", category: "grill", protein: "grill", desc: "Nasi butter dengan ayam grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false },
-    { id: 7, code: "SLC-GRILL-02", name: "Butter Rice + Salmon Grilled", price: 28, emoji: "🍣", category: "grill", protein: "grill", desc: "Nasi butter dengan salmon grill. Termasuk Buah Oren.", hasNB: false, hasCook: false, hasSayur: false },
-    { id: 8, code: "SLC-LAUK-01", name: "Ayam", price: 8, emoji: "🍗", category: "lauk", protein: "ayam", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 9, code: "SLC-LAUK-02", name: "Siakap", price: 10, emoji: "🐟", category: "lauk", protein: "ikan", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 10, code: "SLC-LAUK-03", name: "Tenggiri", price: 12, emoji: "🐠", category: "lauk", protein: "ikan", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 11, code: "SLC-LAUK-04", name: "Salmon", price: 20, emoji: "🍣", category: "lauk", protein: "ikan", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 12, code: "SLC-LAUK-05", name: "Ikan Merah", price: 16, emoji: "🐡", category: "lauk", protein: "ikan", desc: "Lauk sahaja (tanpa nasi). Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false }
+    { id: 1, code: "SLC-SET-01", name: "Nasi Putih/Bubur + Ayam + Sayur & Buah Oren", price: 12, emoji: "🍗", category: "set", protein: "ayam", desc: "", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 2, code: "SLC-SET-02", name: "Nasi Putih/Bubur + Ikan Siakap + Sayur & Buah Oren", price: 15, emoji: "🐟", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 3, code: "SLC-SET-03", name: "Nasi Putih/Bubur + Ikan Tenggiri + Sayur & Buah Oren", price: 20, emoji: "🐠", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 4, code: "SLC-SET-04", name: "Nasi Putih/Bubur + Ikan Merah + Sayur & Buah Oren", price: 25, emoji: "🐡", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 5, code: "SLC-SET-05", name: "Nasi Putih/Bubur + Ikan Salmon + Sayur & Buah Oren", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 6, code: "SLC-GRILL-01", name: "Butter Rice + Chicken Grilled & Buah Oren", price: 15, emoji: "🥗", category: "grill", protein: "grill", desc: "", hasNB: false, hasCook: false, hasSayur: false },
+    { id: 7, code: "SLC-GRILL-02", name: "Butter Rice + Salmon Grilled & Buah Oren", price: 28, emoji: "🍣", category: "grill", protein: "grill", desc: "", hasNB: false, hasCook: false, hasSayur: false },
+    { id: 8, code: "SLC-LAUK-01", name: "Ayam", price: 8, emoji: "🍗", category: "lauk", protein: "ayam", desc: "", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 9, code: "SLC-LAUK-02", name: "Siakap", price: 10, emoji: "🐟", category: "lauk", protein: "ikan", desc: "", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 10, code: "SLC-LAUK-03", name: "Tenggiri", price: 12, emoji: "🐠", category: "lauk", protein: "ikan", desc: "", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 11, code: "SLC-LAUK-04", name: "Salmon", price: 20, emoji: "🍣", category: "lauk", protein: "ikan", desc: "", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 12, code: "SLC-LAUK-05", name: "Ikan Merah", price: 16, emoji: "🐡", category: "lauk", protein: "ikan", desc: "", hasNB: false, hasCook: true, hasSayur: false }
   ]
 };
 
