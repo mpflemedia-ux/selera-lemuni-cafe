@@ -324,6 +324,20 @@
     } catch (e) {}
   }
 
+  function clearSavedRooms() {
+    try {
+      const drop = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.indexOf("slc-quick-room:") === 0) drop.push(k);
+      }
+      drop.forEach((k) => sessionStorage.removeItem(k));
+    } catch (e) {}
+    const inp = $("addrRoom");
+    if (inp) inp.value = "";
+    syncRoomUi({ keepValue: false, skipRestore: true });
+  }
+
   function syncRoomUi(opts) {
     opts = opts || {};
     const wrap = $("addrRoomWrap");
@@ -477,6 +491,7 @@
     applyQuickLocation: applyQuickLocation,
     renderQuickLocs: renderQuickLocs,
     syncRoomUi: syncRoomUi,
+    clearSavedRooms: clearSavedRooms,
     activeRoomLocation: activeRoomLocation,
     reset: resetQuote,
     invalidate: function () { if (map) setTimeout(() => map.invalidateSize(), 50); }

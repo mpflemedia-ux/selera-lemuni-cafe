@@ -42,17 +42,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=30" />
+  <link rel="stylesheet" href="styles.css?v=31" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
   <div id="view-menu" class="pad-bottom">
     <header class="hero">
-      <div class="hero-top"><div id="langSlot"></div></div>
+      <div class="hero-top"><div id="lastOrderSlot"></div><div id="langSlot"></div></div>
       <div class="logo-tile"><img class="logo" id="logoImg" src="logo.png" alt="Selera Lemuni Cafe" /></div>
       <h1 id="heroTitle" class="sr-only">Makanan Berpantang by Selera Lemuni Cafe</h1>
       <div class="hero-hours" id="heroHours"></div>
     </header>
+
+    <div id="orderSentBanner" class="order-sent-banner" hidden role="status" aria-live="polite"></div>
 
     <div class="sticky-est">
       <div class="book-card">
@@ -153,14 +155,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=30"></script>
+  <script src="config.js?v=31"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=30"></script>
-  <script src="ui.js?v=30"></script>
-  <script src="calendar.js?v=30"></script>
-  <script src="proofs.js?v=30"></script>
+  <script src="data.js?v=31"></script>
+  <script src="ui.js?v=31"></script>
+  <script src="calendar.js?v=31"></script>
+  <script src="proofs.js?v=31"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=30"></script>
+  <script src="delivery.js?v=31"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -182,6 +184,206 @@
       } catch (e) { return []; }
     }
     function persistCart() { localStorage.setItem(S().storage.cart, JSON.stringify(state.cart)); }
+
+    const CUSTOMER_KEY = "slc-customer-details";
+    const LAST_ORDER_KEY = "slc-last-order";
+    const JUST_SENT_KEY = "slc-just-sent";
+    const LAST_ORDER_TTL = 14 * 24 * 3600 * 1000;
+    const BANNER_TTL = 2 * 60 * 60 * 1000;
+    const DEDUPE_MS = 10 * 60 * 1000;
+
+    function readJsonKey(key) {
+      try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; }
+    }
+    function writeJsonKey(key, val) {
+      try {
+        if (val == null) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+    function cleanAddressForSave(addr) {
+      if (typeof parseRoomFromAddress === "function") return parseRoomFromAddress(addr).address || "";
+      return String(addr || "").replace(/,?\s*(Bilik|Room)\s*:\s*.+$/i, "").trim();
+    }
+    function loadCustomerDetails() {
+      const c = readJsonKey(CUSTOMER_KEY) || {};
+      const name = document.getElementById("custName");
+      const phone = document.getElementById("custPhone");
+      const addr = document.getElementById("address");
+      if (name && !name.value && c.name) name.value = c.name;
+      if (phone && !phone.value && c.phone) phone.value = c.phone;
+      if (addr && !addr.value && c.address) addr.value = c.address;
+      return c;
+    }
+    function saveCustomerDetails(order) {
+      const addr = cleanAddressForSave(order && order.address);
+      const prev = readJsonKey(CUSTOMER_KEY) || {};
+      writeJsonKey(CUSTOMER_KEY, {
+        name: (order && order.name) || prev.name || "",
+        phone: (order && order.phone) || prev.phone || "",
+        address: addr || prev.address || "",
+        lat: order && order.lat != null ? order.lat : prev.lat,
+        lng: order && order.lng != null ? order.lng : prev.lng
+      });
+    }
+    function orderFingerprint(order) {
+      const items = (order.items || []).map((it) => [it.id || it.code, it.qty, it.note || "", JSON.stringify(it.opts || {})]);
+      const days = (order.days || []).map((d) => d.date || d);
+      return [order.phone || "", order.date || "", order.slot || "", order.mode || "set", JSON.stringify(items), JSON.stringify(days)].join("|");
+    }
+    function readLastOrder() {
+      const row = readJsonKey(LAST_ORDER_KEY);
+      if (!row || !row.at) return null;
+      if (Date.now() - new Date(row.at).getTime() > LAST_ORDER_TTL) return null;
+      return row;
+    }
+    function writeLastOrder(row) { writeJsonKey(LAST_ORDER_KEY, row); }
+
+    function openWhatsAppUrl(url) {
+      if (!url) return false;
+      try {
+        const win = window.open(url, "_blank", "noopener");
+        if (win) return true;
+      } catch (e) {}
+      try {
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return true;
+      } catch (e2) {}
+      return false;
+    }
+
+    function clearPendingProofs() {
+      (proofState.items || []).forEach((p) => {
+        if (p.previewUrl && String(p.previewUrl).indexOf("blob:") === 0) {
+          try { URL.revokeObjectURL(p.previewUrl); } catch (e) {}
+        }
+      });
+      proofState.items = [];
+      const box = document.getElementById("proofBox");
+      if (box && typeof renderProofList === "function") renderProofList(box, [], { canRemove: true });
+    }
+
+    function resetOrderDraft() {
+      state.cart = [];
+      state.pkgDates = [];
+      state.pkgDays = {};
+      state.pendingItem = null;
+      state.query = "";
+      state.category = "semua";
+      persistCart();
+      const dateEl = document.getElementById("orderDate");
+      if (dateEl) dateEl.value = "";
+      if (typeof syncDateField === "function") syncDateField();
+      const search = document.getElementById("search");
+      if (search) search.value = "";
+      const form = document.getElementById("confirmForm");
+      if (form) form.dataset.tried = "";
+      const errEl = document.getElementById("formError");
+      if (errEl) { errEl.textContent = ""; errEl.classList.remove("show"); }
+      clearPendingProofs();
+      const roomEl = document.getElementById("addrRoom");
+      if (roomEl) roomEl.value = "";
+      if (typeof DeliveryPin !== "undefined" && DeliveryPin.clearSavedRooms) DeliveryPin.clearSavedRooms();
+      const addr = document.getElementById("address");
+      if (addr) addr.value = cleanAddressForSave(addr.value);
+      if (typeof closeUiSheets === "function") closeUiSheets();
+    }
+
+    function renderLastOrderChrome() {
+      const last = readLastOrder();
+      const slot = document.getElementById("lastOrderSlot");
+      const banner = document.getElementById("orderSentBanner");
+      if (!last) {
+        if (slot) slot.innerHTML = "";
+        if (banner) { banner.hidden = true; banner.innerHTML = ""; }
+        return last;
+      }
+      const age = Date.now() - new Date(last.at).getTime();
+      const showBanner = !last.bannerDismissed && age <= BANNER_TTL;
+      if (banner) {
+        if (showBanner) {
+          const rec = escapeHtml(last.receiptNo || t("lastOrder"));
+          const track = last.trackUrl || (typeof trackUrl === "function" ? trackUrl(last.token || last.id) : "#");
+          const wa = last.waUrl || "#";
+          banner.innerHTML =
+            '<div class="order-sent-row"><div class="order-sent-body">' +
+            "<strong>" + escapeHtml(t("orderSent", { n: last.receiptNo || "" })) + "</strong>" +
+            '<div class="order-sent-actions">' +
+            '<a href="' + escapeHtml(track) + '">' + escapeHtml(t("trackOrder")) + "</a>" +
+            (last.waUrl ? '<a href="' + escapeHtml(wa) + '" target="_blank" rel="noopener" data-resend-wa="1">' + escapeHtml(t("resendWa")) + "</a>" : "") +
+            "</div></div>" +
+            '<button type="button" class="order-sent-dismiss" id="dismissOrderBanner" aria-label="' + escapeHtml(t("dismissBanner")) + '">✕</button>' +
+            "</div>";
+          banner.hidden = false;
+        } else {
+          banner.hidden = true;
+          banner.innerHTML = "";
+        }
+      }
+      if (slot) {
+        if (!showBanner) {
+          const track = last.trackUrl || (typeof trackUrl === "function" ? trackUrl(last.token || last.id) : "#");
+          slot.innerHTML = '<a class="last-order-link" href="' + escapeHtml(track) + '">' +
+            escapeHtml(t("lastOrder")) + (last.receiptNo ? " " + last.receiptNo : "") + "</a>";
+        } else slot.innerHTML = "";
+      }
+      return last;
+    }
+
+    function goFreshMenu(opts) {
+      opts = opts || {};
+      resetOrderDraft();
+      showMenu();
+      if (typeof renderCats === "function") renderCats();
+      if (typeof renderMenu === "function") renderMenu();
+      if (typeof renderPkg === "function") renderPkg();
+      if (typeof renderEstimate === "function") renderEstimate();
+      if (typeof fillDates === "function") fillDates();
+      renderLastOrderChrome();
+      window.scrollTo(0, 0);
+      try {
+        const url = location.pathname + location.search + (opts.hash != null ? opts.hash : "#sent");
+        history.replaceState(null, "", url);
+      } catch (e) {}
+    }
+
+    function markJustSent() {
+      try { sessionStorage.setItem(JUST_SENT_KEY, "1"); } catch (e) {}
+    }
+    function clearJustSent() {
+      try { sessionStorage.removeItem(JUST_SENT_KEY); } catch (e) {}
+    }
+    function wasJustSent() {
+      try { return sessionStorage.getItem(JUST_SENT_KEY) === "1"; } catch (e) { return false; }
+    }
+
+    function clearSentMarkers(opts) {
+      opts = opts || {};
+      clearJustSent();
+      if (opts.stripHash && (location.hash || "") === "#sent") {
+        try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      }
+    }
+    function finishSentOrder(last, waOk) {
+      markJustSent();
+      writeLastOrder(Object.assign({}, last, { bannerDismissed: false }));
+      goFreshMenu({ hash: "#sent" });
+      if (waOk) {
+        /* Stayed on this page (new tab / app). Drop markers so a later
+           app-switch does not wipe a new order the customer has started. */
+        clearSentMarkers({ stripHash: true });
+        renderLastOrderChrome();
+      } else if (last.waUrl) {
+        try { location.assign(last.waUrl); } catch (e) {}
+      }
+    }
 
     function isPackage() { return isPackageEnabled() && state.category === "package"; }
 
@@ -309,6 +511,8 @@
       if (lblRoom) lblRoom.textContent = t("roomLabel");
       if (roomInp) roomInp.placeholder = t("roomPlaceholder");
       if (typeof DeliveryPin !== "undefined" && DeliveryPin.syncRoomUi) DeliveryPin.syncRoomUi();
+      loadCustomerDetails();
+      if (typeof renderLastOrderChrome === "function") renderLastOrderChrome();
       const useLoc = document.getElementById("useMyLoc");
       if (useLoc) useLoc.textContent = t("useMyLoc");
       const mapHint = document.getElementById("mapHint");
@@ -497,6 +701,7 @@
     }
 
     function showConfirm() {
+      loadCustomerDetails();
       const draft = currentDraft();
       const err = validateOrder(Object.assign({}, draft, { name: "x", phone: "0123456789" }), true);
       if (err) { alert(err); return; }
@@ -709,31 +914,75 @@
         document.getElementById("formError").classList.add("show");
         return;
       }
+      const fp = orderFingerprint(order);
+      const prev = readLastOrder();
+      if (prev && prev.fingerprint === fp && prev.at && (Date.now() - new Date(prev.at).getTime() < DEDUPE_MS)) {
+        saveCustomerDetails(order);
+        const waOk = openWhatsAppUrl(prev.waUrl);
+        finishSentOrder(prev, waOk);
+        return;
+      }
       btn.dataset.submitting = "1";
       btn.classList.add("is-disabled");
       btn.setAttribute("aria-disabled", "true");
+      const prevLabel = btn.textContent;
+      btn.textContent = t("sendingOrder");
       try {
         const saved = await DataAPI.submitCustomerOrder(order);
         if (proofState.items && proofState.items.length) {
-          await attachPendingProofs(saved.id, proofState.items);
+          try {
+            await attachPendingProofs(saved.id, proofState.items);
+          } catch (proofErr) {
+            console.warn("proof upload failed", proofErr);
+          }
           proofState.items = [];
         }
         const fresh = DataAPI.getOrder(saved.id) || saved;
         const msg = buildOrderMessage(fresh) + "\n\nJejak pesanan: " + trackUrl(fresh);
         const waUrl = buildWhatsAppUrl(msg);
-        // Mark for reset, clear cart data, then open WhatsApp immediately
-        try { sessionStorage.setItem("slc-just-sent", "1"); } catch (e) {}
-        state.cart = [];
-        state.pkgDates = [];
-        persistCart();
-        // Open WhatsApp right away (mobile switches to app)
-        window.location.href = waUrl;
+        const last = {
+          id: fresh.id,
+          token: fresh.trackingToken || fresh.id,
+          receiptNo: fresh.receiptNo || "",
+          trackUrl: trackUrl(fresh),
+          waUrl: waUrl,
+          waText: msg,
+          fingerprint: fp,
+          at: new Date().toISOString(),
+          bannerDismissed: false
+        };
+        saveCustomerDetails(order);
+        writeLastOrder(last);
+        const waOk = openWhatsAppUrl(waUrl);
+        finishSentOrder(last, waOk);
       } catch (ex) {
         document.getElementById("formError").textContent = ex.message || String(ex);
         document.getElementById("formError").classList.add("show");
         btn.dataset.submitting = "";
         btn.classList.remove("is-disabled");
         btn.setAttribute("aria-disabled", "false");
+        btn.textContent = prevLabel || t("sendWa");
+      }
+    });
+    document.addEventListener("click", (e) => {
+      const dismiss = e.target.closest("#dismissOrderBanner");
+      if (dismiss) {
+        e.preventDefault();
+        const last = readLastOrder();
+        if (last) writeLastOrder(Object.assign({}, last, { bannerDismissed: true }));
+        clearJustSent();
+        renderLastOrderChrome();
+        return;
+      }
+      const resend = e.target.closest("[data-resend-wa]");
+      if (resend) {
+        const last = readLastOrder();
+        if (last && last.waUrl) {
+          e.preventDefault();
+          if (!openWhatsAppUrl(last.waUrl)) {
+            try { location.assign(last.waUrl); } catch (err) {}
+          }
+        }
       }
     });
     bindLangToggle(() => applyCopy());
@@ -754,35 +1003,37 @@
       },
       goMain: function () { showMenu(); }
     });
-    window.addEventListener("pageshow", function (ev) {
-  if (ev.persisted) {
-    state.cart = [];
-    persistCart();
-    showMenu();
-    updateCartBar();
-    renderMenu();
-  }
-});
-DataAPI.init().then(() => {
-  applyCopy();
-  try {
-    if (sessionStorage.getItem("slc-just-sent") === "1") {
-      sessionStorage.removeItem("slc-just-sent");
-      state.cart = [];
-      persistCart();
-      document.getElementById("orderDate").value = "";
-      document.getElementById("custName").value = "";
-      document.getElementById("custPhone").value = "";
-      document.getElementById("address").value = "";
-      const roomEl = document.getElementById("addrRoom");
-      if (roomEl) roomEl.value = "";
-      if (typeof DeliveryPin !== "undefined" && DeliveryPin.syncRoomUi) DeliveryPin.syncRoomUi();
-      showMenu();
-      updateCartBar();
-      renderMenu();
+    function restoreFreshMenuIfSent() {
+      const hashed = (location.hash || "") === "#sent";
+      if (!wasJustSent() && !hashed) return false;
+      const confirm = document.getElementById("view-confirm");
+      const onConfirm = !!(confirm && !confirm.classList.contains("hidden"));
+      const dateVal = ((document.getElementById("orderDate") || {}).value || "");
+      const hasNewOrder = (state.cart && state.cart.length) || !!dateVal;
+      if (hasNewOrder && !onConfirm) {
+        clearSentMarkers({ stripHash: true });
+        renderLastOrderChrome();
+        return false;
+      }
+      goFreshMenu({ hash: "#sent" });
+      clearSentMarkers({ stripHash: true });
+      renderLastOrderChrome();
+      return true;
     }
-  } catch (e) {}
-}).catch(() => applyCopy());
+    window.addEventListener("pageshow", function () {
+      restoreFreshMenuIfSent();
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") restoreFreshMenuIfSent();
+    });
+    DataAPI.init().then(() => {
+      applyCopy();
+      loadCustomerDetails();
+      try {
+        if (wasJustSent() || (location.hash || "") === "#sent") restoreFreshMenuIfSent();
+        else renderLastOrderChrome();
+      } catch (e) {}
+    }).catch(() => applyCopy());
   </script>
   <script>
     if ("serviceWorker" in navigator) {
