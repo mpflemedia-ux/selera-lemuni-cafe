@@ -96,7 +96,7 @@ a { color: inherit; }
 .hero {
   background: transparent;
   text-align: center;
-  padding: calc(12px + var(--safe-t)) 20px 8px;
+  padding: calc(12px + var(--safe-t)) 16px 4px;
   position: relative;
 }
 .hero .hero-top { display: flex; justify-content: flex-end; margin-bottom: 2px; }
@@ -174,13 +174,26 @@ a { color: inherit; }
   text-transform: uppercase; padding: 7px 14px; border-radius: 999px;
 }
 
-/* Book row + estimate */
+/* Delivery date card */
 .book-card {
-  background: var(--card); margin: 12px 16px 0; position: relative; z-index: 5;
-  border-radius: 20px; padding: 14px 14px 10px;
-  box-shadow: var(--shadow); border: 1px solid var(--line);
+  background: var(--card);
+  margin: 10px 16px 0;
+  position: relative;
+  z-index: 5;
+  border-radius: 20px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
 }
-.book-card label { display: block; font-size: 0.8rem; font-weight: 700; margin: 0 0 6px; }
+.book-card label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hours-muted);
+  margin: 0 0 8px;
+}
 .book-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .book-row.delivery-only { grid-template-columns: 1fr; }
 .book-row.delivery-only .date-picker { width: 100%; }
@@ -192,16 +205,9 @@ a { color: inherit; }
   white-space: nowrap;
 }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: none; }
-.estimate {
-  display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline;
-  padding: 12px 2px 4px; font-weight: 600;
-}
-.estimate .est-label { color: var(--muted); }
-.estimate .est-total { font-size: 1.15rem; font-weight: 800; color: var(--maroon); text-align: right; }
-.estimate .est-count { color: var(--muted); font-size: 0.88rem; }
 .sticky-est {
   position: sticky; top: 0; z-index: 20; background: transparent;
-  padding: 0 0 4px;
+  padding: 0 0 2px;
 }
 .hint-banner {
   margin: 12px 16px; background: var(--card); border-radius: 14px; padding: 12px 14px;
@@ -210,7 +216,7 @@ a { color: inherit; }
 
 /* Chips / categories */
 .chips, .cat-row {
-  display: flex; gap: 8px; padding: 10px 16px 10px;
+  display: flex; gap: 8px; padding: 12px 16px 8px;
   overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
 }
 .chips { flex-wrap: wrap; overflow: visible; }
@@ -734,8 +740,8 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .modal-box { background: var(--surface); border-radius: 18px; padding: 18px; max-width: 360px; width: 100%; }
 .footer-link { text-align: center; font-size: 0.75rem; color: var(--muted); padding: 16px 16px 8px; }
 .footer-link a { text-decoration: underline; }
-.search-wrap { padding: 0 16px 8px; }
-.search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.search-wrap { padding: 0 16px 10px; }
+.search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; }
 .search input { border: 0; outline: none; background: transparent; width: 100%; }
 
 @media print {
@@ -759,15 +765,20 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 /* Date calendar picker */
 .date-picker { min-width: 0; }
 .date-field {
-  display: flex; align-items: center; gap: 8px;
-  width: 100%; text-align: left; min-height: 48px;
-  cursor: pointer; font-weight: 700; font-size: 0.86rem;
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; text-align: left; min-height: 46px;
+  cursor: pointer; font-weight: 700; font-size: 0.92rem;
   white-space: nowrap; overflow: hidden;
+  border-color: var(--accent-border);
+  background: #fff;
+  border-radius: 14px;
+  padding: 10px 12px;
 }
 .date-field .date-field-text {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  color: var(--hours-ink);
 }
-.date-field svg { flex: none; color: var(--maroon); }
+.date-field svg { flex: none; color: var(--accent); }
 .date-cal {
   position: fixed; left: 16px; right: 16px; z-index: 55;
   top: 50%; transform: translateY(-50%) scale(.98);
