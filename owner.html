@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=35" />
+  <link rel="stylesheet" href="styles.css?v=36" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -60,6 +60,9 @@
       <section id="view-receipts" class="view hidden"></section>
       <section id="view-customers" class="view hidden" style="padding:0 16px 80px"></section>
       <section id="view-settings" class="view hidden" style="padding:0 16px 80px"></section>
+      <section id="view-belanja" class="view hidden"></section>
+      <section id="view-pnl" class="view hidden"></section>
+      <section id="view-expform" class="view hidden"></section>
       <section id="view-receipt" class="view hidden"></section>
     </main>
 
@@ -97,6 +100,15 @@
     <div class="sheet-body" id="paySheetBody"></div>
   </section>
 
+  <section class="sheet" id="expAddSheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="expAddTitle">Tambah belanja</h2>
+      <button type="button" class="icon-btn" id="closeExpAdd" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-body" id="expAddBody"></div>
+  </section>
+
   <div class="modal" id="confirmModal" role="dialog" aria-modal="true">
     <div class="modal-box">
       <h3 id="confirmTitle">Padam?</h3>
@@ -121,13 +133,14 @@
     </div>
   </div>
 
-  <script src="config.js?v=35"></script>
+  <script src="config.js?v=36"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=35"></script>
-  <script src="ui.js?v=35"></script>
-  <script src="proofs.js?v=35"></script>
+  <script src="data.js?v=36"></script>
+  <script src="ui.js?v=36"></script>
+  <script src="proofs.js?v=36"></script>
+  <script src="expenses.js?v=36"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=35"></script>
+  <script src="delivery.js?v=36"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -246,7 +259,9 @@
       document.getElementById("drawer").setAttribute("aria-hidden", "true");
       closeUiSheets();
     }
-    document.getElementById("openDrawer").onclick = openDrawer;
+    document.getElementById("openDrawer").onclick = () => { if (view === "expform") { expForm = null; showView("belanja"); return; } openDrawer(); };
+    document.getElementById("closeExpAdd").onclick = () => { closeUiSheets(); };
+    bindExpenseUi();
     document.getElementById("overlay").addEventListener("click", () => { closeDrawer(); closeUiSheets(); });
     document.getElementById("closeDetail").onclick = () => { closeUiSheets(); openOrderId = null; };
     document.getElementById("closePaySheet").onclick = () => { closeUiSheets(); };
@@ -259,7 +274,7 @@
         openDetail(payRow.getAttribute("data-open-pay-order"));
       }
     });
-    document.getElementById("fabAdd").onclick = () => showView("add");
+    document.getElementById("fabAdd").onclick = () => { if (view === "belanja") { openExpAddSheet(); return; } showView("add"); };
 
     function renderDrawer() {
       const items = [
@@ -268,6 +283,8 @@
         { sec: null, id: "calendar", label: t("calendar"), icon: "calendar", tone: "green" },
         { sec: null, id: "add", label: t("newOrder"), icon: "plus", tone: "peach" },
         { sec: t("secCustomers"), id: "customers", label: t("customers"), icon: "users", tone: "lavender" },
+        { sec: t("secFinance"), id: "belanja", label: t("expenses"), icon: "bag", tone: "peach" },
+        { sec: null, id: "pnl", label: t("pnl"), icon: "bank", tone: "green" },
         { sec: t("secMenuReceipts"), id: "menu", label: t("menuPrices"), icon: "rice", tone: "yellow" },
         { sec: null, id: "receipts", label: t("receipts"), icon: "receipt", tone: "blue" },
         { sec: null, id: "settings", label: t("settings"), icon: "gear", tone: "pink" }
@@ -275,7 +292,7 @@
       let html = "", lastSec = "";
       items.forEach((it) => {
         if (it.sec && it.sec !== lastSec) { html += '<div class="d-sec">' + it.sec + "</div>"; lastSec = it.sec; }
-        html += '<button type="button" class="d-item' + (view === it.id ? " on" : "") + '" data-view="' + it.id + '">' +
+        html += '<button type="button" class="d-item' + ((view === it.id || (view === "expform" && it.id === "belanja")) ? " on" : "") + '" data-view="' + it.id + '">' +
           iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span></button>";
       });
       html += '<a class="d-item" id="drawerCustomerMenu" href="index.html?menu=1">' +
@@ -304,7 +321,7 @@
     const drawerFootBind = document.getElementById("drawerFoot");
     if (drawerFootBind) drawerFootBind.addEventListener("click", onDrawerNavClick);
 
-    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", menu: "menuPrices", receipts: "receipts", customers: "customers", settings: "settings", receipt: "receipts" };
+    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", menu: "menuPrices", receipts: "receipts", customers: "customers", settings: "settings", receipt: "receipts", belanja: "expenses", pnl: "pnl", expform: "expenses" };
 
     function showView(name, extra) {
       applyOwnerChrome();
@@ -312,8 +329,14 @@
       view = name;
       document.getElementById("langSlot").innerHTML = langToggleHtml();
       document.getElementById("pageTitle").textContent = t(titles[name] || "dash");
-      document.getElementById("fabAdd").innerHTML = icon("plus", 18) + " " + t("newOrder");
-      document.getElementById("fabWrap").classList.toggle("hidden", name === "settings" || name === "receipt" || name === "add");
+      if (name === "expform" && typeof expReadFormInputs === "function") expReadFormInputs();
+      document.getElementById("fabAdd").innerHTML = icon("plus", 18) + " " + t(name === "belanja" ? "expAdd" : "newOrder");
+      document.getElementById("fabWrap").classList.toggle("hidden", name === "settings" || name === "receipt" || name === "add" || name === "pnl" || name === "expform");
+      const drawerBtn = document.getElementById("openDrawer");
+      if (drawerBtn) {
+        if (name === "expform") { drawerBtn.innerHTML = icon("chevronL", 18); drawerBtn.setAttribute("aria-label", t("back")); }
+        else { drawerBtn.textContent = "☰"; drawerBtn.setAttribute("aria-label", t("orders")); }
+      }
       document.querySelector(".topbar").classList.toggle("hidden", name === "receipt");
       document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
       const el = document.getElementById("view-" + name);
@@ -328,6 +351,9 @@
       if (name === "customers") renderCustomers();
       if (name === "settings") renderSettings();
       if (name === "receipt") renderReceipt(extra);
+      if (name === "belanja") renderBelanja();
+      if (name === "pnl") renderPnl();
+      if (name === "expform") { document.getElementById("pageTitle").textContent = expFormTitle(); renderExpForm(); }
     }
 
     function applyOwnerChrome() {
