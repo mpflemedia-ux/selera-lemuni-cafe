@@ -901,7 +901,12 @@ function formatDateTimeMy(iso) {
 
 function newOrderId() {
   const a = new Uint8Array(8);
-  (crypto.getRandomValues || function (x) { for (let i = 0; i < x.length; i++) x[i] = Math.floor(Math.random() * 256); })(a);
+  try {
+    if (crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+    else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  } catch (e) {
+    for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  }
   return "sl_" + Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 

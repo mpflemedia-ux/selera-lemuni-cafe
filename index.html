@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=31" />
+  <link rel="stylesheet" href="styles.css?v=32" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
@@ -155,14 +155,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=31"></script>
+  <script src="config.js?v=32"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=31"></script>
-  <script src="ui.js?v=31"></script>
-  <script src="calendar.js?v=31"></script>
-  <script src="proofs.js?v=31"></script>
+  <script src="data.js?v=32"></script>
+  <script src="ui.js?v=32"></script>
+  <script src="calendar.js?v=32"></script>
+  <script src="proofs.js?v=32"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=31"></script>
+  <script src="delivery.js?v=32"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -183,7 +183,9 @@
         return Array.isArray(parsed) ? parsed : [];
       } catch (e) { return []; }
     }
-    function persistCart() { localStorage.setItem(S().storage.cart, JSON.stringify(state.cart)); }
+    function persistCart() {
+      try { localStorage.setItem(S().storage.cart, JSON.stringify(state.cart)); } catch (e) {}
+    }
 
     const CUSTOMER_KEY = "slc-customer-details";
     const LAST_ORDER_KEY = "slc-last-order";
@@ -242,18 +244,19 @@
     function openWhatsAppUrl(url) {
       if (!url) return false;
       try {
-        const win = window.open(url, "_blank", "noopener");
+        const openFn = (window.open && window.open.bind) ? window.open.bind(window) : window.open;
+        const win = openFn ? openFn(url, "_blank") : null;
         if (win) return true;
       } catch (e) {}
       try {
         const a = document.createElement("a");
-        a.href = url;
-        a.target = "_blank";
-        a.rel = "noopener";
+        a.setAttribute("href", url);
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener noreferrer");
         a.style.display = "none";
         document.body.appendChild(a);
-        a.click();
-        a.remove();
+        if (typeof a.click === "function") a.click();
+        if (a.parentNode) a.parentNode.removeChild(a);
         return true;
       } catch (e2) {}
       return false;
@@ -339,18 +342,25 @@
 
     function goFreshMenu(opts) {
       opts = opts || {};
-      resetOrderDraft();
-      showMenu();
-      if (typeof renderCats === "function") renderCats();
-      if (typeof renderMenu === "function") renderMenu();
-      if (typeof renderPkg === "function") renderPkg();
-      if (typeof renderEstimate === "function") renderEstimate();
-      if (typeof fillDates === "function") fillDates();
-      renderLastOrderChrome();
-      window.scrollTo(0, 0);
+      try { resetOrderDraft(); } catch (e) {}
+      try { showMenu(); } catch (e) {
+        try {
+          document.getElementById("view-confirm").classList.add("hidden");
+          document.getElementById("view-menu").classList.remove("hidden");
+        } catch (e2) {}
+      }
+      try { if (typeof renderCats === "function") renderCats(); } catch (e) {}
+      try { if (typeof renderMenu === "function") renderMenu(); } catch (e) {}
+      try { if (typeof renderPkg === "function") renderPkg(); } catch (e) {}
+      try { if (typeof renderEstimate === "function") renderEstimate(); } catch (e) {}
+      try { if (typeof fillDates === "function") fillDates(); } catch (e) {}
+      try { renderLastOrderChrome(); } catch (e) {}
+      try { window.scrollTo(0, 0); } catch (e) {
+        try { document.documentElement.scrollTop = 0; } catch (e2) {}
+      }
       try {
-        const url = location.pathname + location.search + (opts.hash != null ? opts.hash : "#sent");
-        history.replaceState(null, "", url);
+        const url = window.location.pathname + window.location.search + (opts.hash != null ? opts.hash : "#sent");
+        window.history.replaceState.call(window.history, null, "", url);
       } catch (e) {}
     }
 
@@ -367,13 +377,13 @@
     function clearSentMarkers(opts) {
       opts = opts || {};
       clearJustSent();
-      if (opts.stripHash && (location.hash || "") === "#sent") {
-        try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      if (opts.stripHash && (window.location.hash || "") === "#sent") {
+        try { window.history.replaceState.call(window.history, null, "", window.location.pathname + window.location.search); } catch (e) {}
       }
     }
     function finishSentOrder(last, waOk) {
-      markJustSent();
-      writeLastOrder(Object.assign({}, last, { bannerDismissed: false }));
+      try { markJustSent(); } catch (e) {}
+      try { writeLastOrder(Object.assign({}, last, { bannerDismissed: false })); } catch (e) {}
       goFreshMenu({ hash: "#sent" });
       if (waOk) {
         /* Stayed on this page (new tab / app). Drop markers so a later
@@ -381,7 +391,7 @@
         clearSentMarkers({ stripHash: true });
         renderLastOrderChrome();
       } else if (last.waUrl) {
-        try { location.assign(last.waUrl); } catch (e) {}
+        try { window.location.href = last.waUrl; } catch (e) {}
       }
     }
 
@@ -712,7 +722,7 @@
       closeUiSheets();
       renderConfirm();
       renderEstimate();
-      window.scrollTo(0, 0);
+      try { window.scrollTo(0, 0); } catch (e) {}
       if (typeof DeliveryPin !== "undefined") {
         DeliveryPin.init(function () { renderConfirm(); updateWa(); });
         DeliveryPin.invalidate();
@@ -722,7 +732,7 @@
       document.getElementById("view-confirm").classList.add("hidden");
       document.getElementById("view-menu").classList.remove("hidden");
       renderEstimate();
-      window.scrollTo(0, 0);
+      try { window.scrollTo(0, 0); } catch (e) {}
     }
 
     function gatherOrder() {
@@ -917,9 +927,12 @@
       const fp = orderFingerprint(order);
       const prev = readLastOrder();
       if (prev && prev.fingerprint === fp && prev.at && (Date.now() - new Date(prev.at).getTime() < DEDUPE_MS)) {
-        saveCustomerDetails(order);
-        const waOk = openWhatsAppUrl(prev.waUrl);
-        finishSentOrder(prev, waOk);
+        try { saveCustomerDetails(order); } catch (e) {}
+        let waOk = false;
+        try { waOk = openWhatsAppUrl(prev.waUrl); } catch (e) {}
+        try { finishSentOrder(prev, waOk); } catch (e2) {
+          try { goFreshMenu({ hash: "#sent" }); } catch (e3) {}
+        }
         return;
       }
       btn.dataset.submitting = "1";
@@ -927,8 +940,9 @@
       btn.setAttribute("aria-disabled", "true");
       const prevLabel = btn.textContent;
       btn.textContent = t("sendingOrder");
+      let saved = null;
       try {
-        const saved = await DataAPI.submitCustomerOrder(order);
+        saved = await DataAPI.submitCustomerOrder(order);
         if (proofState.items && proofState.items.length) {
           try {
             await attachPendingProofs(saved.id, proofState.items);
@@ -937,6 +951,17 @@
           }
           proofState.items = [];
         }
+      } catch (ex) {
+        document.getElementById("formError").textContent = ex.message || String(ex);
+        document.getElementById("formError").classList.add("show");
+        btn.dataset.submitting = "";
+        btn.classList.remove("is-disabled");
+        btn.setAttribute("aria-disabled", "false");
+        btn.textContent = prevLabel || t("sendWa");
+        return;
+      }
+      /* Order is already saved — never surface post-submit errors on the payment form. */
+      try {
         const fresh = DataAPI.getOrder(saved.id) || saved;
         const msg = buildOrderMessage(fresh) + "\n\nJejak pesanan: " + trackUrl(fresh);
         const waUrl = buildWhatsAppUrl(msg);
@@ -953,15 +978,32 @@
         };
         saveCustomerDetails(order);
         writeLastOrder(last);
-        const waOk = openWhatsAppUrl(waUrl);
+        let waOk = false;
+        try { waOk = openWhatsAppUrl(waUrl); } catch (e) {}
         finishSentOrder(last, waOk);
-      } catch (ex) {
-        document.getElementById("formError").textContent = ex.message || String(ex);
-        document.getElementById("formError").classList.add("show");
-        btn.dataset.submitting = "";
-        btn.classList.remove("is-disabled");
-        btn.setAttribute("aria-disabled", "false");
-        btn.textContent = prevLabel || t("sendWa");
+      } catch (postEx) {
+        console.warn("post-submit", postEx);
+        try {
+          writeLastOrder({
+            id: saved.id,
+            token: saved.trackingToken || saved.id,
+            receiptNo: saved.receiptNo || "",
+            trackUrl: typeof trackUrl === "function" ? trackUrl(saved) : "",
+            fingerprint: fp,
+            at: new Date().toISOString(),
+            bannerDismissed: false
+          });
+        } catch (e) {}
+        try { finishSentOrder({
+          id: saved.id,
+          token: saved.trackingToken || saved.id,
+          receiptNo: saved.receiptNo || "",
+          trackUrl: typeof trackUrl === "function" ? trackUrl(saved) : "",
+          at: new Date().toISOString(),
+          bannerDismissed: false
+        }, false); } catch (e2) {
+          try { goFreshMenu({ hash: "#sent" }); } catch (e3) {}
+        }
       }
     });
     document.addEventListener("click", (e) => {
@@ -980,7 +1022,7 @@
         if (last && last.waUrl) {
           e.preventDefault();
           if (!openWhatsAppUrl(last.waUrl)) {
-            try { location.assign(last.waUrl); } catch (err) {}
+            try { window.location.href = last.waUrl; } catch (err) {}
           }
         }
       }
@@ -1037,15 +1079,23 @@
   </script>
   <script>
     if ("serviceWorker" in navigator) {
+      function slcSwUpdate(reg) { try { if (reg && reg.update) reg.update(); } catch (e) {} }
       window.addEventListener("load", function () {
         navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
-          try { reg.update(); } catch (e) {}
+          slcSwUpdate(reg);
         }).catch(function () {});
         navigator.serviceWorker.addEventListener("controllerchange", function () {
           if (window.__slcSwReloaded) return;
           window.__slcSwReloaded = true;
-          location.reload();
+          try { window.location.reload(); } catch (e) {}
         });
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") {
+          try {
+            navigator.serviceWorker.getRegistration().then(slcSwUpdate);
+          } catch (e) {}
+        }
       });
     }
   </script>

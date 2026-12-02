@@ -104,7 +104,7 @@ const DataAPI = {
     } catch (e) { return []; }
   },
   _writeLocal: function (all) {
-    localStorage.setItem(CONFIG.storage.orders, JSON.stringify(all || []));
+    try { localStorage.setItem(CONFIG.storage.orders, JSON.stringify(all || [])); } catch (e) {}
   },
   _putCache: function (order) {
     const all = DataAPI._cache.slice();

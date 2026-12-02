@@ -119,7 +119,7 @@
     const ov = document.getElementById("overlay");
     if (!ov) return;
     ov.hidden = false;
-    requestAnimationFrame(() => ov.classList.add("open"));
+    window.requestAnimationFrame(() => ov.classList.add("open"));
   }
 
   function onCalClick(e) {

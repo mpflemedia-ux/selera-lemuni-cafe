@@ -1004,7 +1004,7 @@ function openUiSheet(id) {
   const sh = document.getElementById(id);
   const ov = document.getElementById("overlay");
   if (!sh) return;
-  if (ov) { ov.hidden = false; requestAnimationFrame(() => ov.classList.add("open")); }
+  if (ov) { ov.hidden = false; window.requestAnimationFrame(() => ov.classList.add("open")); }
   sh.classList.add("open");
   sh.setAttribute("aria-hidden", "false");
 }
@@ -1175,7 +1175,7 @@ function installBackTrap(opts) {
   const EXIT_MS = 2000;
 
   function armGuard() {
-    try { history.pushState({ slcBack: 1 }, "", location.href); } catch (e) {}
+    try { window.history.pushState.call(window.history, { slcBack: 1 }, "", window.location.href); } catch (e) {}
   }
 
   function onPop() {
@@ -1195,7 +1195,7 @@ function installBackTrap(opts) {
     const now = Date.now();
     if (allowLeave || (exitArmedAt && now - exitArmedAt < EXIT_MS)) {
       allowLeave = true;
-      history.back();
+      try { window.history.back.call(window.history); } catch (e) {}
       return;
     }
     exitArmedAt = now;
