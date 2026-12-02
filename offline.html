@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#B8326A" />
+  <meta name="description" content="Tiada sambungan internet — Selera Lemuni Cafe." />
+  <title>Tiada sambungan — Selera Lemuni Cafe</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <style>
+    :root { color-scheme: light only; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+      background: #FFF7FA;
+      color: #442930;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100%;
+      text-align: center;
+      padding: 24px 20px;
+    }
+    main { max-width: 22rem; }
+    img { width: 140px; height: auto; display: block; margin: 0 auto 16px; }
+    h1 { font-family: "Playfair Display", Georgia, serif; font-size: 1.4rem; margin: 0 0 8px; }
+    p { margin: 0 0 18px; line-height: 1.45; color: #5C3340; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; padding: 10px 18px; border-radius: 999px;
+      background: #B8326A; color: #fff; font-weight: 700; text-decoration: none;
+      border: 0; cursor: pointer; font: inherit;
+    }
+    .link { display: block; margin-top: 14px; color: #B8326A; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icons/icon-192.png" alt="Selera Lemuni Cafe" />
+    <h1>Tiada sambungan internet</h1>
+    <p>Sila semak rangkaian kau dan cuba lagi. Menu dan tempahan perlukan internet.</p>
+    <button type="button" class="btn" id="retry">Cuba lagi</button>
+    <a class="link" href="./">Kembali ke menu</a>
+  </main>
+  <script>
+    document.getElementById("retry").addEventListener("click", function () {
+      location.reload();
+    });
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+  </script>
+</body>
+</html>
