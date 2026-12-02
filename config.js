@@ -43,6 +43,17 @@ const CONFIG = {
   cafeAddress: "289 Jalan Seri Gedung, Taman Seri Gedung, 08000 Sungai Petani, Kedah",
   cafeLat: 5.603435,
   cafeLng: 100.484082,
+  /* Quick-delivery pins shown above the checkout address field. Owner settings may override. */
+  quickLocations: [
+    {
+      id: "puteri-ayu",
+      name: "Puteri Ayu Maternity Centre",
+      nameEn: "Puteri Ayu Maternity Centre",
+      address: "Puteri Ayu Maternity Centre, 10, Lorong 17, Taman Patani Jaya, 08000 Sungai Petani, Kedah",
+      lat: 5.631892,
+      lng: 100.488667
+    }
+  ],
   /* Bawah baseKm km = base RM; then + perKm for each extra km (ceiled). maxKm 0 = no block. */
   deliveryFee: { base: 7, baseKm: 5, perKm: 0.5, maxKm: 0 },
   /* Extra closed dates (YYYY-MM-DD). Owner can edit in Tetapan. Weekends are always closed. */
@@ -855,6 +866,22 @@ function buildOrderMessage(order) {
   return lines.join("\n");
 }
 
+
+
+function quickLocations() {
+  const s = (typeof S === "function" ? S() : null) || (typeof CONFIG !== "undefined" ? CONFIG : {});
+  const raw = (s && Array.isArray(s.quickLocations) && s.quickLocations.length)
+    ? s.quickLocations
+    : ((typeof CONFIG !== "undefined" && CONFIG.quickLocations) || []);
+  return raw.filter((loc) => loc && loc.address && isFinite(Number(loc.lat)) && isFinite(Number(loc.lng))).map((loc) => ({
+    id: String(loc.id || loc.name || "").trim(),
+    name: loc.name || loc.nameEn || "",
+    nameEn: loc.nameEn || loc.name || "",
+    address: String(loc.address || "").trim(),
+    lat: Number(loc.lat),
+    lng: Number(loc.lng)
+  })).filter((loc) => loc.id);
+}
 
 function deliveryFeeSettings() {
   let s = CONFIG;

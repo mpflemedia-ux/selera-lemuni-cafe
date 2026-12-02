@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="styles.css?v=25" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
@@ -109,10 +109,15 @@
         <input class="field" id="custPhone" type="tel" required placeholder="012-3456789" />
         <div id="addrWrap">
           <label for="address" id="lblAddr"></label>
+          <div id="quickLocWrap" class="quick-locs" hidden>
+            <div class="quick-locs-label" id="quickLocLabel"></div>
+            <div class="quick-locs-row" id="quickLocRow"></div>
+          </div>
           <div class="addr-search">
-            <textarea class="field" id="address" rows="2" autocomplete="street-address"></textarea>
+            <textarea class="field" id="address" rows="3" autocomplete="street-address"></textarea>
             <div id="addrSuggest" class="addr-suggest hidden" role="listbox"></div>
           </div>
+          <p class="hint" id="addrWardHint" hidden></p>
           <div class="map-actions">
             <button type="button" class="btn btn-ghost" id="useMyLoc">Guna lokasi saya</button>
           </div>
@@ -152,14 +157,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=24"></script>
+  <script src="config.js?v=25"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=24"></script>
-  <script src="ui.js?v=24"></script>
-  <script src="calendar.js?v=24"></script>
-  <script src="proofs.js?v=24"></script>
+  <script src="data.js?v=25"></script>
+  <script src="ui.js?v=25"></script>
+  <script src="calendar.js?v=25"></script>
+  <script src="proofs.js?v=25"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=24"></script>
+  <script src="delivery.js?v=25"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -303,6 +308,7 @@
       if (useLoc) useLoc.textContent = t("useMyLoc");
       const mapHint = document.getElementById("mapHint");
       if (mapHint) mapHint.textContent = t("mapHint");
+      if (typeof DeliveryPin !== "undefined" && DeliveryPin.renderQuickLocs) DeliveryPin.renderQuickLocs();
       document.getElementById("lblSlot").textContent = t("slot");
       document.getElementById("waBtn").textContent = t("sendWa");
       document.getElementById("backMenu").textContent = t("backMenu");

@@ -170,7 +170,7 @@
     return map;
   }
 
-  function placeMarker(lat, lng) {
+  function placeMarker(lat, lng, zoom) {
     if (!map) return;
     if (!marker) {
       marker = L.marker([lat, lng], { draggable: true }).addTo(map);
@@ -181,7 +181,8 @@
     } else {
       marker.setLatLng([lat, lng]);
     }
-    map.panTo([lat, lng]);
+    if (zoom) map.setView([lat, lng], zoom);
+    else map.panTo([lat, lng]);
   }
 
   async function setPin(lat, lng, opts) {
@@ -189,7 +190,7 @@
     if (!isFinite(lat) || !isFinite(lng)) return;
     const my = ++seq;
     ensureMap();
-    placeMarker(lat, lng);
+    placeMarker(lat, lng, opts.zoom);
     setStatus(t("calcFee"));
     let q;
     try {
@@ -224,6 +225,7 @@
       msg += " — " + t("farWarn", { max: q.maxKm });
     }
     setStatus(msg, !!q.overMax);
+    renderQuickLocs();
     if (typeof onChange === "function") onChange();
   }
 
@@ -255,6 +257,59 @@
     );
   }
 
+
+  function locDisplayName(loc) {
+    const en = typeof getLang === "function" && getLang() === "en";
+    return (en && loc.nameEn) ? loc.nameEn : (loc.name || "");
+  }
+
+  function renderQuickLocs() {
+    const wrap = $("quickLocWrap");
+    const row = $("quickLocRow");
+    const lab = $("quickLocLabel");
+    const hint = $("addrWardHint");
+    const list = (typeof quickLocations === "function") ? quickLocations() : [];
+    if (lab) lab.textContent = (typeof t === "function") ? t("quickLocLabel") : "Lokasi pantas";
+    if (hint) {
+      hint.textContent = (typeof t === "function") ? t("addrWardHint") : "";
+      hint.hidden = !list.length;
+    }
+    if (!wrap || !row) return;
+    if (!list.length) { wrap.hidden = true; row.innerHTML = ""; return; }
+    wrap.hidden = false;
+    row.innerHTML = list.map((loc) => {
+      const on = !!(quote && Math.abs(quote.lat - loc.lat) < 1e-5 && Math.abs(quote.lng - loc.lng) < 1e-5);
+      const name = locDisplayName(loc);
+      const aria = (typeof t === "function") ? t("quickLocDeliverTo", { name: name }) : name;
+      const ico = (typeof icon === "function") ? icon("hospital", 18) : "";
+      return '<button type="button" class="quick-loc' + (on ? " on" : "") + '" data-quick-loc="' + escapeHtml(loc.id) +
+        '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + escapeHtml(aria) + '">' +
+        ico + "<span>" + escapeHtml(name) + "</span></button>";
+    }).join("");
+  }
+
+  async function applyQuickLocation(id) {
+    const list = (typeof quickLocations === "function") ? quickLocations() : [];
+    const loc = list.find((x) => x.id === id);
+    if (!loc) return;
+    const ta = $("address");
+    fillingAddress = true;
+    if (ta) {
+      ta.value = loc.address + "\n";
+      ta.focus();
+      const end = ta.value.length;
+      try { ta.setSelectionRange(end, end); } catch (e) {}
+    }
+    fillingAddress = false;
+    closeSuggest();
+    await setPin(loc.lat, loc.lng, { address: loc.address, skipReverse: true, zoom: 17 });
+    if (ta) {
+      ta.focus();
+      const end = ta.value.length;
+      try { ta.setSelectionRange(end, end); } catch (e) {}
+    }
+  }
+
   function bind() {
     const ta = $("address");
     if (ta && !ta.dataset.pinBound) {
@@ -278,6 +333,16 @@
       if (e.target.closest("#addrSuggest") || e.target.closest("#address")) return;
       closeSuggest();
     });
+    const qrow = $("quickLocRow");
+    if (qrow && !qrow.dataset.pinBound) {
+      qrow.dataset.pinBound = "1";
+      qrow.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-quick-loc]");
+        if (!b) return;
+        applyQuickLocation(b.getAttribute("data-quick-loc"));
+      });
+    }
+    renderQuickLocs();
   }
 
   function init(cb) {
@@ -307,6 +372,7 @@
     }
     setStatus("");
     closeSuggest();
+    renderQuickLocs();
   }
 
   global.DeliveryPin = {
@@ -320,6 +386,8 @@
     searchAddress: searchAddress,
     quoteFor: quoteFor,
     useMyLocation: useMyLocation,
+    applyQuickLocation: applyQuickLocation,
+    renderQuickLocs: renderQuickLocs,
     reset: resetQuote,
     invalidate: function () { if (map) setTimeout(() => map.invalidateSize(), 50); }
   };
