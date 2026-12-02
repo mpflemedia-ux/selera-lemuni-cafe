@@ -523,6 +523,8 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .stat-card .lbl { font-size: 0.86rem; font-weight: 700; }
 .stat-card .num { font-size: 1.45rem; font-weight: 800; margin-top: auto; }
 .stat-card .sub { font-size: 0.75rem; color: var(--muted); }
+.stat-card .sub-fee { font-size: 0.68rem; line-height: 1.35; font-weight: 600; color: var(--muted); }
+.stat-card .num { overflow-wrap: anywhere; }
 .stat-card.tone-peach { background: var(--tile-peach); }
 .stat-card.tone-pink { background: var(--tile-pink); }
 .stat-card.tone-green { background: var(--tile-green); }

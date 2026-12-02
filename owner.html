@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=34" />
+  <link rel="stylesheet" href="styles.css?v=35" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -121,13 +121,13 @@
     </div>
   </div>
 
-  <script src="config.js?v=34"></script>
+  <script src="config.js?v=35"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=34"></script>
-  <script src="ui.js?v=34"></script>
-  <script src="proofs.js?v=34"></script>
+  <script src="data.js?v=35"></script>
+  <script src="ui.js?v=35"></script>
+  <script src="proofs.js?v=35"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=34"></script>
+  <script src="delivery.js?v=35"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -536,6 +536,11 @@
       const unpaidSum = unpaid.reduce((n, o) => n + orderBalance(o), 0);
       const payRows = paymentsInFilter(list, range, filters.method);
       const moneyIn = payRows.reduce((n, r) => n + r.amount, 0);
+      const moneyParts = (typeof moneyInParts === "function") ? moneyInParts(payRows) : { food: moneyIn, fee: 0, received: moneyIn };
+      const moneyMain = t("moneyInSales", { n: money(moneyParts.food).replace(" ", "") });
+      const moneyFeeLine = moneyParts.fee > 0
+        ? t("moneyInRiderSub", { fee: money(moneyParts.fee).replace(" ", ""), total: money(moneyParts.received).replace(" ", "") })
+        : "";
       const calOpen = periodOrders.filter((o) => o.status !== "done");
       const calDone = periodOrders.length - calOpen.length;
       const allUnpaid = list.filter((o) => orderBalance(o) > 0);
@@ -576,7 +581,7 @@
         '<div class="stat-grid">' +
         '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + escapeHtml(periodTitle("ordersIn", range)) + '</div><div class="num">' + periodOrders.length + '</div><div class="sub">' + t("dashOrdersSub", { n: periodOrders.length }) + "</div></button>" +
         '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + escapeHtml(periodTitle("unpaidIn", range)) + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + (unpaid.filter((o) => hasPendingProof(o)).length ? " · " + tn(unpaid.filter((o) => hasPendingProof(o)).length, "dashNewProofOne", "dashNewProofMany") : "") + "</div></button>" +
-        '<button type="button" class="stat-card tone-green" data-open-paysheet="1">' + iconTile("receipt", "green") + '<div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + money(moneyIn).replace(" ","") + '</div><div class="sub">' + (filters.method === "all" ? t("payMethodAll") : (filters.method === "cash" ? t("payCash") : t("payDuitNowTransfer"))) + " · " + payRows.length + "</div></button>" +
+        '<button type="button" class="stat-card tone-green" data-open-paysheet="1">' + iconTile("receipt", "green") + '<div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + escapeHtml(moneyMain) + '</div>' + (moneyFeeLine ? '<div class="sub sub-fee">' + escapeHtml(moneyFeeLine) + "</div>" : "") + '<div class="sub">' + (filters.method === "all" ? t("payMethodAll") : (filters.method === "cash" ? t("payCash") : t("payDuitNowTransfer"))) + " · " + payRows.length + "</div></button>" +
         '<button type="button" class="stat-card tone-blue" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="lbl">' + escapeHtml(periodTitle("calendarIn", range)) + '</div><div class="num">' + calOpen.length + '</div><div class="sub">' + t("dashCalSub", { open: calOpen.length, done: calDone }) + "</div></button>" +
         "</div>";
     }

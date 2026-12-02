@@ -488,6 +488,71 @@ function collectOrderPayments(order) {
   return [];
 }
 
+/* Split dashboard "Duit masuk" into food sales vs delivery fee (the fee is paid
+   onward to the Lalamove rider, not cafe revenue).
+
+   Approach:
+   - received = sum of payments in the current period + payment-method filter.
+   - On each order, every payment (any date or method) is applied in time order,
+     food first, then the delivery fee, capped at that order's fee. So a later
+     cash payment is not treated as food if DuitNow already covered the food,
+     and a December rider-fee payment is not treated as food if November already
+     paid the food.
+   - The delivery-fee portion is how much of the *filtered* payments was applied
+     to the rider fee.
+   - Food sales portion = max(0, received - delivery-fee portion). Never negative.
+     When a rider fee was collected in the filter, Jualan + Caj rider = Diterima. */
+function moneyInParts(payRows) {
+  function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+  function allocKey(p, amount) {
+    const raw = (p && (p.at || p.created_at || p.createdAt || p.payment_date)) || "";
+    const amt = amount != null ? amount : (p && p.amount);
+    const method = (typeof normalizePayMethod === "function") ? normalizePayMethod(p) : "";
+    return String(raw) + "|" + String(round2(amt)) + "|" + method;
+  }
+  function sameOrder(x, o) {
+    return x.order === o || (x.order && o && (x.order.id === o.id || (o.mcoreOrderId && x.order.mcoreOrderId === o.mcoreOrderId)));
+  }
+  const rows = payRows || [];
+  const received = round2(rows.reduce(function (n, r) { return n + (Number(r.amount) || 0); }, 0));
+  let fee = 0;
+  const seen = {};
+  rows.forEach(function (r) {
+    const o = r.order;
+    if (!o) return;
+    const id = String(o.id || o.mcoreOrderId || "");
+    if (!id || seen[id]) return;
+    seen[id] = 1;
+    const filterCounts = {};
+    rows.forEach(function (x) {
+      if (!sameOrder(x, o)) return;
+      const k = allocKey(x.payment || x, x.amount);
+      filterCounts[k] = (filterCounts[k] || 0) + 1;
+    });
+    const foodCap = round2((typeof foodTotal === "function") ? foodTotal(o) : 0);
+    const feeCap = round2((typeof lalamoveTotal === "function") ? lalamoveTotal(o) : 0);
+    let foodLeft = foodCap, feeLeft = feeCap;
+    const all = ((typeof collectOrderPayments === "function") ? collectOrderPayments(o) : (o.payments || [])).slice();
+    all.sort(function (a, b) {
+      return String(a.at || a.created_at || a.payment_date || "").localeCompare(String(b.at || b.created_at || b.payment_date || ""));
+    });
+    all.forEach(function (p) {
+      const amt = round2(p.amount);
+      const foodTake = Math.min(foodLeft, amt);
+      const feeTake = Math.min(feeLeft, Math.max(0, round2(amt - foodTake)));
+      foodLeft = round2(foodLeft - foodTake);
+      feeLeft = round2(feeLeft - feeTake);
+      const k = allocKey(p, p.amount);
+      if (filterCounts[k]) {
+        filterCounts[k] -= 1;
+        fee = round2(fee + feeTake);
+      }
+    });
+  });
+  const food = Math.max(0, round2(received - fee));
+  return { food: food, fee: fee, received: received };
+}
+
 /* Tutup Sabtu & Ahad. Order sehari awal. Selepas 6.00 malam, esok juga ditutup. */
 function cutoffHour() {
   const s = typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {});
