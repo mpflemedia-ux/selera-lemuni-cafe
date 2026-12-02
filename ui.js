@@ -936,6 +936,7 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/>',
   check: '<path d="M5 13l4 4 10-10"/>',
   camera: '<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M9 7l1.5-2h3L15 7"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
   pen: '<path d="M13 5l6 6M4 20l3.5-.8L19 8l-6-6L7.5 13.2 4 20z"/>',
   leaf: '<path d="M5 19c8-1 13-8 14-15-8 1-14 7-14 15z"/><path d="M5 19c3-5 8-9 14-11"/>'
 };

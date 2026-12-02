@@ -9,6 +9,8 @@ Object.assign(I18N.ms, {
   expAdd: "Tambah belanja",
   expAddPhoto: "Ambil gambar resit",
   expAddPhotoSub: "AI baca tarikh, kedai dan jumlah. Owner semak sebelum simpan.",
+  expAddGallery: "Pilih dari galeri",
+  expAddGallerySub: "Pilih gambar resit yang sudah ada dalam telefon.",
   expAddManual: "Isi manual",
   expAddManualSub: "Untuk belanja tanpa resit, contohnya beli di pasar.",
   expTitleReview: "Semak resit",
@@ -85,6 +87,8 @@ Object.assign(I18N.en, {
   expAdd: "Add expense",
   expAddPhoto: "Take receipt photo",
   expAddPhotoSub: "AI reads the date, shop and total. Owner checks before saving.",
+  expAddGallery: "Choose from gallery",
+  expAddGallerySub: "Use a receipt photo already on your phone.",
   expAddManual: "Enter manually",
   expAddManualSub: "For spending without a receipt, like the market.",
   expTitleReview: "Review receipt",
@@ -304,6 +308,10 @@ const ExpenseAPI = {
     const { data, error } = await DataAPI.client().functions.invoke("slc-receipt-ocr", {
       body: { image_base64: b64, mime_type: blob.type || "image/jpeg" }
     });
+    const status = (error && (error.status || (error.context && error.context.status))) || (data && data.code === "owner_only" ? 403 : 0);
+    if (status === 401 || status === 403 || (data && data.code === "owner_only") || (data && /unauthorized|owner only/i.test(String(data.error || "")))) {
+      throw new Error("need-login");
+    }
     if (error) throw error;
     if (!data || !data.success) throw new Error((data && data.error) || "ocr-failed");
     return data.data;
@@ -633,11 +641,11 @@ function expCheckDup() {
   }, 250);
 }
 
-async function expPickImage(forAi) {
+async function expPickImage(forAi, fromGallery) {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/*";
-  if (forAi) input.setAttribute("capture", "environment");
+  if (forAi && !fromGallery) input.setAttribute("capture", "environment");
   input.style.display = "none";
   document.body.appendChild(input);
   input.addEventListener("change", async () => {
@@ -666,7 +674,8 @@ async function expRunAi(prepared, url) {
   try { r = await ExpenseAPI.readReceipt(prepared.blob); } catch (e) {
     if (!expForm || expForm.image !== prepared) return;
     expReadFormInputs();
-    expForm.aiState = "fail";
+    const msg = String((e && e.message) || "");
+    expForm.aiState = (msg === "need-login" || /unauthorized|owner only/i.test(msg)) ? "login" : "fail";
     renderExpForm();
     return;
   }
@@ -756,6 +765,8 @@ function expDelete() {
 function expAddSheetHtml() {
   return '<button type="button" class="choice-card" data-exp-choice="ai">' + iconTile("camera", "pink", 26) +
     "<span><h3>" + escapeHtml(t("expAddPhoto")) + "</h3><p>" + escapeHtml(t("expAddPhotoSub")) + "</p></span></button>" +
+    '<button type="button" class="choice-card" data-exp-choice="gallery">' + iconTile("image", "blue", 26) +
+    "<span><h3>" + escapeHtml(t("expAddGallery")) + "</h3><p>" + escapeHtml(t("expAddGallerySub")) + "</p></span></button>" +
     '<button type="button" class="choice-card" data-exp-choice="manual">' + iconTile("pen", "peach", 26) +
     "<span><h3>" + escapeHtml(t("expAddManual")) + "</h3><p>" + escapeHtml(t("expAddManualSub")) + "</p></span></button>";
 }
@@ -780,7 +791,8 @@ function bindExpenseUi() {
     const ch = e.target.closest("[data-exp-choice]");
     if (ch) {
       const kind = ch.getAttribute("data-exp-choice");
-      if (kind === "ai") { expPickImage(true); }
+      if (kind === "ai") { expPickImage(true, false); }
+      else if (kind === "gallery") { expPickImage(true, true); }
       else { closeUiSheets(); expStartForm("manual", {}); }
       return;
     }
