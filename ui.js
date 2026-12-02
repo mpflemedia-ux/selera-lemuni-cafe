@@ -28,7 +28,9 @@ const I18N = {
     useMyLoc: "Guna lokasi saya",
     quickLocLabel: "Lokasi pantas",
     quickLocDeliverTo: "Hantar ke {name}",
-    addrWardHint: "Boleh tambah no. bilik/wad di hujung alamat.",
+    roomLabel: "No. bilik",
+    roomPlaceholder: "cth: 12",
+    roomShort: "Bilik",
     mapHint: "Taip alamat atau pin lokasi rumah pada peta.",
     pinRequired: "Sila pin lokasi rumah pada peta.",
     food: "Makanan",
@@ -407,7 +409,9 @@ const I18N = {
     useMyLoc: "Use my location",
     quickLocLabel: "Quick locations",
     quickLocDeliverTo: "Deliver to {name}",
-    addrWardHint: "You can add a ward/room no. at the end of the address.",
+    roomLabel: "Room no.",
+    roomPlaceholder: "e.g. 12",
+    roomShort: "Room",
     mapHint: "Type an address or pin your house on the map.",
     pinRequired: "Please pin your house on the map.",
     food: "Food",
@@ -1245,7 +1249,12 @@ function receiptPaperHtml(order) {
   const signoff = typeof t === "function" ? t("receiptSignoff") : "~Kak Nur";
   const isDel = (typeof isDeliveryOnly === "function" && isDeliveryOnly()) || order.type === "delivery";
   let billed = escapeHtml(order.name || "");
-  if (order.address) billed += "<br>" + escapeHtml(order.address);
+  if (order.address || order.room) {
+    const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+    const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+    if (split.address) billed += "<br>" + escapeHtml(split.address);
+    if (room) billed += "<br>" + escapeHtml((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : ("Bilik: " + room));
+  }
   if (order.phone) billed += "<br>" + escapeHtml(order.phone);
   let totals = '<div class="r-tot-row"><span>' + escapeHtml(typeof t === "function" ? t("receiptSubtotal") : "Subtotal") + "</span><span>" + money(food) + "</span></div>";
   if (isDel && (fee > 0 || (order.distanceKm != null && order.distanceKm !== ""))) {

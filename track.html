@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
 </head>
 <body>
   <header class="hero">
@@ -26,11 +26,11 @@
   <main class="wrap" style="padding:0 16px 32px" id="trackMain">
     <div class="card"><p class="hint" id="trackLoading">Membaca pesanan…</p></div>
   </main>
-  <script src="config.js?v=27"></script>
+  <script src="config.js?v=28"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=27"></script>
-  <script src="ui.js?v=27"></script>
-  <script src="proofs.js?v=27"></script>
+  <script src="data.js?v=28"></script>
+  <script src="ui.js?v=28"></script>
+  <script src="proofs.js?v=28"></script>
   <script>
     const params = new URLSearchParams(location.search);
     const id = params.get("id") || "";
@@ -115,7 +115,15 @@
           '<div class="sec-h">' + t("receiptStatus") + '</div><div class="card"><div class="timeline">' + tl + "</div></div>" +
           '<div class="sec-h">' + t("summary") + '</div><div class="card">' + itemsHtml +
           "<p>" + t("food") + " — " + money(foodTotal(order)) + "</p>" +
-          ((isDeliveryOnly() || order.type === "delivery") ? "<p>" + escapeHtml(deliveryChargeLabel(order)) + " — " + money(lala) + (deliveryDistanceSourceLabel(order.distanceSource) ? " <span class='hint'>(" + escapeHtml(deliveryDistanceSourceLabel(order.distanceSource)) + ")</span>" : "") + "</p>" : "") +
+          ((isDeliveryOnly() || order.type === "delivery") ? (function () {
+            const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+            const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+            let html = "";
+            if (split.address) html += "<p>" + escapeHtml(split.address) + "</p>";
+            if (room) html += "<p><strong>" + escapeHtml((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : ("Bilik: " + room)) + "</strong></p>";
+            html += "<p>" + escapeHtml(deliveryChargeLabel(order)) + " — " + money(lala) + (deliveryDistanceSourceLabel(order.distanceSource) ? " <span class='hint'>(" + escapeHtml(deliveryDistanceSourceLabel(order.distanceSource)) + ")</span>" : "") + "</p>";
+            return html;
+          })() : "") +
           "<p><strong>" + t("total") + ": " + money(orderTotal(order)) + "</strong></p></div>" +
           paymentDisplayHtml({
             title: t("paySection"),

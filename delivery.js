@@ -276,6 +276,82 @@
     return (en && loc.nameEn) ? loc.nameEn : (loc.name || "");
   }
 
+  function compactForMatch(s) {
+    return (typeof compactAddr === "function")
+      ? compactAddr(s)
+      : String(s || "").toLowerCase().replace(/[\s,.;:]+/g, " ").trim();
+  }
+
+  function addressMatchesQuickLoc(addr, loc) {
+    if (!loc) return false;
+    const base = (typeof parseRoomFromAddress === "function")
+      ? parseRoomFromAddress(addr).address
+      : String(addr || "").trim();
+    const a = compactForMatch(base);
+    const b = compactForMatch(loc.address);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (a.indexOf(b) === 0 || b.indexOf(a) === 0) return true;
+    return a.indexOf(b) !== -1;
+  }
+
+  function pinMatchesLoc(loc) {
+    return !!(loc && quote && Math.abs(quote.lat - loc.lat) < 1e-5 && Math.abs(quote.lng - loc.lng) < 1e-5);
+  }
+
+  function activeRoomLocation() {
+    const list = (typeof quickLocations === "function") ? quickLocations() : [];
+    const ta = $("address");
+    const addr = ta ? ta.value : "";
+    return list.find((loc) => loc.askRoom && pinMatchesLoc(loc) && addressMatchesQuickLoc(addr, loc)) || null;
+  }
+
+  function roomStorageKey(id) {
+    return "slc-quick-room:" + String(id || "");
+  }
+
+  function readSavedRoom(id) {
+    if (!id) return "";
+    try { return String(sessionStorage.getItem(roomStorageKey(id)) || ""); } catch (e) { return ""; }
+  }
+
+  function writeSavedRoom(id, value) {
+    if (!id) return;
+    try {
+      const v = String(value || "").trim();
+      if (v) sessionStorage.setItem(roomStorageKey(id), v);
+      else sessionStorage.removeItem(roomStorageKey(id));
+    } catch (e) {}
+  }
+
+  function syncRoomUi(opts) {
+    opts = opts || {};
+    const wrap = $("addrRoomWrap");
+    const inp = $("addrRoom");
+    const lab = $("lblAddrRoom");
+    const loc = activeRoomLocation();
+    if (lab) lab.textContent = (loc && loc.roomLabel) ? loc.roomLabel : ((typeof t === "function") ? t("roomLabel") : "No. bilik");
+    if (inp) inp.placeholder = (typeof t === "function") ? t("roomPlaceholder") : "cth: 12";
+    if (!wrap) return loc;
+    if (!loc) {
+      if (inp && inp.value && !opts.keepValue) {
+        /* leaving a room-asking location: clear the field */
+        inp.value = "";
+      }
+      wrap.hidden = true;
+      return null;
+    }
+    if (inp && !inp.value && !opts.skipRestore) {
+      const saved = readSavedRoom(loc.id);
+      if (saved) inp.value = saved;
+    }
+    wrap.hidden = false;
+    if (opts.focus && inp) {
+      setTimeout(() => { try { inp.focus(); inp.select && inp.select(); } catch (e) {} }, 60);
+    }
+    return loc;
+  }
+
   function renderQuickLocs() {
     const wrap = $("quickLocWrap");
     const row = $("quickLocRow");
@@ -283,15 +359,12 @@
     const hint = $("addrWardHint");
     const list = (typeof quickLocations === "function") ? quickLocations() : [];
     if (lab) lab.textContent = (typeof t === "function") ? t("quickLocLabel") : "Lokasi pantas";
-    if (hint) {
-      hint.textContent = (typeof t === "function") ? t("addrWardHint") : "";
-      hint.hidden = !list.length;
-    }
-    if (!wrap || !row) return;
-    if (!list.length) { wrap.hidden = true; row.innerHTML = ""; return; }
+    if (hint) { hint.textContent = ""; hint.hidden = true; }
+    if (!wrap || !row) { syncRoomUi(); return; }
+    if (!list.length) { wrap.hidden = true; row.innerHTML = ""; syncRoomUi(); return; }
     wrap.hidden = false;
     row.innerHTML = list.map((loc) => {
-      const on = !!(quote && Math.abs(quote.lat - loc.lat) < 1e-5 && Math.abs(quote.lng - loc.lng) < 1e-5);
+      const on = pinMatchesLoc(loc);
       const name = locDisplayName(loc);
       const aria = (typeof t === "function") ? t("quickLocDeliverTo", { name: name }) : name;
       const ico = (typeof icon === "function") ? icon("hospital", 18) : "";
@@ -299,6 +372,7 @@
         '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + escapeHtml(aria) + '">' +
         ico + "<span>" + escapeHtml(name) + "</span></button>";
     }).join("");
+    syncRoomUi();
   }
 
   async function applyQuickLocation(id) {
@@ -307,20 +381,11 @@
     if (!loc) return;
     const ta = $("address");
     fillingAddress = true;
-    if (ta) {
-      ta.value = loc.address + "\n";
-      ta.focus();
-      const end = ta.value.length;
-      try { ta.setSelectionRange(end, end); } catch (e) {}
-    }
+    if (ta) ta.value = loc.address;
     fillingAddress = false;
     closeSuggest();
     await setPin(loc.lat, loc.lng, { address: loc.address, skipReverse: true, zoom: 17 });
-    if (ta) {
-      ta.focus();
-      const end = ta.value.length;
-      try { ta.setSelectionRange(end, end); } catch (e) {}
-    }
+    syncRoomUi({ focus: !!loc.askRoom, skipRestore: false });
   }
 
   function bind() {
@@ -330,6 +395,7 @@
       ta.addEventListener("input", () => {
         if (fillingAddress) return;
         scheduleGeocode();
+        syncRoomUi();
         if (typeof onChange === "function") onChange();
       });
       ta.addEventListener("keydown", (e) => {
@@ -353,6 +419,15 @@
         const b = e.target.closest("[data-quick-loc]");
         if (!b) return;
         applyQuickLocation(b.getAttribute("data-quick-loc"));
+      });
+    }
+    const roomInp = $("addrRoom");
+    if (roomInp && !roomInp.dataset.pinBound) {
+      roomInp.dataset.pinBound = "1";
+      roomInp.addEventListener("input", () => {
+        const loc = activeRoomLocation();
+        if (loc) writeSavedRoom(loc.id, roomInp.value);
+        if (typeof onChange === "function") onChange();
       });
     }
     renderQuickLocs();
@@ -401,6 +476,8 @@
     useMyLocation: useMyLocation,
     applyQuickLocation: applyQuickLocation,
     renderQuickLocs: renderQuickLocs,
+    syncRoomUi: syncRoomUi,
+    activeRoomLocation: activeRoomLocation,
     reset: resetQuote,
     invalidate: function () { if (map) setTimeout(() => map.invalidateSize(), 50); }
   };

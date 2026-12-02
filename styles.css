@@ -890,7 +890,14 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 }
 .quick-loc.on svg, .quick-loc.on .ico,
 .quick-loc[aria-pressed="true"] svg, .quick-loc[aria-pressed="true"] .ico { color: #fff; }
-#addrWardHint { margin: 4px 0 0; }
+.addr-room {
+  margin: 10px 0 8px; padding: 10px 12px;
+  background: #FDF2F6; border: 1.5px solid var(--accent-border, #E8B7C7);
+  border-radius: 14px;
+}
+.addr-room label { font-weight: 800; color: var(--maroon, #5C3340); }
+.addr-room .field { margin: 6px 0 0; background: #fff; }
+.addr-room-line { font-weight: 800; color: var(--maroon, #5C3340); margin-top: 4px; }
 .map-actions { margin: 8px 0 4px; }
 .map-actions .btn { width: 100%; min-height: 44px; }
 .delivery-map {

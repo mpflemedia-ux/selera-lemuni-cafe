@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -120,13 +120,13 @@
     </div>
   </div>
 
-  <script src="config.js?v=27"></script>
+  <script src="config.js?v=28"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=27"></script>
-  <script src="ui.js?v=27"></script>
-  <script src="proofs.js?v=27"></script>
+  <script src="data.js?v=28"></script>
+  <script src="ui.js?v=28"></script>
+  <script src="proofs.js?v=28"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=27"></script>
+  <script src="delivery.js?v=28"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -734,7 +734,14 @@
         '<div><div class="k">' + t("slot") + '</div><div class="v">' + (slot ? slotLabel(slot) : "—") + "</div></div>" +
         '<div><div class="k">' + t("phone") + '</div><div class="v"><a href="tel:' + escapeHtml(phone) + '">' + escapeHtml(phone) + "</a></div></div>" +
         '<div><div class="k">' + t("howSent") + '</div><div class="v">' + orderTypeLabel(isDeliveryOnly() || order.type === "delivery" ? "delivery" : order.type) + "</div></div>" +
-        (order.address ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + escapeHtml(order.address) + (order.lat != null && order.lng != null ? "<div class='hint'>" + Number(order.lat).toFixed(5) + ", " + Number(order.lng).toFixed(5) + "</div>" : "") + "</div></div>" : "") +
+        (order.address || order.room ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + (function () {
+          const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+          const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+          let html = escapeHtml(split.address || order.address || "");
+          if (room) html += '<div class="addr-room-line">' + escapeHtml((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : ("Bilik: " + room)) + "</div>";
+          if (order.lat != null && order.lng != null) html += "<div class='hint'>" + Number(order.lat).toFixed(5) + ", " + Number(order.lng).toFixed(5) + "</div>";
+          return html;
+        })() + "</div></div>" : "") +
         "</div>" + itemsHtml +
         '<div class="total-row"><span>' + t("total") + '</span><span>' + money(orderTotal(order)) + "</span></div>" +
         ((isDeliveryOnly() || order.type === "delivery") ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "") +

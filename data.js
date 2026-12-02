@@ -142,6 +142,15 @@ const DataAPI = {
       date: row.primary_date || row.date,
       deliveryFee: Number(row.delivery_fee != null ? row.delivery_fee : row.deliveryFee) || 0,
       address: row.delivery_address || row.address || "",
+      room: (function () {
+        const pay = row.payload || {};
+        const fromPay = (pay.room || pay.room_no || pay.roomNo || "");
+        const fromRow = row.room || "";
+        const parsed = (typeof parseRoomFromAddress === "function")
+          ? parseRoomFromAddress(row.delivery_address || row.address || "")
+          : { room: "" };
+        return String(fromPay || fromRow || parsed.room || "").trim();
+      })(),
       lat: row.delivery_lat != null ? Number(row.delivery_lat) : (row.lat != null ? Number(row.lat) : null),
       lng: row.delivery_lng != null ? Number(row.delivery_lng) : (row.lng != null ? Number(row.lng) : null),
       distanceKm: row.distance_km != null ? Number(row.distance_km) : (row.distanceKm != null ? Number(row.distanceKm) : null),
@@ -280,6 +289,7 @@ const DataAPI = {
       phone: order.phone,
       type: order.type || (typeof defaultOrderType === "function" ? defaultOrderType() : "delivery"),
       address: order.address || "",
+      room: order.room || "",
       mode: order.mode || "set",
       slot: order.slot || "",
       date: order.date || "",

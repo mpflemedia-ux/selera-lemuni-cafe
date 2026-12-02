@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
@@ -117,7 +117,10 @@
             <textarea class="field" id="address" rows="3" autocomplete="street-address"></textarea>
             <div id="addrSuggest" class="addr-suggest hidden" role="listbox"></div>
           </div>
-          <p class="hint" id="addrWardHint" hidden></p>
+          <div id="addrRoomWrap" class="addr-room" hidden>
+            <label for="addrRoom" id="lblAddrRoom"></label>
+            <input class="field" id="addrRoom" type="text" inputmode="text" autocomplete="off" maxlength="40" />
+          </div>
           <div class="map-actions">
             <button type="button" class="btn btn-ghost" id="useMyLoc">Guna lokasi saya</button>
           </div>
@@ -157,14 +160,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=27"></script>
+  <script src="config.js?v=28"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=27"></script>
-  <script src="ui.js?v=27"></script>
-  <script src="calendar.js?v=27"></script>
-  <script src="proofs.js?v=27"></script>
+  <script src="data.js?v=28"></script>
+  <script src="ui.js?v=28"></script>
+  <script src="calendar.js?v=28"></script>
+  <script src="proofs.js?v=28"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=27"></script>
+  <script src="delivery.js?v=28"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -307,6 +310,11 @@
       document.getElementById("lblName").textContent = t("name");
       document.getElementById("lblPhone").textContent = t("phone");
       document.getElementById("lblAddr").textContent = t("address");
+      const lblRoom = document.getElementById("lblAddrRoom");
+      const roomInp = document.getElementById("addrRoom");
+      if (lblRoom) lblRoom.textContent = t("roomLabel");
+      if (roomInp) roomInp.placeholder = t("roomPlaceholder");
+      if (typeof DeliveryPin !== "undefined" && DeliveryPin.syncRoomUi) DeliveryPin.syncRoomUi();
       const useLoc = document.getElementById("useMyLoc");
       if (useLoc) useLoc.textContent = t("useMyLoc");
       const mapHint = document.getElementById("mapHint");
@@ -517,7 +525,14 @@
       const d = currentDraft();
       d.name = document.getElementById("custName").value.trim();
       d.phone = document.getElementById("custPhone").value.trim();
-      d.address = document.getElementById("address").value.trim();
+      const rawAddr = document.getElementById("address").value.trim();
+      const roomLoc = (typeof DeliveryPin !== "undefined" && DeliveryPin.activeRoomLocation)
+        ? DeliveryPin.activeRoomLocation()
+        : null;
+      const roomRaw = roomLoc ? ((document.getElementById("addrRoom") || {}).value || "") : "";
+      const room = (typeof normalizeRoomValue === "function") ? normalizeRoomValue(roomRaw) : String(roomRaw).trim();
+      d.room = room;
+      d.address = (typeof addressWithRoom === "function") ? addressWithRoom(rawAddr, room) : rawAddr;
       d.slot = document.getElementById("orderSlot").value;
       const pin = (typeof DeliveryPin !== "undefined" && DeliveryPin.get()) || null;
       if (pin) {
@@ -562,6 +577,8 @@
           return "<p>" + escapeHtml(l.name) + " × " + l.qty + " — " + money(lineTotal(l)) + (extra ? "<br><span class='hint'>" + escapeHtml(extra) + "</span>" : "") + "</p>";
         }).join("");
       }
+      const roomTxt = (typeof formatRoomLabel === "function") ? formatRoomLabel(order.room) : (order.room ? ("Bilik: " + order.room) : "");
+      if (roomTxt) html += "<p class='sum-line'><span>" + escapeHtml(roomTxt) + "</span><span></span></p>";
       if (order.type === "delivery") {
         html += "<p class='sum-line'><span>" + t("food") + "</span><span>" + money(foodTotal(order)) + "</span></p>";
         const pinOk = typeof DeliveryPin !== "undefined" && DeliveryPin.hasPin();
@@ -675,9 +692,11 @@
     document.getElementById("backMenu").addEventListener("click", showMenu);
     document.getElementById("closeOpt").addEventListener("click", closeUiSheets);
     document.getElementById("overlay").addEventListener("click", closeUiSheets);
-    ["custName", "custPhone", "address", "orderSlot"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", updateWa);
-      document.getElementById(id).addEventListener("change", () => { renderConfirm(); updateWa(); });
+    ["custName", "custPhone", "address", "orderSlot", "addrRoom"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("input", updateWa);
+      el.addEventListener("change", () => { renderConfirm(); updateWa(); });
     });
     document.getElementById("waBtn").addEventListener("click", async (e) => {
       e.preventDefault();
@@ -756,6 +775,9 @@ DataAPI.init().then(() => {
       document.getElementById("custName").value = "";
       document.getElementById("custPhone").value = "";
       document.getElementById("address").value = "";
+      const roomEl = document.getElementById("addrRoom");
+      if (roomEl) roomEl.value = "";
+      if (typeof DeliveryPin !== "undefined" && DeliveryPin.syncRoomUi) DeliveryPin.syncRoomUi();
       showMenu();
       updateCartBar();
       renderMenu();

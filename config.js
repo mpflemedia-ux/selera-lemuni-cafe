@@ -51,7 +51,8 @@ const CONFIG = {
       nameEn: "Puteri Ayu Maternity Centre",
       address: "Puteri Ayu Maternity Centre, 10, Lorong 17, Taman Patani Jaya, 08000 Sungai Petani, Kedah",
       lat: 5.631892,
-      lng: 100.488667
+      lng: 100.488667,
+      askRoom: true
     }
   ],
   /* Bawah baseKm km = base RM; then + perKm for each extra km (ceiled). maxKm 0 = no block. */
@@ -539,6 +540,46 @@ function upcomingOrderableDates(count, now) {
   return out;
 }
 
+
+function compactAddr(s) {
+  return String(s || "").toLowerCase().replace(/[\s,.;:]+/g, " ").trim();
+}
+
+function normalizeRoomValue(raw) {
+  let s = String(raw || "").trim();
+  s = s.replace(/^(no\.?\s*)?(bilik|room)\s*[:.\-–]?\s*/i, "").trim();
+  return s.replace(/\s+/g, " ").slice(0, 40);
+}
+
+function parseRoomFromAddress(addr) {
+  const raw = String(addr || "").trim();
+  const m = raw.match(/,?\s*(Bilik|Room)\s*:\s*(.+)\s*$/i);
+  if (!m) return { address: raw, room: "" };
+  const room = normalizeRoomValue(m[2]);
+  const base = raw.slice(0, m.index).trim().replace(/[\s,]+$/, "");
+  return { address: base, room: room };
+}
+
+function addressWithRoom(addr, room) {
+  const base = parseRoomFromAddress(addr).address;
+  const r = normalizeRoomValue(room);
+  return r ? (base + ", Bilik: " + r) : base;
+}
+
+function formatRoomLabel(room) {
+  const r = normalizeRoomValue(room);
+  if (!r) return "";
+  const prefix = (typeof t === "function") ? t("roomShort") : "Bilik";
+  return prefix + ": " + r;
+}
+
+function orderRoomValue(order) {
+  if (!order) return "";
+  const fromField = normalizeRoomValue(order.room || order.roomNo || "");
+  if (fromField) return fromField;
+  return parseRoomFromAddress(order.address || "").room;
+}
+
 function buildOrderMessage(order) {
   const slot = slotById(order.slot);
   const lines = [];
@@ -548,7 +589,12 @@ function buildOrderMessage(order) {
   lines.push("Nama: " + (order.name || ""));
   lines.push("Telefon: " + (order.phone || ""));
   lines.push("Jenis: " + (order.type === "delivery" ? "Hantar ke alamat" : order.type === "pickup" ? "Ambil sendiri" : (order.type || "")));
-  if (order.type === "delivery") lines.push("Alamat: " + (order.address || ""));
+  if (order.type === "delivery") {
+    const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+    const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+    lines.push("Alamat: " + (split.address || order.address || ""));
+    if (room) lines.push("Bilik: " + room);
+  }
   if (order.date) {
       const dt = parseISODate(order.date);
       const daysMs = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
@@ -873,7 +919,12 @@ function buildOrderMessage(order) {
   lines.push("Nama: " + (order.name || ""));
   lines.push("Telefon: " + (order.phone || ""));
   lines.push("Jenis: " + (order.type === "delivery" ? "Hantar ke alamat" : order.type === "pickup" ? "Ambil sendiri" : (order.type || "")));
-  if (order.type === "delivery") lines.push("Alamat: " + (order.address || ""));
+  if (order.type === "delivery") {
+    const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+    const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+    lines.push("Alamat: " + (split.address || order.address || ""));
+    if (room) lines.push("Bilik: " + room);
+  }
   if (order.mode === "package") {
     lines.push("Mod: Pesanan berhari (" + dayCount(order) + " hari × " + money(s.packagePrice) + ")");
     (order.days || []).forEach((day) => lines.push("• " + packageDayLabel(day)));
@@ -946,7 +997,9 @@ function quickLocations() {
     nameEn: loc.nameEn || loc.name || "",
     address: String(loc.address || "").trim(),
     lat: Number(loc.lat),
-    lng: Number(loc.lng)
+    lng: Number(loc.lng),
+    askRoom: loc.askRoom === true || loc.askRoom === "true" || loc.askRoom === 1,
+    roomLabel: loc.roomLabel || loc.room_label || ""
   })).filter((loc) => loc.id);
 }
 
