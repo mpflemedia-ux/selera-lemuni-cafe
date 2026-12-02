@@ -259,9 +259,6 @@ const I18N = {
     doDeliverDate: "Tarikh hantar",
     doRecipient: "Penerima",
     doItems: "Item",
-    doReceivedBy: "Diterima oleh:",
-    doSignName: "Nama:",
-    doSignDate: "Tarikh:",
     shareDoLead: "DO",
     deleteOrderQ: "Padam pesanan?",
     deleteOrderMsg: "{name} akan dipadam.",
@@ -661,9 +658,6 @@ const I18N = {
     doDeliverDate: "Delivery date",
     doRecipient: "Recipient",
     doItems: "Item",
-    doReceivedBy: "Received by:",
-    doSignName: "Name:",
-    doSignDate: "Date:",
     shareDoLead: "DO",
     deleteOrderQ: "Delete this order?",
     deleteOrderMsg: "{name} will be deleted.",
@@ -1470,9 +1464,5 @@ function deliveryOrderHtml(order) {
     '<table class="do-table"><thead><tr><th>' + escapeHtml(typeof t === "function" ? t("doItems") : "Item") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colQty") : "Qty") + "</th></tr></thead><tbody>" +
     (rows || '<tr><td colspan="2">—</td></tr>') + "</tbody></table>" +
     (note ? '<p class="do-note"><strong>' + escapeHtml(typeof t === "function" ? t("noteShort") : "Nota") + ":</strong> " + escapeHtml(note) + "</p>" : "") +
-    '<div class="do-sign"><p class="do-recv-by">' + escapeHtml(typeof t === "function" ? t("doReceivedBy") : "Diterima oleh:") + "</p>" +
-    '<div class="do-sig-line" aria-hidden="true"></div>' +
-    '<div class="do-sign-fields"><span>' + escapeHtml(typeof t === "function" ? t("doSignName") : "Nama:") + ' <i></i></span>' +
-    "<span>" + escapeHtml(typeof t === "function" ? t("doSignDate") : "Tarikh:") + " <i></i></span></div></div>" +
   "</div>";
 }

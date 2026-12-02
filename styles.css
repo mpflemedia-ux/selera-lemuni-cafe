@@ -885,35 +885,6 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   font-size: 8.5pt; color: #111; line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.do-sign {
-  margin-top: auto;
-  padding-top: 6px;
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
-.do-recv-by {
-  margin: 0 0 4px;
-  font-size: 9pt; font-weight: 700; color: #111;
-}
-.do-sig-line {
-  height: 9mm;
-  border-bottom: 1px solid #222;
-  margin: 0 0 6px;
-}
-.do-sign-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 10px;
-  font-size: 9pt; font-weight: 600; color: #111;
-}
-.do-sign-fields span { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
-.do-sign-fields i {
-  flex: 1;
-  border-bottom: 1px solid #222;
-  height: 1.1em;
-  font-style: normal;
-}
-
 /* Track */
 .timeline { padding: 8px 4px 16px; }
 .tl-item { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding-bottom: 14px; position: relative; }
@@ -966,7 +937,7 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
     box-shadow: none;
     overflow: visible;
   }
-  .do-sign, .do-recv { break-inside: avoid; page-break-inside: avoid; }
+  .do-recv { break-inside: avoid; page-break-inside: avoid; }
 }
 
 
