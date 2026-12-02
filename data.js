@@ -32,7 +32,7 @@ function slcApplyPublicMenu(payload) {
   const st = payload.settings;
   const merge = {};
   ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
-    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations"].forEach((k) => {
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations"].forEach((k) => {
     if (st[k] != null) merge[k] = st[k];
   });
   if (Array.isArray(st.menu) && st.menu.length) merge.menu = st.menu;
@@ -438,6 +438,7 @@ const DataAPI = {
       deliveryFee: s.deliveryFee,
       quickLocations: s.quickLocations || [],
       blockedDates: s.blockedDates || [], maxAdvanceDays: s.maxAdvanceDays,
+      cutoffHour: (typeof cutoffHour === "function") ? cutoffHour() : (s.cutoffHour != null ? s.cutoffHour : 18),
       fulfilment: s.fulfilment || "delivery",
       categories: s.categories,
       slots: s.slots, options: s.options, packageProteins: s.packageProteins,

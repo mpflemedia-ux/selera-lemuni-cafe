@@ -61,6 +61,8 @@ const CONFIG = {
   blockedDates: [],
   /* How far ahead a customer may book, in days from today. */
   maxAdvanceDays: 28,
+  /* Order cutoff hour in Asia/Kuala_Lumpur on the day before delivery. Overridable via slc_settings. */
+  cutoffHour: 18,
   /* 'delivery' = Lalamove only. Set to 'pickup_and_delivery' to show Ambil again. */
   fulfilment: "delivery",
   logo: "logo.png",
@@ -467,14 +469,22 @@ function collectOrderPayments(order) {
   return [];
 }
 
-/* Tutup Sabtu & Ahad. Order sehari awal. Selepas 8.00 malam, esok juga ditutup. */
+/* Tutup Sabtu & Ahad. Order sehari awal. Selepas 6.00 malam, esok juga ditutup. */
+function cutoffHour() {
+  const s = typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {});
+  const raw = (s && s.cutoffHour != null) ? s.cutoffHour : (typeof CONFIG !== "undefined" ? CONFIG.cutoffHour : 18);
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 18;
+  return Math.min(23, Math.max(0, Math.floor(n)));
+}
+
 function lunchCutoff(iso) {
   const [y, m, d] = (iso || "").split("-").map(Number);
   if (!y || !m || !d) return new Date(NaN);
-  /* 20:00 Asia/Kuala_Lumpur on the calendar day before the order date (KL is UTC+8, no DST). */
+  /* cutoffHour (default 18) Asia/Kuala_Lumpur on the calendar day before the order date (KL is UTC+8, no DST). */
   const prev = new Date(Date.UTC(y, m - 1, d));
   prev.setUTCDate(prev.getUTCDate() - 1);
-  return new Date(Date.UTC(prev.getUTCFullYear(), prev.getUTCMonth(), prev.getUTCDate(), 12, 0, 0, 0));
+  return new Date(Date.UTC(prev.getUTCFullYear(), prev.getUTCMonth(), prev.getUTCDate(), cutoffHour(), 0, 0, 0) - 8 * 3600 * 1000);
 }
 
 function isSunday(iso) {

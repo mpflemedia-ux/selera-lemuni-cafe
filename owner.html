@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -120,13 +120,13 @@
     </div>
   </div>
 
-  <script src="config.js?v=29"></script>
+  <script src="config.js?v=30"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=29"></script>
-  <script src="ui.js?v=29"></script>
-  <script src="proofs.js?v=29"></script>
+  <script src="data.js?v=30"></script>
+  <script src="ui.js?v=30"></script>
+  <script src="proofs.js?v=30"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=29"></script>
+  <script src="delivery.js?v=30"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -1021,6 +1021,8 @@
         '<textarea class="field" id="blockedDates" rows="3" placeholder="2026-12-25, 2027-01-01">' + escapeHtml((s.blockedDates || []).join(", ")) + "</textarea>" +
         '<label>' + t("fldMaxAdvance") + "</label>" +
         '<input class="field" id="maxAdvanceDays" type="number" min="7" max="90" value="' + escapeHtml(String(s.maxAdvanceDays != null ? s.maxAdvanceDays : 28)) + '" />' +
+        '<label>' + t("fldCutoffHour") + "</label>" +
+        '<input class="field" id="cutoffHour" type="number" min="0" max="23" step="1" value="' + escapeHtml(String((typeof cutoffHour === "function") ? cutoffHour() : (s.cutoffHour != null ? s.cutoffHour : 18))) + '" />' +
         '<p class="hint">' + t("datesHint") + "</p>" +
         '<button type="button" class="btn-primary" data-save-dates style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">' + t("secPayment") + '</div><div class="card">' +
@@ -1119,7 +1121,10 @@
         let maxD = Number(val("maxAdvanceDays"));
         if (!maxD || maxD < 7) maxD = 28;
         if (maxD > 90) maxD = 90;
-        saveSettings({ blockedDates: blocked, maxAdvanceDays: maxD });
+        let cutH = Number(val("cutoffHour"));
+        if (!Number.isFinite(cutH)) cutH = 18;
+        cutH = Math.min(23, Math.max(0, Math.floor(cutH)));
+        saveSettings({ blockedDates: blocked, maxAdvanceDays: maxD, cutoffHour: cutH });
         alert(t("savedDates"));
         showView("settings");
       }
