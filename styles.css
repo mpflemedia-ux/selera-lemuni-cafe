@@ -35,6 +35,8 @@
   --accent-ring: rgba(184, 50, 106, 0.38);
   --hours-ink: #4A1F2B;
   --hours-muted: #5C3340;
+  --surface: #FFF7FA;
+  --backdrop: rgba(40, 10, 20, 0.25);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
@@ -374,15 +376,19 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
 .pad-bottom { padding-bottom: calc(96px + var(--safe-b)); }
 
-/* Overlay / sheets / drawer */
+/* Overlay / sheets / drawer
+   Surfaces are opaque so the dimmed poster never shows through.
+   Overlay sits behind the drawer/sheet (z 40 < 50/60). The drawer is a
+   body-level sibling — do not nest it inside #app, or body > * { z-index:1 }
+   traps it under the overlay. */
 .overlay {
-  position: fixed; inset: 0; background: rgba(68, 41, 48, .46); z-index: 40;
+  position: fixed; inset: 0; background: var(--backdrop); z-index: 40;
   opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 .overlay.open { opacity: 1; pointer-events: auto; }
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  max-height: min(92vh, 880px); background: rgba(255, 255, 255, 0.97);
+  max-height: min(92vh, 880px); background: var(--surface);
   border-radius: 24px 24px 0 0; transform: translateY(110%);
   transition: transform .28s cubic-bezier(.2,.8,.2,1);
   display: flex; flex-direction: column;
@@ -400,26 +406,32 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 
 .drawer {
   position: fixed; top: 0; left: 0; bottom: 0; width: min(82vw, 320px); z-index: 60;
-  background: #fff; transform: translateX(-105%);
+  background: var(--surface); color: var(--maroon); transform: translateX(-105%);
   transition: transform .28s cubic-bezier(.2,.8,.2,1);
   display: flex; flex-direction: column; overflow-y: auto;
   box-shadow: 8px 0 28px rgba(68, 41, 48, .16);
 }
 .drawer.open { transform: translateX(0); }
 .drawer-hero {
-  background: transparent; text-align: center;
+  background: var(--surface); text-align: center;
   padding: calc(20px + var(--safe-t)) 18px 18px;
 }
 .drawer-hero img { width: 120px; height: auto; display: block; margin: 0 auto 8px; }
-.drawer-hero h2 { font-family: "Playfair Display", Georgia, serif; font-size: 1.15rem; }
-.drawer-hero p { color: var(--rose); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; margin: 4px 0 10px; }
-.drawer nav { padding: 10px 12px 24px; }
-.d-sec { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rose); padding: 12px 8px 6px; }
+.drawer-hero h2 { font-family: "Playfair Display", Georgia, serif; font-size: 1.15rem; color: var(--maroon); }
+.drawer-hero p { color: var(--hours-muted); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; margin: 4px 0 10px; }
+.drawer nav { padding: 10px 12px 24px; background: var(--surface); }
+.d-sec { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hours-muted); padding: 12px 8px 6px; }
 .d-item {
   display: flex; align-items: center; gap: 12px;
   width: 100%; text-align: left; padding: 10px 8px; border-radius: 14px; font-weight: 700;
+  color: var(--maroon); background: transparent;
 }
-.d-item:hover, .d-item.on { background: linear-gradient(90deg, var(--active-bg), #fff); }
+.d-item:hover { background: #FFE8F0; }
+.d-item.on {
+  background: #FFE8F0;
+  color: var(--maroon);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
 
 /* Owner top bar */
 .topbar {
@@ -707,11 +719,11 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .tl-item.current .tl-dot { background: var(--maroon); box-shadow: 0 0 0 4px rgba(68, 41, 48, .15); }
 
 .modal {
-  position: fixed; inset: 0; background: rgba(68, 41, 48, .5); z-index: 80;
+  position: fixed; inset: 0; background: var(--backdrop); z-index: 80;
   display: none; align-items: center; justify-content: center; padding: 20px;
 }
 .modal.open { display: flex; }
-.modal-box { background: #fff; border-radius: 18px; padding: 18px; max-width: 360px; width: 100%; }
+.modal-box { background: var(--surface); border-radius: 18px; padding: 18px; max-width: 360px; width: 100%; }
 .footer-link { text-align: center; font-size: 0.75rem; color: var(--muted); padding: 16px 16px 8px; }
 .footer-link a { text-decoration: underline; }
 .search-wrap { padding: 0 16px 8px; }
@@ -752,7 +764,7 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   position: fixed; left: 16px; right: 16px; z-index: 55;
   top: 50%; transform: translateY(-50%) scale(.98);
   max-width: 360px; margin: 0 auto; width: auto;
-  background: #fff; border-radius: 20px;
+  background: var(--surface); border-radius: 20px;
   box-shadow: 0 18px 50px rgba(68, 41, 48, .22);
   border: 1px solid var(--line);
   padding: 12px 12px 14px;

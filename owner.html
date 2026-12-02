@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -48,16 +48,6 @@
       <button type="button" class="icon-btn" id="logout" aria-label="Kunci"></button>
     </header>
 
-    <aside class="drawer" id="drawer" aria-hidden="true">
-      <div class="drawer-hero">
-        <img id="drawerLogo" src="logo.png" alt="" />
-        <h2>Selera Lemuni Cafe</h2>
-        <p id="drawerTagline">Makanan Berpantang</p>
-        <span class="pill">Sungai Petani · Kedah</span>
-      </div>
-      <nav id="drawerNav"></nav>
-    </aside>
-
     <main>
       <section id="view-dash" class="view"></section>
       <section id="view-orders" class="view hidden"></section>
@@ -76,6 +66,15 @@
   </div>
 
   <div class="overlay" id="overlay" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-hero">
+      <img id="drawerLogo" src="logo.png" alt="" />
+      <h2>Selera Lemuni Cafe</h2>
+      <p id="drawerTagline">Makanan Berpantang</p>
+      <span class="pill">Sungai Petani · Kedah</span>
+    </div>
+    <nav id="drawerNav"></nav>
+  </aside>
   <section class="sheet" id="detailSheet" aria-hidden="true">
     <div class="sheet-handle"></div>
     <div class="sheet-head">
