@@ -1288,7 +1288,10 @@ function applyPrintPage(kind) {
     el.id = "receiptPrintPage";
     document.head.appendChild(el);
   }
-  el.textContent = "@media print { @page { size: 88mm 126mm; margin: 4mm; } }";
+  /* 4x6 page so Canon Print Service "4x6 Bordered" does not centre an 88x126 page.
+     Content area is the top-left 88x126mm (right 13.6mm + bottom 26.4mm stay blank).
+     Long DOs break onto another 4x6 page with the same box. Do not centre the box (v43). */
+  el.textContent = "@media print { @page { size: 4in 6in; margin: 0 13.6mm 26.4mm 0; } }";
 }
 function applyReceiptPrintPage(size) {
   applyPrintPage(size === "do" ? "do" : "a4");
