@@ -33,10 +33,12 @@
   --accent-border: #E9B6C8;
   --accent-tint: #F8D0DE;
   --accent-ring: rgba(184, 50, 106, 0.38);
+  --hours-ink: #4A1F2B;
+  --hours-muted: #5C3340;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
-html { background-color: var(--poster); }
+html { background-color: var(--poster); color-scheme: light only; }
 body {
   font-family: "DM Sans", system-ui, -apple-system, sans-serif;
   background: transparent;
@@ -66,11 +68,8 @@ body::before {
   body::before { background-size: contain; }
 }
 body > * { position: relative; z-index: 1; }
-@media (prefers-color-scheme: dark) {
-  body::before {
-    box-shadow: inset 0 0 0 100vmax rgba(40, 18, 24, 0.32);
-  }
-}
+/* No dark-scheme overlay: Android Chrome honors prefers-color-scheme and
+   a dim wash made the poster muddy and the hours text hard to read. */
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 a { color: inherit; }
@@ -122,43 +121,48 @@ a { color: inherit; }
   max-width: 22rem;
   margin: 2px auto 0;
   text-align: center;
-  color: var(--maroon);
-  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.7);
+  color: var(--hours-ink);
+  text-shadow: none;
+}
+.hero-hours .hh-label,
+.hero-hours .hh-note,
+.hero-hours .hh-loc {
+  color: var(--hours-muted);
+  text-shadow: none;
 }
 .hero-hours .hh-label {
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--rose);
   margin: 0 0 7px;
 }
 .hero-hours .hh-days {
   font-size: 0.94rem;
-  font-weight: 700;
-  color: var(--maroon);
+  font-weight: 800;
+  color: var(--hours-ink);
   line-height: 1.35;
   margin: 0 0 3px;
+  text-shadow: none;
 }
 .hero-hours .hh-closed {
   font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--maroon);
+  font-weight: 700;
+  color: var(--hours-ink);
   margin: 0 0 8px;
+  text-shadow: none;
 }
 .hero-hours .hh-note {
   font-size: 0.78rem;
   font-style: italic;
-  font-weight: 500;
-  color: var(--rose);
+  font-weight: 600;
   line-height: 1.4;
   margin: 0 0 5px;
 }
 .hero-hours .hh-loc {
   font-size: 0.74rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.03em;
-  color: var(--rose);
   margin: 0;
 }
 #view-confirm .hero { padding-bottom: 18px; }
