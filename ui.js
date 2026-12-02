@@ -256,13 +256,6 @@ const I18N = {
     receiptSizeTitle: "Saiz resit",
     receiptSizeKecil: "Kecil (8.8 × 12.6 cm)",
     receiptSizeA4: "A4",
-    receiptKecilCalTitle: "Laras kedudukan resit kecil",
-    receiptKecilOffsetX: "Anjakan X (mm)",
-    receiptKecilOffsetY: "Anjakan Y (mm)",
-    receiptKecilCalHint: "Laman cetak 4 × 6 inci supaya printer tidak membesarkan resit. Kotak 88 × 126 mm diletak tengah merentas (6.8 mm) dan atas (0 mm). +X ke kanan, +Y ke bawah.",
-    receiptKecilTestPrint: "Cetak ujian",
-    receiptKecilTestLabel: "Ujian resit kecil",
-    receiptKecilSaved: "Kedudukan disimpan.",
     deleteOrderQ: "Padam pesanan?",
     deleteOrderMsg: "{name} akan dipadam.",
     deleteMenuQ: "Padam item menu?",
@@ -319,7 +312,6 @@ const I18N = {
     secPrices: "Harga",
     secClosedDates: "Tarikh tutup",
     secPayment: "Bayaran",
-    secReceipt: "Resit",
     secCookOptions: "Pilihan masakan",
     secPin: "PIN",
     secBackup: "Sandaran",
@@ -659,13 +651,6 @@ const I18N = {
     receiptSizeTitle: "Receipt size",
     receiptSizeKecil: "Small (8.8 × 12.6 cm)",
     receiptSizeA4: "A4",
-    receiptKecilCalTitle: "Adjust small receipt position",
-    receiptKecilOffsetX: "X offset (mm)",
-    receiptKecilOffsetY: "Y offset (mm)",
-    receiptKecilCalHint: "The print page is 4 × 6 in so the printer will not scale the receipt up. The 88 × 126 mm box is centred horizontally (6.8 mm) and top-aligned (0 mm). +X moves right, +Y moves down.",
-    receiptKecilTestPrint: "Print test page",
-    receiptKecilTestLabel: "Small receipt test",
-    receiptKecilSaved: "Position saved.",
     deleteOrderQ: "Delete this order?",
     deleteOrderMsg: "{name} will be deleted.",
     deleteMenuQ: "Delete this menu item?",
@@ -722,7 +707,6 @@ const I18N = {
     secPrices: "Prices",
     secClosedDates: "Closed dates",
     secPayment: "Payment",
-    secReceipt: "Receipt",
     secCookOptions: "Cooking options",
     secPin: "PIN",
     secBackup: "Backup",
@@ -1295,90 +1279,20 @@ function saveReceiptSize(size) {
   try { localStorage.setItem(RECEIPT_SIZE_KEY, v); } catch (e) {}
   return v;
 }
-const RECEIPT_KECIL_PAGE_W = 101.6;
-const RECEIPT_KECIL_PAGE_H = 152.4;
-const RECEIPT_KECIL_BOX_W = 88;
-const RECEIPT_KECIL_BOX_H = 126;
-const RECEIPT_KECIL_BASE_X = (RECEIPT_KECIL_PAGE_W - RECEIPT_KECIL_BOX_W) / 2;
-const RECEIPT_KECIL_BASE_Y = 0;
-
-function clampReceiptOffset(n) {
-  n = Number(n);
-  if (!Number.isFinite(n)) return 0;
-  return Math.max(-15, Math.min(15, Math.round(n)));
-}
-function loadReceiptKecilOffset() {
-  const s = (typeof S === "function" && S()) || {};
-  return { x: clampReceiptOffset(s.receiptKecilOffsetX), y: clampReceiptOffset(s.receiptKecilOffsetY) };
-}
-function saveReceiptKecilOffset(x, y) {
-  const off = { x: clampReceiptOffset(x), y: clampReceiptOffset(y) };
-  if (typeof saveSettings === "function") saveSettings({ receiptKecilOffsetX: off.x, receiptKecilOffsetY: off.y });
-  return off;
-}
 function applyReceiptPrintPage(size) {
   const kecil = size === "kecil";
   document.documentElement.classList.toggle("receipt-kecil", kecil);
-  const off = loadReceiptKecilOffset();
-  const root = document.documentElement;
-  if (kecil) {
-    root.style.setProperty("--rk-x", off.x + "mm");
-    root.style.setProperty("--rk-y", off.y + "mm");
-  } else {
-    root.style.removeProperty("--rk-x");
-    root.style.removeProperty("--rk-y");
-  }
   let el = document.getElementById("receiptPrintPage");
   if (!kecil) {
     if (el) el.textContent = "";
-    return off;
+    return;
   }
   if (!el) {
     el = document.createElement("style");
     el.id = "receiptPrintPage";
     document.head.appendChild(el);
   }
-  el.textContent = "@media print { @page { size: 4in 6in; margin: 0; } }";
-  return off;
-}
-function receiptKecilTestHtml() {
-  const off = loadReceiptKecilOffset();
-  const left = RECEIPT_KECIL_BASE_X + off.x;
-  const top = RECEIPT_KECIL_BASE_Y + off.y;
-  const title = (typeof t === "function") ? t("receiptKecilTestLabel") : "Ujian resit kecil";
-  const cafe = ((typeof S === "function" && S().cafeName) || "Selera Lemuni Cafe");
-  return '<div class="receipt-print-sheet receipt-kecil-test" id="receiptPrintSheet">' +
-    '<div class="receipt-print-box receipt-kecil-test-box" id="receiptPrintBox">' +
-      '<div class="rk-test-frame">' +
-        '<div class="rk-test-crosshair" aria-hidden="true"></div>' +
-        '<div class="rk-test-edge rk-test-top">ATAS · 88 × 126 mm</div>' +
-        '<div class="rk-test-edge rk-test-left">KIRI</div>' +
-        '<div class="rk-test-edge rk-test-right">KANAN</div>' +
-        '<div class="rk-test-edge rk-test-bottom">BAWAH</div>' +
-        '<div class="rk-test-center"><strong>' + (typeof escapeHtml === "function" ? escapeHtml(title) : title) + "</strong><br>" +
-        (typeof escapeHtml === "function" ? escapeHtml(cafe) : cafe) + "<br>" +
-        "Anjakan X " + off.x + " mm · Y " + off.y + " mm<br>" +
-        "Kotak: kiri " + left.toFixed(1) + " mm, atas " + top.toFixed(1) + " mm</div>" +
-      "</div></div></div>";
-}
-function printReceiptKecilTest() {
-  applyReceiptPrintPage("kecil");
-  let host = document.getElementById("receiptKecilTestHost");
-  if (!host) {
-    host = document.createElement("div");
-    host.id = "receiptKecilTestHost";
-    document.body.appendChild(host);
-  }
-  host.innerHTML = receiptKecilTestHtml();
-  document.documentElement.classList.add("receipt-kecil-test-mode");
-  const cleanup = function () {
-    document.documentElement.classList.remove("receipt-kecil-test-mode");
-    const h = document.getElementById("receiptKecilTestHost");
-    if (h) h.innerHTML = "";
-    window.removeEventListener("afterprint", cleanup);
-  };
-  window.addEventListener("afterprint", cleanup);
-  window.setTimeout(function () { window.print(); }, 50);
+  el.textContent = "@media print { @page { size: 88mm 126mm; margin: 4mm; } }";
 }
 function receiptSizeSegHtml(current) {
   current = current || loadReceiptSize();
@@ -1475,7 +1389,7 @@ function receiptPaperHtml(order, size) {
     totals += '<div class="r-tot-row"><span>' + escapeHtml(feeLbl) + "</span><span>" + money(fee) + "</span></div>";
   }
   totals += '<div class="r-tot-row grand"><span>' + escapeHtml(typeof t === "function" ? t("receiptTotal") : "Jumlah") + "</span><span>" + money(total) + "</span></div>";
-  const paper = '<div class="receipt-paper size-' + size + '" id="receiptPaper">' +
+  return '<div class="receipt-paper size-' + size + '" id="receiptPaper">' +
     '<header class="r-head">' +
       '<img class="r-logo" src="' + escapeHtml(s.logo || "logo.png") + '" alt="' + escapeHtml(s.cafeName || "Selera Lemuni Cafe") + '" />' +
       (brand ? '<p class="r-reg">' + escapeHtml(brand) + "</p>" : "") +
@@ -1494,8 +1408,4 @@ function receiptPaperHtml(order, size) {
       '<span class="r-sign">' + escapeHtml(signoff) + "</span>" +
     "</p></div>" +
   "</div>";
-  if (size === "kecil") {
-    return '<div class="receipt-print-sheet" id="receiptPrintSheet"><div class="receipt-print-box" id="receiptPrintBox">' + paper + "</div></div>";
-  }
-  return paper;
 }

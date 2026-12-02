@@ -32,7 +32,7 @@ function slcApplyPublicMenu(payload) {
   const st = payload.settings;
   const merge = {};
   ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
-    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations", "receiptKecilOffsetX", "receiptKecilOffsetY"].forEach((k) => {
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations"].forEach((k) => {
     if (st[k] != null) merge[k] = st[k];
   });
   if (Array.isArray(st.menu) && st.menu.length) merge.menu = st.menu;
@@ -457,8 +457,6 @@ const DataAPI = {
       fulfilment: s.fulfilment || "delivery",
       categories: s.categories,
       slots: s.slots, options: s.options, packageProteins: s.packageProteins,
-      receiptKecilOffsetX: (typeof clampReceiptOffset === "function") ? clampReceiptOffset(s.receiptKecilOffsetX) : (s.receiptKecilOffsetX || 0),
-      receiptKecilOffsetY: (typeof clampReceiptOffset === "function") ? clampReceiptOffset(s.receiptKecilOffsetY) : (s.receiptKecilOffsetY || 0),
       menu: (s.menu || []).map((m) => Object.assign({}, m))
     };
     const { error } = await DataAPI._sb.from("slc_settings").update({ payload: payload, updated_at: new Date().toISOString() }).eq("tenant_id", CONFIG.mcoreTenantId);
