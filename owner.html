@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=42" />
+  <link rel="stylesheet" href="styles.css?v=43" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -142,14 +142,14 @@
     </div>
   </div>
 
-  <script src="config.js?v=42"></script>
+  <script src="config.js?v=43"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=42"></script>
-  <script src="ui.js?v=42"></script>
-  <script src="proofs.js?v=42"></script>
-  <script src="expenses.js?v=42"></script>
+  <script src="data.js?v=43"></script>
+  <script src="ui.js?v=43"></script>
+  <script src="proofs.js?v=43"></script>
+  <script src="expenses.js?v=43"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=42"></script>
+  <script src="delivery.js?v=43"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -1119,6 +1119,18 @@
         '<p class="hint">' + t("bankHint") + "</p>" +
         (pay.bankCard ? '<img class="pay-bank" src="' + pay.bankCard + '" alt="Akaun bank" style="max-width:180px;margin:8px auto;display:block">' : "") +
         '<button type="button" class="btn-primary" data-save-pay style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        (function () {
+          const off = (typeof loadReceiptKecilOffset === "function") ? loadReceiptKecilOffset() : { x: 0, y: 0 };
+          return '<div class="sec-h" style="padding-left:0">' + t("secReceipt") + '</div><div class="card">' +
+            '<p style="font-weight:800;margin:0 0 6px">' + t("receiptKecilCalTitle") + "</p>" +
+            '<p class="hint">' + t("receiptKecilCalHint") + "</p>" +
+            '<div class="rk-cal-row">' +
+              "<label>" + t("receiptKecilOffsetX") + '<input class="field" id="rkOffsetX" type="number" min="-15" max="15" step="1" value="' + off.x + '" /></label>' +
+              "<label>" + t("receiptKecilOffsetY") + '<input class="field" id="rkOffsetY" type="number" min="-15" max="15" step="1" value="' + off.y + '" /></label>' +
+            "</div>" +
+            '<button type="button" class="btn-primary" data-save-rk-offset style="width:100%;margin-top:10px">' + t("save") + "</button>" +
+            '<button type="button" class="btn-ghost" id="rkTestPrint" style="width:100%;margin-top:8px">' + t("receiptKecilTestPrint") + "</button></div>";
+        })() +
         '<div class="sec-h" style="padding-left:0">' + t("secCookOptions") + '</div><div class="card">' +
         '<label>' + t("fldNb") + '</label><input class="field" id="optNb" value="' + escapeHtml((s.options.nb.keys || []).join(", ")) + '" />' +
         '<label>' + t("fldSayur") + '</label><input class="field" id="optSayur" value="' + escapeHtml((s.options.sayur.keys || []).join(", ")) + '" />' +
@@ -1222,6 +1234,25 @@
         saveSettings(patch);
         document.getElementById("drawerLogo").src = S().logo || "logo.png";
         alert(t("saved")); showView("settings");
+      }
+      if (e.target.matches("[data-save-rk-offset]")) {
+        const off = saveReceiptKecilOffset(val("rkOffsetX"), val("rkOffsetY"));
+        const xEl = document.getElementById("rkOffsetX");
+        const yEl = document.getElementById("rkOffsetY");
+        if (xEl) xEl.value = off.x;
+        if (yEl) yEl.value = off.y;
+        if (typeof applyReceiptPrintPage === "function") applyReceiptPrintPage("kecil");
+        alert(t("receiptKecilSaved"));
+        return;
+      }
+      if (e.target.id === "rkTestPrint") {
+        const off = saveReceiptKecilOffset(val("rkOffsetX"), val("rkOffsetY"));
+        const xEl = document.getElementById("rkOffsetX");
+        const yEl = document.getElementById("rkOffsetY");
+        if (xEl) xEl.value = off.x;
+        if (yEl) yEl.value = off.y;
+        printReceiptKecilTest();
+        return;
       }
       if (e.target.matches("[data-save-opt]")) {
         const split = (id) => val(id).split(",").map((x) => x.trim()).filter(Boolean);
