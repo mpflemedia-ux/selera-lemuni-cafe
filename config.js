@@ -129,11 +129,11 @@ const CONFIG = {
     { id: 5, code: "SLC-SET-05", name: "Nasi Putih/Bubur + Ikan Salmon + Sayur & Buah Oren", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
     { id: 6, code: "SLC-GRILL-01", name: "Butter Rice + Chicken Grilled & Buah Oren", price: 15, emoji: "🥗", category: "grill", protein: "grill", desc: "", hasNB: false, hasCook: false, hasSayur: false },
     { id: 7, code: "SLC-GRILL-02", name: "Butter Rice + Salmon Grilled & Buah Oren", price: 28, emoji: "🍣", category: "grill", protein: "grill", desc: "", hasNB: false, hasCook: false, hasSayur: false },
-    { id: 8, code: "SLC-LAUK-01", name: "Ayam", price: 8, emoji: "🍗", category: "lauk", protein: "ayam", desc: "", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 9, code: "SLC-LAUK-02", name: "Siakap", price: 10, emoji: "🐟", category: "lauk", protein: "ikan", desc: "", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 10, code: "SLC-LAUK-03", name: "Tenggiri", price: 12, emoji: "🐠", category: "lauk", protein: "ikan", desc: "", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 11, code: "SLC-LAUK-04", name: "Salmon", price: 20, emoji: "🍣", category: "lauk", protein: "ikan", desc: "", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 12, code: "SLC-LAUK-05", name: "Ikan Merah", price: 16, emoji: "🐡", category: "lauk", protein: "ikan", desc: "", hasNB: false, hasCook: true, hasSayur: false }
+    { id: 8, code: "SLC-LAUK-01", name: "Ayam", price: 8, emoji: "🍗", category: "lauk", protein: "ayam", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 9, code: "SLC-LAUK-02", name: "Siakap", price: 10, emoji: "🐟", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 10, code: "SLC-LAUK-03", name: "Tenggiri", price: 12, emoji: "🐠", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 11, code: "SLC-LAUK-04", name: "Salmon", price: 20, emoji: "🍣", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 12, code: "SLC-LAUK-05", name: "Ikan Merah", price: 16, emoji: "🐡", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false }
   ]
 };
 
