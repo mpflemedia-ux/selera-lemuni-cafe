@@ -288,6 +288,8 @@ const DataAPI = {
       throw new Error(error.message || "Pesanan tidak dijumpai");
     }
     const mapped = DataAPI.mapRow(data);
+    if (!mapped.trackingToken) mapped.trackingToken = token;
+    if (mapped.trackingToken) mapped.id = mapped.trackingToken;
     DataAPI._putCache(mapped);
     return mapped;
   },
