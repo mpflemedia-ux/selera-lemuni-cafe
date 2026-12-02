@@ -24,11 +24,11 @@
   <main class="wrap" style="padding:0 16px 32px" id="trackMain">
     <div class="card"><p class="hint" id="trackLoading">Membaca pesanan…</p></div>
   </main>
-  <script src="config.js"></script>
+  <script src="config.js?v=12"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js"></script>
-  <script src="ui.js"></script>
-  <script src="proofs.js"></script>
+  <script src="data.js?v=12"></script>
+  <script src="ui.js?v=12"></script>
+  <script src="proofs.js?v=12"></script>
   <script>
     const params = new URLSearchParams(location.search);
     const id = params.get("id") || "";
@@ -50,8 +50,10 @@
     const proofState = { items: [], onChange: function () {} };
 
     function showMissing(extra) {
+      const raw = String(extra || "").trim();
+      const skip = !raw || /order not found|invalid tracking token|tidak dijumpai|not found/i.test(raw);
       main.innerHTML = '<div class="card"><p>' + t("orderNotFound") + "</p>" +
-        (extra ? '<p class="hint">' + extra + "</p>" : "") +
+        (!skip ? '<p class="hint">' + escapeHtml(raw) + "</p>" : "") +
         '<p class="hint">' + t("trackCode") + ': ' + escapeHtml(id) + "</p>" +
         '<a class="btn-wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp ' + escapeHtml(s.contactName || "kafe") + " · " + escapeHtml(s.whatsappDisplay) + "</a></div>";
     }

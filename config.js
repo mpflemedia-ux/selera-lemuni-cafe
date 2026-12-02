@@ -18,7 +18,7 @@ const CONFIG = {
   tiktok: "@seleralemunicafe",
   hoursNote: "BUKA Isnin–Jumaat, 9.00 pagi–1.00 petang. TUTUP Sabtu & Ahad.",
   lastOrderNote: "NOTA: order sehari awal untuk mengelakkan sebarang kesulitan.",
-  deliveryNote: "",
+  deliveryNote: "Caj hantar mengikut jarak: bawah 5 km RM7, +RM0.50 setiap km seterusnya.",
 
   // REAL — WhatsApp Kak Nur, 013-2030 683
   whatsappNumber: "60132030683",
@@ -257,6 +257,37 @@ function toISODate(d) {
   return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
 }
 
+const KL_TZ = "Asia/Kuala_Lumpur";
+
+function klParts(date) {
+  const d = (date instanceof Date) ? date : new Date(date || Date.now());
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: KL_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  });
+  const out = {};
+  fmt.formatToParts(d).forEach((x) => { if (x.type !== "literal") out[x.type] = x.value; });
+  return {
+    year: Number(out.year),
+    month: Number(out.month),
+    day: Number(out.day),
+    hour: Number(out.hour),
+    minute: Number(out.minute),
+    second: Number(out.second)
+  };
+}
+
+function klTodayDate(now) {
+  const p = klParts(now || new Date());
+  return new Date(p.year, p.month - 1, p.day);
+}
+
 function parseISODate(iso) {
   const [y, m, d] = (iso || "").split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -273,13 +304,18 @@ function formatDateMy(iso) {
 }
 
 function todayISO(now) {
-  return toISODate(now || new Date());
+  const p = klParts(now || new Date());
+  return p.year + "-" + pad2(p.month) + "-" + pad2(p.day);
 }
 
 /* Tutup Sabtu & Ahad. Order sehari awal. Selepas 8.00 malam, esok juga ditutup. */
 function lunchCutoff(iso) {
-  const d = parseISODate(iso);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 20, 0, 0, 0);
+  const [y, m, d] = (iso || "").split("-").map(Number);
+  if (!y || !m || !d) return new Date(NaN);
+  /* 20:00 Asia/Kuala_Lumpur on the calendar day before the order date (KL is UTC+8, no DST). */
+  const prev = new Date(Date.UTC(y, m - 1, d));
+  prev.setUTCDate(prev.getUTCDate() - 1);
+  return new Date(Date.UTC(prev.getUTCFullYear(), prev.getUTCMonth(), prev.getUTCDate(), 12, 0, 0, 0));
 }
 
 function isSunday(iso) {
@@ -318,14 +354,15 @@ function isDateOrderable(iso, now) {
   if (isBlockedDate(iso)) return false;
   if (iso <= todayISO(now)) return false;
   if (now >= lunchCutoff(iso)) return false;
-  const last = toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + maxAdvanceDays()));
+  const today = klTodayDate(now);
+  const last = toISODate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + maxAdvanceDays()));
   if (iso > last) return false;
   return true;
 }
 
 function firstOrderableDate(now) {
   now = now || new Date();
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const d = klTodayDate(now);
   for (let i = 0; i < 21; i++) {
     const iso = toISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i));
     if (isDateOrderable(iso, now)) return iso;
@@ -336,7 +373,7 @@ function firstOrderableDate(now) {
 function upcomingOrderableDates(count, now) {
   now = now || new Date();
   const out = [];
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const d = klTodayDate(now);
   for (let i = 0; i < 42 && out.length < (count || 14); i++) {
     const iso = toISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i));
     if (isDateOrderable(iso, now)) out.push(iso);
@@ -352,9 +389,14 @@ function buildOrderMessage(order) {
   lines.push("");
   lines.push("Nama: " + (order.name || ""));
   lines.push("Telefon: " + (order.phone || ""));
-  lines.push("Jenis: " + orderTypeLabel(order.type));
+  lines.push("Jenis: " + (order.type === "delivery" ? "Hantar ke alamat" : order.type === "pickup" ? "Ambil sendiri" : (order.type || "")));
   if (order.type === "delivery") lines.push("Alamat: " + (order.address || ""));
-  if (order.date) lines.push("Tarikh: " + formatDateMy(order.date) + " (" + order.date + ")");
+  if (order.date) {
+      const dt = parseISODate(order.date);
+      const daysMs = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+      const tarikh = daysMs[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
+      lines.push("Tarikh: " + tarikh + " (" + order.date + ")");
+    }
   if (slot) lines.push("Waktu: " + slot.label);
   lines.push("");
   lines.push("----------------");
@@ -637,8 +679,8 @@ function shortDateMy(iso) {
 
 function formatDateTimeMy(iso) {
   if (!iso) return "";
-  const d = new Date(iso);
-  return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear() + ", " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  const p = klParts(new Date(iso));
+  return pad2(p.day) + "/" + pad2(p.month) + "/" + p.year + ", " + pad2(p.hour) + ":" + pad2(p.minute);
 }
 
 function newOrderId() {
@@ -670,13 +712,18 @@ function buildOrderMessage(order) {
   lines.push("");
   lines.push("Nama: " + (order.name || ""));
   lines.push("Telefon: " + (order.phone || ""));
-  lines.push("Jenis: " + orderTypeLabel(order.type));
+  lines.push("Jenis: " + (order.type === "delivery" ? "Hantar ke alamat" : order.type === "pickup" ? "Ambil sendiri" : (order.type || "")));
   if (order.type === "delivery") lines.push("Alamat: " + (order.address || ""));
   if (order.mode === "package") {
     lines.push("Mod: Pesanan berhari (" + dayCount(order) + " hari × " + money(s.packagePrice) + ")");
     (order.days || []).forEach((day) => lines.push("• " + packageDayLabel(day)));
   } else {
-    if (order.date) lines.push("Tarikh: " + formatDateMy(order.date) + " (" + order.date + ")");
+    if (order.date) {
+      const dt = parseISODate(order.date);
+      const daysMs = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+      const tarikh = daysMs[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
+      lines.push("Tarikh: " + tarikh + " (" + order.date + ")");
+    }
     if (slot) lines.push("Waktu: " + slot.label);
   }
   lines.push("");
@@ -699,8 +746,10 @@ function buildOrderMessage(order) {
   if (order.type === "delivery") {
     const lala = lalamoveTotal(order);
     if (lala > 0 || (order.distanceKm != null && order.distanceKm !== "")) {
-      const src = deliveryDistanceSourceLabel(order.distanceSource);
-      lines.push("• " + deliveryChargeLabel(order) + " — " + money(lala) + (src ? " (" + src + ")" : ""));
+      const src = order.distanceSource === "osrm" ? "Jarak jalan" : (order.distanceSource === "haversine" ? "Anggaran (lurus × 1.3)" : "");
+      const km = formatDistanceKm(order.distanceKm != null ? order.distanceKm : order.distance_km);
+      const feeLbl = km ? ("Caj hantar (" + km + ")") : "Caj hantar";
+      lines.push("• " + feeLbl + " — " + money(lala) + (src ? " (" + src + ")" : ""));
     } else {
       lines.push("• Caj hantar — pin lokasi untuk kira");
     }

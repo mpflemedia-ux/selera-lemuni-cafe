@@ -122,14 +122,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=11"></script>
+  <script src="config.js?v=12"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js"></script>
-  <script src="ui.js"></script>
-  <script src="calendar.js"></script>
-  <script src="proofs.js"></script>
+  <script src="data.js?v=12"></script>
+  <script src="ui.js?v=12"></script>
+  <script src="calendar.js?v=12"></script>
+  <script src="proofs.js?v=12"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js"></script>
+  <script src="delivery.js?v=12"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -634,18 +634,20 @@
       document.getElementById(id).addEventListener("change", () => { renderConfirm(); updateWa(); });
     });
     document.getElementById("waBtn").addEventListener("click", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("waBtn");
+      if (btn.dataset.submitting === "1") return;
       document.getElementById("confirmForm").dataset.tried = "1";
       const order = gatherOrder();
       const err = validateOrder(order);
       if (err) {
-        e.preventDefault();
         document.getElementById("formError").textContent = err;
         document.getElementById("formError").classList.add("show");
         return;
       }
-      e.preventDefault();
-      const btn = document.getElementById("waBtn");
+      btn.dataset.submitting = "1";
       btn.classList.add("is-disabled");
+      btn.setAttribute("aria-disabled", "true");
       try {
         const saved = await DataAPI.submitCustomerOrder(order);
         if (proofState.items && proofState.items.length) {
@@ -665,7 +667,9 @@
       } catch (ex) {
         document.getElementById("formError").textContent = ex.message || String(ex);
         document.getElementById("formError").classList.add("show");
+        btn.dataset.submitting = "";
         btn.classList.remove("is-disabled");
+        btn.setAttribute("aria-disabled", "false");
       }
     });
     bindLangToggle(() => applyCopy());
