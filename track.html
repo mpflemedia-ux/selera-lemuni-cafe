@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=40" />
+  <link rel="stylesheet" href="styles.css?v=41" />
 </head>
 <body>
   <header class="hero">
@@ -26,11 +26,11 @@
   <main class="wrap" style="padding:0 16px 32px" id="trackMain">
     <div class="card"><p class="hint" id="trackLoading">Membaca pesanan…</p></div>
   </main>
-  <script src="config.js?v=40"></script>
+  <script src="config.js?v=41"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=40"></script>
-  <script src="ui.js?v=40"></script>
-  <script src="proofs.js?v=40"></script>
+  <script src="data.js?v=41"></script>
+  <script src="ui.js?v=41"></script>
+  <script src="proofs.js?v=41"></script>
   <script>
     const params = new URLSearchParams(location.search);
     const id = params.get("id") || "";
@@ -106,6 +106,8 @@
             ? '<span class="spill amber">' + t("proofSubmitted") + "</span>"
             : '<span class="spill warn">' + t("unpaid") + "</span>");
         const canUpload = !paidStatus(order);
+        const due = (typeof customerPaymentDue === "function") ? customerPaymentDue(order) : orderBalance(order);
+        const showPayBox = (typeof showCustomerPayBox === "function") ? showCustomerPayBox(order) : (due > 0);
         const savedProofs = (order.proofs || []);
         const savedHtml = savedProofs.length
           ? '<div class="proof-list">' + savedProofs.map((p) => proofItemHtml(p, { canRemove: false })).join("") + "</div>"
@@ -128,11 +130,14 @@
             return html;
           })() : "") +
           "<p><strong>" + t("total") + ": " + money(orderTotal(order)) + "</strong></p></div>" +
-          paymentDisplayHtml({
-            title: t("paySection"),
-            hint: paidStatus(order) ? "" : t("payHint"),
-            payment: s.payment
-          }) +
+          (showPayBox
+            ? ((due > 0 ? '<div class="baki-row"><span>' + t("balanceDue") + "</span><span>" + money(due) + "</span></div>" : "") +
+              paymentDisplayHtml({
+                title: t("paySection"),
+                hint: t("payHint"),
+                payment: s.payment
+              }))
+            : "") +
           (savedHtml || canUpload ? '<div class="proof-box" id="savedProofs"><strong class="pay-title">' + t("proofTitle") + "</strong>" + savedHtml + "</div>" : "") +
           (canUpload ? proofUploaderHtml({ id: "proofBox", title: savedProofs.length ? t("proofAdd") : "", hint: t("proofHint"), waHint: t("proofWaHint") }) : "") +
           '<a class="btn-wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp ' + escapeHtml(s.contactName || "kafe") + " · " + escapeHtml(s.whatsappDisplay) + "</a>";

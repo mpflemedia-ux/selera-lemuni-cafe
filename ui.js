@@ -999,6 +999,23 @@ function orderBalance(order) {
   if (order.balance != null && order.balance !== "") return Number(order.balance);
   return paidStatus(order) ? 0 : orderTotal(order);
 }
+function customerPaymentDue(order) {
+  if (!order) return 0;
+  if (order.balance != null && order.balance !== "") {
+    const n = Number(order.balance);
+    return Number.isFinite(n) ? Math.max(0, n) : 0;
+  }
+  if (typeof paidStatus === "function" && paidStatus(order)) return 0;
+  const total = typeof orderTotal === "function" ? orderTotal(order) : 0;
+  const paidAmt = (order.payments || []).reduce(function (n, p) { return n + (Number(p.amount) || 0); }, 0);
+  return Math.max(0, total - paidAmt);
+}
+function showCustomerPayBox(order) {
+  if (!order) return false;
+  if (customerPaymentDue(order) > 0) return true;
+  const st = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+  return st === "awaiting_payment" && !(typeof paidStatus === "function" && paidStatus(order));
+}
 function monthKey(d) {
   const x = d instanceof Date ? d : new Date(d);
   return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0");
