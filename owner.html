@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=39" />
+  <link rel="stylesheet" href="styles.css?v=40" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -133,14 +133,14 @@
     </div>
   </div>
 
-  <script src="config.js?v=39"></script>
+  <script src="config.js?v=40"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=39"></script>
-  <script src="ui.js?v=39"></script>
-  <script src="proofs.js?v=39"></script>
-  <script src="expenses.js?v=39"></script>
+  <script src="data.js?v=40"></script>
+  <script src="ui.js?v=40"></script>
+  <script src="proofs.js?v=40"></script>
+  <script src="expenses.js?v=40"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=39"></script>
+  <script src="delivery.js?v=40"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -826,7 +826,6 @@
         "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" +
         methodPick +
         (baki > 0 ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
-        paymentDisplayHtml({ compact: true, payment: S().payment, meta: true, title: t("paySection") }) +
         '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
         '<a class="btn-wa" id="waCust" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, paidStatus(order) ? "ready" : "payment")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("waCustomer") + "</a>" +
         '<a class="btn-ghost" style="width:100%;margin-top:8px;display:flex" href="' + buildWhatsAppUrl(phone, "Assalamualaikum, " + (order.name || "") + ".\\n\\nLink jejak: " + trackUrl(order.id) + "\\n\\nKak Nur") + '" target="_blank" rel="noopener">' + t("sendTrackLink") + "</a>" +

@@ -1056,7 +1056,7 @@ function paymentDisplayHtml(opts) {
   const title = opts.title != null ? opts.title : "";
   const hint = opts.hint != null ? opts.hint : "";
   const showMeta = opts.meta !== false;
-  return '<div class="pay-box' + (opts.compact ? " compact" : "") + '">' +
+  return '<div class="pay-box">' +
     (title ? '<strong class="pay-title">' + title + "</strong>" : "") +
     '<div class="pay-visuals">' +
       '<div class="pay-qr-wrap">' +
