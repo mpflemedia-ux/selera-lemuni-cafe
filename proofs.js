@@ -338,11 +338,11 @@ if (typeof DataAPI !== "undefined") {
     return order;
   };
 
-  DataAPI.reviewProofs = async function (orderId, action, reason) {
+  DataAPI.reviewProofs = async function (orderId, action, reason, method) {
     const order = DataAPI.getOrder(orderId);
     if (!order) return null;
     if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
-      if (action === "accept") return await DataAPI.confirmPayment(order);
+      if (action === "accept") return await DataAPI.confirmPayment(order, null, method || "duitnow");
       return await DataAPI.rejectProof(order, reason || "Ditolak");
     }
     const now = new Date().toISOString();

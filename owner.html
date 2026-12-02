@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="styles.css?v=19" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -85,6 +85,15 @@
     <div class="sheet-body" id="detailBody"></div>
   </section>
 
+  <section class="sheet" id="paySheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="paySheetTitle">Bayaran</h2>
+      <button type="button" class="icon-btn" id="closePaySheet" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-body" id="paySheetBody"></div>
+  </section>
+
   <div class="modal" id="confirmModal" role="dialog" aria-modal="true">
     <div class="modal-box">
       <h3 id="confirmTitle">Padam?</h3>
@@ -109,11 +118,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=14"></script>
+  <script src="config.js?v=19"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=14"></script>
-  <script src="ui.js?v=16"></script>
-  <script src="proofs.js?v=14"></script>
+  <script src="data.js?v=19"></script>
+  <script src="ui.js?v=19"></script>
+  <script src="proofs.js?v=19"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="delivery.js?v=14"></script>
   <script>
@@ -229,6 +238,16 @@
     document.getElementById("openDrawer").onclick = openDrawer;
     document.getElementById("overlay").addEventListener("click", () => { closeDrawer(); closeUiSheets(); });
     document.getElementById("closeDetail").onclick = () => { closeUiSheets(); openOrderId = null; };
+    document.getElementById("closePaySheet").onclick = () => { closeUiSheets(); };
+    document.getElementById("paySheet").addEventListener("click", (e) => {
+      const srt = e.target.closest("[data-pay-sort]");
+      if (srt) { saveDashFilters({ sort: srt.getAttribute("data-pay-sort") }); renderPaySheet(); return; }
+      const payRow = e.target.closest("[data-open-pay-order]");
+      if (payRow) {
+        closeUiSheets();
+        openDetail(payRow.getAttribute("data-open-pay-order"));
+      }
+    });
     document.getElementById("fabAdd").onclick = () => showView("add");
 
     function renderDrawer() {
@@ -382,38 +401,172 @@
         (baki > 0 ? "<div class='obaki'>" + t("balanceShort", { amt: money(baki) }) + "</div>" : "") + "</div></button>";
     }
 
+    const DASH_PERIOD_KEY = "slc-dash-period";
+    const DASH_FROM_KEY = "slc-dash-period-from";
+    const DASH_TO_KEY = "slc-dash-period-to";
+    const DASH_METHOD_KEY = "slc-dash-pay-method";
+    const DASH_SORT_KEY = "slc-dash-pay-sort";
+
+    function loadDashFilters() {
+      let kind = "month", from = "", to = "", method = "all", sort = "newest";
+      try {
+        kind = localStorage.getItem(DASH_PERIOD_KEY) || "month";
+        from = localStorage.getItem(DASH_FROM_KEY) || "";
+        to = localStorage.getItem(DASH_TO_KEY) || "";
+        method = localStorage.getItem(DASH_METHOD_KEY) || "all";
+        sort = localStorage.getItem(DASH_SORT_KEY) || "newest";
+      } catch (e) {}
+      if (["today", "week", "month", "last_month", "custom"].indexOf(kind) < 0) kind = "month";
+      if (["all", "duitnow", "cash"].indexOf(method) < 0) method = "all";
+      if (["newest", "oldest", "amount_desc", "amount_asc"].indexOf(sort) < 0) sort = "newest";
+      return { kind: kind, from: from, to: to, method: method, sort: sort };
+    }
+    function saveDashFilters(next) {
+      const cur = Object.assign(loadDashFilters(), next || {});
+      try {
+        localStorage.setItem(DASH_PERIOD_KEY, cur.kind);
+        localStorage.setItem(DASH_FROM_KEY, cur.from || "");
+        localStorage.setItem(DASH_TO_KEY, cur.to || "");
+        localStorage.setItem(DASH_METHOD_KEY, cur.method);
+        localStorage.setItem(DASH_SORT_KEY, cur.sort);
+      } catch (e) {}
+      return cur;
+    }
+    function currentDashRange() {
+      const f = loadDashFilters();
+      return dashPeriodRange(f.kind, f.from, f.to);
+    }
+    function periodTitle(base, range) {
+      const map = { today: base + "Today", week: base + "Week", month: base + "Month", last_month: base + "LastMonth", custom: base + "Range" };
+      const key = map[range.kind] || map.month;
+      if (range.kind === "custom") {
+        const a = (range.from || "").slice(8, 10) + "/" + (range.from || "").slice(5, 7);
+        const b = (range.to || "").slice(8, 10) + "/" + (range.to || "").slice(5, 7);
+        return t(key, { from: a, to: b });
+      }
+      return t(key);
+    }
+    function orderInPeriod(o, range) {
+      return orderDates(o).some((d) => dateInRange(d, range.from, range.to));
+    }
+    function paymentsInFilter(list, range, method) {
+      const rows = [];
+      (list || []).forEach(function (o) {
+        collectOrderPayments(o).forEach(function (p) {
+          if (!dateInRange(paymentKlDate(p), range.from, range.to)) return;
+          if (method && method !== "all" && normalizePayMethod(p) !== method) return;
+          rows.push({
+            order: o,
+            payment: p,
+            amount: Number(p.amount) || 0,
+            at: p.at || p.created_at || "",
+            date: paymentKlDate(p),
+            method: normalizePayMethod(p)
+          });
+        });
+      });
+      return rows;
+    }
+    function sortPayments(rows, sort) {
+      const list = (rows || []).slice();
+      list.sort(function (a, b) {
+        if (sort === "oldest") return String(a.at || a.date).localeCompare(String(b.at || b.date));
+        if (sort === "amount_desc") return b.amount - a.amount;
+        if (sort === "amount_asc") return a.amount - b.amount;
+        return String(b.at || b.date).localeCompare(String(a.at || a.date));
+      });
+      return list;
+    }
+    function dashChip(attr, value, current, label) {
+      return '<button type="button" class="chip' + (current === value ? " on" : "") + '" ' + attr + '="' + value + '">' + escapeHtml(label) + "</button>";
+    }
+
     function renderDash() {
       const s = S();
       const list = DataAPI.listOrders();
+      const filters = loadDashFilters();
+      const range = currentDashRange();
       const overdue = list.filter((o) => bucket(o) === "overdue");
       const today = list.filter((o) => bucket(o) === "today");
       const tomorrow = list.filter((o) => bucket(o) === "tomorrow");
-      const unpaid = list.filter((o) => orderBalance(o) > 0);
+      const periodOrders = list.filter((o) => orderInPeriod(o, range));
+      const unpaid = periodOrders.filter((o) => orderBalance(o) > 0);
       const unpaidSum = unpaid.reduce((n, o) => n + orderBalance(o), 0);
-      const mk = monthKey(new Date());
-      const monthPaid = list.filter((o) => {
-        if (!paidStatus(o)) return false;
-        const pts = (o.payments || []).map((p) => p.at).concat([o.createdAt, primaryDate(o)]);
-        return pts.some((d) => d && monthKey(d) === mk);
-      }).reduce((n, o) => n + orderTotal(o), 0);
-      const upcoming = list.filter((o) => o.status !== "done" && orderDates(o).some((d) => d >= todayISO()));
+      const payRows = paymentsInFilter(list, range, filters.method);
+      const moneyIn = payRows.reduce((n, r) => n + r.amount, 0);
+      const calOpen = periodOrders.filter((o) => o.status !== "done");
+      const calDone = periodOrders.length - calOpen.length;
+      const allUnpaid = list.filter((o) => orderBalance(o) > 0);
       let summary = "";
       if (overdue.length) summary += '<span class="warn">' + tn(overdue.length, "dashOverdueOne", "dashOverdueMany") + "</span> ";
       summary += t("dashTodayTomorrow", { today: today.length, tomorrow: tomorrow.length });
-      if (unpaid.length) summary += " " + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + ".";
+      if (allUnpaid.length) summary += " " + tn(allUnpaid.length, "customersUnpaidOne", "customersUnpaidMany") + ".";
       const newProofs = list.filter((o) => hasPendingProof(o)).length;
       if (newProofs) summary += " " + tn(newProofs, "dashNewProofOne", "dashNewProofMany");
+      const periods = [
+        ["today", t("periodToday")],
+        ["week", t("periodWeek")],
+        ["month", t("periodMonth")],
+        ["last_month", t("periodLastMonth")],
+        ["custom", t("periodCustom")]
+      ];
+      const methods = [
+        ["all", t("payMethodAll")],
+        ["duitnow", t("payDuitNowTransfer")],
+        ["cash", t("payCash")]
+      ];
+      const rangeBox = filters.kind === "custom"
+        ? '<div class="dash-range">' +
+          "<label>" + t("periodFrom") + '<input type="date" class="field" id="dashFrom" value="' + escapeHtml(range.from) + '" /></label>' +
+          "<label>" + t("periodTo") + '<input type="date" class="field" id="dashTo" value="' + escapeHtml(range.to) + '" /></label>' +
+          '<button type="button" class="btn-primary" id="dashApplyRange">' + t("payApplyRange") + "</button></div>"
+        : "";
       document.getElementById("view-dash").innerHTML =
         '<div class="greet-card"><h2>' + greetingWord() + ", " + escapeHtml(s.contactName || "Kak Nur") + "!</h2><p>" + summary + "</p></div>" +
         '<div class="btn-row">' +
         '<button type="button" class="btn-primary" data-go="add">' + icon("plus", 16) + " " + t("newOrder") + "</button>" +
         '<button type="button" class="btn-ghost" data-go="calendar">' + icon("calendar", 16) + " " + t("calendar") + "</button></div>" +
+        '<div class="dash-filters">' +
+        '<div class="chips" role="tablist" aria-label="' + escapeHtml(t("periodMonth")) + '">' + periods.map((x) => dashChip("data-dash-period", x[0], filters.kind, x[1])).join("") + "</div>" +
+        '<div class="chips" style="padding-top:8px" role="tablist" aria-label="' + escapeHtml(t("payMethodLabel")) + '">' + methods.map((x) => dashChip("data-dash-method", x[0], filters.method, x[1])).join("") + "</div>" +
+        rangeBox +
+        "</div>" +
         '<div class="stat-grid">' +
-        '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + t("todayOrders") + '</div><div class="num">' + today.length + '</div><div class="sub">' + t("dashUpcomingSub", { upcoming: upcoming.length, tomorrow: tomorrow.length }) + "</div></button>" +
-        '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + t("unpaidBalance") + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + "</div></button>" +
-        '<button type="button" class="stat-card tone-green" data-go="receipts">' + iconTile("receipt", "green") + '<div class="lbl">' + t("monthIn") + '</div><div class="num">' + money(monthPaid).replace(" ","") + "</div></button>" +
-        '<button type="button" class="stat-card tone-blue" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="lbl">' + t("calendar") + '</div><div class="num">' + upcoming.length + "</div></button>" +
+        '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + escapeHtml(periodTitle("ordersIn", range)) + '</div><div class="num">' + periodOrders.length + '</div><div class="sub">' + t("dashOrdersSub", { n: periodOrders.length }) + "</div></button>" +
+        '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + escapeHtml(periodTitle("unpaidIn", range)) + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + (unpaid.filter((o) => hasPendingProof(o)).length ? " · " + tn(unpaid.filter((o) => hasPendingProof(o)).length, "dashNewProofOne", "dashNewProofMany") : "") + "</div></button>" +
+        '<button type="button" class="stat-card tone-green" data-open-paysheet="1">' + iconTile("receipt", "green") + '<div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + money(moneyIn).replace(" ","") + '</div><div class="sub">' + (filters.method === "all" ? t("payMethodAll") : (filters.method === "cash" ? t("payCash") : t("payDuitNowTransfer"))) + " · " + payRows.length + "</div></button>" +
+        '<button type="button" class="stat-card tone-blue" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="lbl">' + escapeHtml(periodTitle("calendarIn", range)) + '</div><div class="num">' + calOpen.length + '</div><div class="sub">' + t("dashCalSub", { open: calOpen.length, done: calDone }) + "</div></button>" +
         "</div>";
+    }
+
+    function renderPaySheet() {
+      const filters = loadDashFilters();
+      const range = currentDashRange();
+      const rows = sortPayments(paymentsInFilter(DataAPI.listOrders(), range, filters.method), filters.sort);
+      const total = rows.reduce((n, r) => n + r.amount, 0);
+      const sorts = [
+        ["newest", t("paySortNewest")],
+        ["oldest", t("paySortOldest")],
+        ["amount_desc", t("paySortHigh")],
+        ["amount_asc", t("paySortLow")]
+      ];
+      document.getElementById("paySheetTitle").textContent = t("payListTitle");
+      let html = '<div class="pay-sheet-total"><div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + money(total).replace(" ","") + "</div></div>";
+      html += '<div class="chips pay-sort-row">' + sorts.map((x) => dashChip("data-pay-sort", x[0], filters.sort, x[1])).join("") + "</div>";
+      if (!rows.length) {
+        html += '<p class="hint" style="padding:16px 4px">' + t("payEmpty") + "</p>";
+      } else {
+        html += rows.map(function (r) {
+          const o = r.order;
+          const when = r.at ? formatDateTimeMy(r.at) : (r.date || "");
+          return '<button type="button" class="pay-item" data-open-pay-order="' + escapeHtml(o.id) + '">' +
+            '<div class="pay-item-top"><span class="pay-item-no">' + escapeHtml(o.receiptNo || o.id) + '</span><span class="pay-item-amt">' + money(r.amount).replace(" ","") + "</span></div>" +
+            '<div class="pay-item-meta">' + escapeHtml(o.name || t("noName")) + " · " + escapeHtml(when) + " · " + escapeHtml(payMethodLabel(r.payment || r)) + "</div>" +
+            "</button>";
+        }).join("");
+      }
+      document.getElementById("paySheetBody").innerHTML = html;
+      openUiSheet("paySheet");
     }
 
     function renderOrders() {
@@ -510,7 +663,10 @@
         return order;
       }
       if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
-        if (status === "payment_confirmed") await DataAPI.confirmPayment(order);
+        if (status === "payment_confirmed") {
+          const chip = document.querySelector("[data-accept-method].on");
+          await DataAPI.confirmPayment(order, null, (chip && chip.getAttribute("data-accept-method")) || "duitnow");
+        }
         else await DataAPI.setStatus(order, status, deliveryFee);
         return DataAPI.getOrder(order.id);
       }
@@ -552,7 +708,13 @@
       const baki = orderBalance(order);
       const stages = flow.map((id) => '<button type="button" data-stage="' + id + '" class="' + (order.status === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
       const phone = order.phone || "";
-      const pays = (order.payments || []).map((p) => '<div class="pay-row"><span>' + icon("camera", 16) + " " + (p.method === "bank" ? t("bankTransfer") : t("duitnow")) + " · " + (p.at ? formatDateTimeMy(p.at) : "") + "</span><span>−" + money(p.amount) + "</span></div>").join("");
+      const pays = (order.payments || []).map((p) => '<div class="pay-row"><span>' + icon("camera", 16) + " " + payMethodLabel(p) + " · " + (p.at || p.payment_date ? formatDateTimeMy(p.at || p.payment_date) : "") + "</span><span>−" + money(p.amount) + "</span></div>").join("");
+      const defaultMethod = hasPendingProof(order) ? "duitnow" : "duitnow";
+      const methodPick = baki > 0
+        ? '<div class="pay-method-pick"><div class="k">' + t("payMethodLabel") + "</div><div class='chips'>" +
+          '<button type="button" class="chip on" data-accept-method="duitnow">' + t("payDuitNowTransfer") + "</button>" +
+          '<button type="button" class="chip" data-accept-method="cash">' + t("payCash") + "</button></div></div>"
+        : "";
       document.getElementById("detailBody").innerHTML =
         '<div class="pills">' + statusPills(order) + (order.receiptNo ? ' <span class="spill">#' + escapeHtml(order.receiptNo) + "</span>" : "") + "</div>" +
         '<div class="meta-grid">' +
@@ -576,6 +738,7 @@
           : "") +
         "</div>" +
         "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" +
+        methodPick +
         (baki > 0 ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
         paymentDisplayHtml({ compact: true, payment: S().payment, meta: true, title: t("paySection") }) +
         '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
@@ -588,6 +751,35 @@
     }
 
     document.getElementById("app").addEventListener("click", (e) => {
+      const per = e.target.closest("[data-dash-period]");
+      if (per) {
+        const kind = per.getAttribute("data-dash-period");
+        const cur = loadDashFilters();
+        if (kind === "custom" && !cur.from) {
+          const r = dashPeriodRange("month");
+          saveDashFilters({ kind: "custom", from: r.from, to: r.to });
+        } else saveDashFilters({ kind: kind });
+        renderDash();
+        return;
+      }
+      const meth = e.target.closest("[data-dash-method]");
+      if (meth) { saveDashFilters({ method: meth.getAttribute("data-dash-method") }); renderDash(); return; }
+      if (e.target.id === "dashApplyRange" || e.target.closest("#dashApplyRange")) {
+        const fromEl = document.getElementById("dashFrom");
+        const toEl = document.getElementById("dashTo");
+        saveDashFilters({ kind: "custom", from: (fromEl && fromEl.value) || "", to: (toEl && toEl.value) || "" });
+        renderDash();
+        return;
+      }
+      if (e.target.closest("[data-open-paysheet]")) { renderPaySheet(); return; }
+      const srt = e.target.closest("[data-pay-sort]");
+      if (srt) { saveDashFilters({ sort: srt.getAttribute("data-pay-sort") }); renderPaySheet(); return; }
+      const payRow = e.target.closest("[data-open-pay-order]");
+      if (payRow) {
+        closeUiSheets();
+        openDetail(payRow.getAttribute("data-open-pay-order"));
+        return;
+      }
       const go = e.target.closest("[data-go]");
       if (go) { showView(go.getAttribute("data-go")); return; }
       const open = e.target.closest("[data-open]");
@@ -615,11 +807,13 @@
       }
       if (e.target.id === "confirmProof" || e.target.closest("#confirmProof")) {
         const amt = orderBalance(order);
-        await DataAPI.reviewProofs(order.id, "accept");
+        const proofMethodChip = document.querySelector("[data-accept-method].on");
+        const proofMethod = (proofMethodChip && proofMethodChip.getAttribute("data-accept-method")) || "duitnow";
+        await DataAPI.reviewProofs(order.id, "accept", "", proofMethod);
         const fresh = DataAPI.getOrder(order.id) || order;
         if (!DataAPI.live() && fresh) {
           fresh.payments = fresh.payments || [];
-          if (amt > 0) fresh.payments.push({ amount: amt, method: "bukti", at: new Date().toISOString() });
+          if (amt > 0) fresh.payments.push({ amount: amt, method: proofMethod, at: new Date().toISOString(), payment_date: todayISO() });
           fresh.paid = true;
           if (fresh.status === "proof_submitted" || fresh.status === "awaiting_payment") await setStatus(fresh, "payment_confirmed");
           else DataAPI.upsertOrder(fresh);
@@ -640,13 +834,20 @@
         await setStatus(order, order.status, fee);
         openDetail(order.id); showView(view); return;
       }
+      const methodChip = e.target.closest("[data-accept-method]");
+      if (methodChip) {
+        document.querySelectorAll("[data-accept-method]").forEach((x) => x.classList.toggle("on", x === methodChip));
+        return;
+      }
       if (e.target.id === "acceptPay" || e.target.closest("#acceptPay")) {
+        const picked = document.querySelector("[data-accept-method].on");
+        const method = picked ? picked.getAttribute("data-accept-method") : "duitnow";
         if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
-          await DataAPI.confirmPayment(order);
+          await DataAPI.confirmPayment(order, null, method);
         } else {
           const amt = orderBalance(order);
           order.payments = order.payments || [];
-          order.payments.push({ amount: amt, method: "duitnow", at: new Date().toISOString() });
+          order.payments.push({ amount: amt, method: method, at: new Date().toISOString(), payment_date: todayISO() });
           order.paid = true;
           if (order.status === "awaiting_payment") await setStatus(order, "payment_confirmed");
           else DataAPI.upsertOrder(order);

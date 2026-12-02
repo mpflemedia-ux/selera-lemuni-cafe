@@ -863,3 +863,61 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   display: flex; justify-content: space-between; gap: 12px; margin: 4px 0;
 }
 .sum-total { margin-top: 10px; font-weight: 800; font-size: 1.05rem; color: var(--maroon); }
+
+
+/* Dashboard period / payment filters + payments sheet */
+.dash-filters { padding: 0 14px 12px; overflow: hidden; }
+.dash-filters .chips {
+  padding: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.dash-filters .chips::-webkit-scrollbar { display: none; }
+.dash-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: end;
+}
+.dash-range label { margin: 0; min-width: 0; }
+.dash-range .field { margin-top: 4px; min-height: 42px; }
+.dash-range .btn-primary { grid-column: 1 / -1; min-height: 42px; }
+.pay-sheet-total {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin: 0 0 10px;
+}
+.pay-sheet-total .lbl { font-size: 0.82rem; font-weight: 700; color: var(--hours-ink, var(--maroon)); }
+.pay-sheet-total .num { font-size: 1.45rem; font-weight: 800; color: var(--hours-ink, var(--maroon)); }
+.pay-sort-row { padding: 0 0 10px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.pay-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--card, #fff);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+.pay-item-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pay-item-no { font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pay-item-amt { font-weight: 800; white-space: nowrap; color: var(--hours-ink, var(--maroon)); }
+.pay-item-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 4px;
+  overflow: hidden;
+  word-break: break-word;
+}
+.pay-method-pick { margin: 10px 0 8px; }
+.pay-method-pick .chips { padding: 6px 0 0; }
+.stat-card .lbl { overflow-wrap: anywhere; }

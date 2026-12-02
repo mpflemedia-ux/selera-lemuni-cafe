@@ -307,6 +307,88 @@ function todayISO(now) {
   const p = klParts(now || new Date());
   return p.year + "-" + pad2(p.month) + "-" + pad2(p.day);
 }
+function isoFromYmd(y, m, d) {
+  return y + "-" + pad2(m) + "-" + pad2(d);
+}
+function addDaysISO(iso, n) {
+  const d = parseISODate(iso);
+  d.setDate(d.getDate() + Number(n) || 0);
+  return isoFromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+function startOfWeekISO(iso) {
+  const d = parseISODate(iso || todayISO());
+  const dow = d.getDay();
+  d.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1));
+  return isoFromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+function endOfWeekISO(iso) {
+  return addDaysISO(startOfWeekISO(iso), 6);
+}
+function startOfMonthISO(iso) {
+  const p = String(iso || todayISO()).slice(0, 7);
+  return p + "-01";
+}
+function endOfMonthISO(iso) {
+  return addDaysISO(startOfMonthISO(addDaysISO(startOfMonthISO(iso), 32)), -1);
+}
+function dashPeriodRange(kind, from, to, now) {
+  const today = todayISO(now);
+  kind = kind || "month";
+  if (kind === "today") return { kind: kind, from: today, to: today };
+  if (kind === "week") {
+    const start = startOfWeekISO(today);
+    return { kind: kind, from: start, to: endOfWeekISO(today) };
+  }
+  if (kind === "last_month") {
+    const last = addDaysISO(startOfMonthISO(today), -1);
+    return { kind: kind, from: startOfMonthISO(last), to: last };
+  }
+  if (kind === "custom") {
+    let a = from || today;
+    let b = to || today;
+    if (a > b) { const x = a; a = b; b = x; }
+    return { kind: kind, from: a, to: b };
+  }
+  return { kind: "month", from: startOfMonthISO(today), to: endOfMonthISO(today) };
+}
+function dateInRange(iso, from, to) {
+  const d = String(iso || "").slice(0, 10);
+  return !!d && d >= from && d <= to;
+}
+function paymentKlDate(p) {
+  if (!p) return "";
+  if (p.payment_date) return String(p.payment_date).slice(0, 10);
+  const raw = p.at || p.created_at || p.createdAt || "";
+  if (!raw) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(raw))) return String(raw);
+  try {
+    const parts = klParts(raw);
+    return isoFromYmd(parts.year, parts.month, parts.day);
+  } catch (e) {
+    return String(raw).slice(0, 10);
+  }
+}
+function normalizePayMethod(p) {
+  const m = String((p && (p.method || p.payment_method || p.pay_channel)) || "").toLowerCase();
+  if (m === "cash" || m === "tunai") return "cash";
+  return "duitnow";
+}
+function payMethodLabel(p) {
+  return normalizePayMethod(p) === "cash" ? t("payCash") : t("payDuitNowTransfer");
+}
+function collectOrderPayments(order) {
+  const rows = (order && order.payments) ? order.payments.slice() : [];
+  if (rows.length) return rows;
+  if (order && order.paid) {
+    return [{
+      method: "duitnow",
+      amount: (typeof orderTotal === "function") ? orderTotal(order) : 0,
+      at: order.createdAt || order.created_at || "",
+      payment_date: String(order.createdAt || order.created_at || order.date || "").slice(0, 10)
+    }];
+  }
+  return [];
+}
 
 /* Tutup Sabtu & Ahad. Order sehari awal. Selepas 8.00 malam, esok juga ditutup. */
 function lunchCutoff(iso) {

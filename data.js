@@ -166,7 +166,7 @@ const DataAPI = {
       })),
       statusHistory: (events || []).map((e) => ({ status: e.status, at: e.at || e.created_at, note: e.note })),
       createdAt: row.created_at || row.createdAt,
-      payments: row.paid ? [{ method: "duitnow" }] : []
+      payments: Array.isArray(row.payments) ? row.payments : (row.paid ? [{ method: "duitnow" }] : [])
     };
   },
 
@@ -221,8 +221,47 @@ const DataAPI = {
       .order("created_at", { ascending: false });
     if (error) throw error;
     DataAPI._cache = (data || []).map(DataAPI.mapRow).filter((o) => !DataAPI._isDeleted(o));
+    try {
+      const payRes = await DataAPI._sb.rpc("slc_owner_list_payments");
+      if (!payRes.error) DataAPI._attachPayments(DataAPI._cache, payRes.data);
+    } catch (e) {}
     DataAPI._writeLocal(DataAPI._cache);
     return DataAPI._cache;
+  },
+
+  _attachPayments: function (orders, raw) {
+    const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.payments) ? raw.payments : []);
+    const byOrder = {};
+    list.forEach(function (p) {
+      const oid = p.order_id || p.orderId;
+      if (!oid) return;
+      if (!byOrder[oid]) byOrder[oid] = [];
+      byOrder[oid].push({
+        id: p.id,
+        amount: Number(p.amount) || 0,
+        method: (typeof normalizePayMethod === "function") ? normalizePayMethod(p) : (p.payment_method === "cash" ? "cash" : "duitnow"),
+        payment_method: p.payment_method,
+        pay_channel: p.pay_channel,
+        at: p.created_at || p.at || "",
+        payment_date: p.payment_date || "",
+        ref_no: p.ref_no || ""
+      });
+    });
+    (orders || []).forEach(function (o) {
+      const rows = byOrder[o.mcoreOrderId] || byOrder[o.id] || [];
+      if (rows.length) o.payments = rows;
+      else if (o.paid && !(o.payments && o.payments.length && o.payments[0].amount != null)) {
+        o.payments = [{
+          method: "duitnow",
+          amount: (typeof orderTotal === "function") ? orderTotal(o) : 0,
+          at: o.createdAt || "",
+          payment_date: String(o.createdAt || o.date || "").slice(0, 10)
+        }];
+      } else if (!o.paid) {
+        o.payments = o.payments || [];
+      }
+    });
+    return orders;
   },
 
   submitCustomerOrder: async function (order) {
