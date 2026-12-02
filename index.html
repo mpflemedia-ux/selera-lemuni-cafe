@@ -2,6 +2,35 @@
 <html lang="ms">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    (function () {
+      var TWA = "android-app://io.github.mpflemedia_ux.twa";
+      var KEY = "slc_app_mode";
+      try {
+        var q = new URLSearchParams(location.search || "");
+        var hash = location.hash || "";
+        var ref = String(document.referrer || "");
+        var fromTwa = ref.indexOf(TWA) === 0;
+        if (fromTwa) {
+          localStorage.setItem(KEY, "owner");
+          sessionStorage.setItem(KEY, "owner");
+        }
+        if (q.get("menu") === "1") return;
+        if (hash && hash !== "#") return;
+        var flag = localStorage.getItem(KEY) === "owner" || sessionStorage.getItem(KEY) === "owner";
+        var standalone = false;
+        try {
+          standalone = !!(window.matchMedia && (
+            window.matchMedia("(display-mode: standalone)").matches ||
+            window.matchMedia("(display-mode: fullscreen)").matches
+          ));
+        } catch (e1) {}
+        if (fromTwa || (flag && standalone)) {
+          location.replace("owner.html");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#B8326A" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -13,7 +42,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 </head>
 <body>
@@ -123,14 +152,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=21"></script>
+  <script src="config.js?v=22"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=21"></script>
-  <script src="ui.js?v=21"></script>
-  <script src="calendar.js?v=21"></script>
-  <script src="proofs.js?v=21"></script>
+  <script src="data.js?v=22"></script>
+  <script src="ui.js?v=22"></script>
+  <script src="calendar.js?v=22"></script>
+  <script src="proofs.js?v=22"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=21"></script>
+  <script src="delivery.js?v=22"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {

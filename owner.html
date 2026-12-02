@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -39,6 +39,7 @@
         <button type="submit" class="btn-primary" style="width:100%;margin-top:12px" id="authSubmit">Log masuk</button>
         <button type="button" class="btn-ghost" id="authOffline" style="width:100%;margin-top:8px">Mod luar talian (demo PIN)</button>
       </form>
+      <p class="footer-link" style="margin-top:16px"><a href="index.html?menu=1" id="viewCustomerMenuLink">Lihat menu customer</a></p>
     </div>
   </div>
 
@@ -119,13 +120,13 @@
     </div>
   </div>
 
-  <script src="config.js?v=21"></script>
+  <script src="config.js?v=22"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=21"></script>
-  <script src="ui.js?v=21"></script>
-  <script src="proofs.js?v=21"></script>
+  <script src="data.js?v=22"></script>
+  <script src="ui.js?v=22"></script>
+  <script src="proofs.js?v=22"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=21"></script>
+  <script src="delivery.js?v=22"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -268,6 +269,8 @@
         html += '<button type="button" class="d-item' + (view === it.id ? " on" : "") + '" data-view="' + it.id + '">' +
           iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span></button>";
       });
+      html += '<a class="d-item" id="drawerCustomerMenu" href="index.html?menu=1">' +
+        iconTile("rice", "pink", 20) + "<span>" + t("viewCustomerMenu") + "</span></a>";
       document.getElementById("drawerNav").innerHTML = html;
     }
     document.getElementById("drawerNav").addEventListener("click", (e) => {
@@ -346,6 +349,14 @@
       if (det && !document.getElementById("detailSheet").classList.contains("open")) det.textContent = t("orderNoun");
       const openDr = document.getElementById("openDrawer");
       if (openDr) openDr.setAttribute("aria-label", t("orders"));
+      const custMenu = t("viewCustomerMenu");
+      const pinMenu = document.getElementById("viewCustomerMenuLink");
+      if (pinMenu) pinMenu.textContent = custMenu;
+      const drawerMenu = document.getElementById("drawerCustomerMenu");
+      if (drawerMenu) {
+        const lab = drawerMenu.querySelector("span");
+        if (lab) lab.textContent = custMenu;
+      }
     }
     bindLangToggle(() => { applyOwnerChrome(); if (!document.getElementById("app").classList.contains("hidden")) showView(view, openOrderId); });
 

@@ -11,7 +11,10 @@
   "orientation": "portrait",
   "theme_color": "#B8326A",
   "background_color": "#FFF7FA",
-  "categories": ["food", "shopping"],
+  "categories": [
+    "food",
+    "shopping"
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -66,15 +69,40 @@
       "name": "Menu",
       "short_name": "Menu",
       "description": "Buka menu dan buat tempahan",
-      "url": "./",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "url": "./index.html?menu=1",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Jejak pesanan",
       "short_name": "Jejak",
       "description": "Semak status tempahan",
       "url": "./track.html",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Owner",
+      "short_name": "Owner",
+      "description": "Log masuk pemilik",
+      "url": "./owner.html",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
