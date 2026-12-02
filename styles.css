@@ -829,7 +829,8 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .receipt-paper.size-kecil .r-table th { padding: 3px 3px; }
 .receipt-paper.size-kecil .r-table td { padding: 3px 3px; }
 .receipt-paper.size-kecil .r-opt { font-size: 7.5pt; }
-.receipt-paper.size-kecil .r-totals { margin: 6px 0 0 auto; width: min(100%, 42mm); font-size: 9pt; gap: 3px 8px; }
+.receipt-paper.size-kecil .r-totals { margin: 6px 0 0 auto; width: max-content; max-width: 100%; font-size: 9pt; gap: 3px 8px; }
+.receipt-paper.size-kecil .r-totals span { white-space: nowrap; }
 .receipt-paper.size-kecil .r-tot-row.grand span { padding: 4px 6px; font-size: 11pt; font-weight: 800; }
 .receipt-paper.size-kecil .r-status { margin: 8px 0 0; font-size: 9pt; }
 .receipt-paper.size-kecil .r-thanks { margin: 8px 0 0; }

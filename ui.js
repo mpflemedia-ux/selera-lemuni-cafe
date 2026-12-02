@@ -1389,12 +1389,15 @@ function receiptPaperHtml(order, size) {
     totals += '<div class="r-tot-row"><span>' + escapeHtml(feeLbl) + "</span><span>" + money(fee) + "</span></div>";
   }
   totals += '<div class="r-tot-row grand"><span>' + escapeHtml(typeof t === "function" ? t("receiptTotal") : "Jumlah") + "</span><span>" + money(total) + "</span></div>";
-  return '<div class="receipt-paper size-' + size + '" id="receiptPaper">' +
+  const head = size === "kecil" ? "" : (
     '<header class="r-head">' +
       '<img class="r-logo" src="' + escapeHtml(s.logo || "logo.png") + '" alt="' + escapeHtml(s.cafeName || "Selera Lemuni Cafe") + '" />' +
       (brand ? '<p class="r-reg">' + escapeHtml(brand) + "</p>" : "") +
       '<h1 class="r-title">' + escapeHtml(typeof t === "function" ? t("receiptTitle") : "Receipt") + "</h1>" +
-    "</header>" +
+    "</header>"
+  );
+  return '<div class="receipt-paper size-' + size + '" id="receiptPaper">' +
+    head +
     '<div class="receipt-grid"><div><h4>' + escapeHtml(typeof t === "function" ? t("billedTo") : "Billed to") + "</h4><p>" + billed + "</p></div>" +
     '<div class="r-meta"><h4>' + escapeHtml(typeof t === "function" ? t("receiptNoLabel") : "RECEIPT NO:") + "</h4><p>" + escapeHtml(order.receiptNo || "—") + "</p>" +
     "<h4>" + escapeHtml(typeof t === "function" ? t("dayDate") : "Day / Date") + "</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
