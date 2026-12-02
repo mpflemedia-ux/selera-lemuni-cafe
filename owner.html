@@ -485,8 +485,8 @@
         sort = localStorage.getItem(DASH_SORT_KEY) || "newest";
       } catch (e) {}
       if (["today", "week", "month", "last_month", "custom"].indexOf(kind) < 0) kind = "month";
-      if (["all", "duitnow", "cash"].indexOf(method) < 0) method = "all";
       if (["newest", "oldest", "amount_desc", "amount_asc"].indexOf(sort) < 0) sort = "newest";
+      method = "all";
       return { kind: kind, from: from, to: to, method: method, sort: sort };
     }
     function saveDashFilters(next) {
@@ -583,11 +583,6 @@
         ["last_month", t("periodLastMonth")],
         ["custom", t("periodCustom")]
       ];
-      const methods = [
-        ["all", t("payMethodAll")],
-        ["duitnow", t("payDuitNowTransfer")],
-        ["cash", t("payCash")]
-      ];
       const rangeBox = filters.kind === "custom"
         ? '<div class="dash-range">' +
           "<label>" + t("periodFrom") + '<input type="date" class="field" id="dashFrom" value="' + escapeHtml(range.from) + '" /></label>' +
@@ -601,13 +596,12 @@
         '<button type="button" class="btn-ghost" data-go="calendar">' + icon("calendar", 16) + " " + t("calendar") + "</button></div>" +
         '<div class="dash-filters">' +
         '<div class="chips" role="tablist" aria-label="' + escapeHtml(t("periodMonth")) + '">' + periods.map((x) => dashChip("data-dash-period", x[0], filters.kind, x[1])).join("") + "</div>" +
-        '<div class="chips" style="padding-top:8px" role="tablist" aria-label="' + escapeHtml(t("payMethodLabel")) + '">' + methods.map((x) => dashChip("data-dash-method", x[0], filters.method, x[1])).join("") + "</div>" +
         rangeBox +
         "</div>" +
         '<div class="stat-grid">' +
         '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + escapeHtml(periodTitle("ordersIn", range)) + '</div><div class="num">' + periodOrders.length + '</div><div class="sub">' + t("dashOrdersSub", { n: periodOrders.length }) + "</div></button>" +
         '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + escapeHtml(periodTitle("unpaidIn", range)) + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + (unpaid.filter((o) => hasPendingProof(o)).length ? " · " + tn(unpaid.filter((o) => hasPendingProof(o)).length, "dashNewProofOne", "dashNewProofMany") : "") + "</div></button>" +
-        '<button type="button" class="stat-card tone-green" data-open-paysheet="1">' + iconTile("receipt", "green") + '<div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + escapeHtml(moneyMain) + '</div>' + (moneyFeeLine ? '<div class="sub sub-fee">' + escapeHtml(moneyFeeLine) + "</div>" : "") + '<div class="sub">' + (filters.method === "all" ? t("payMethodAll") : (filters.method === "cash" ? t("payCash") : t("payDuitNowTransfer"))) + " · " + payRows.length + "</div></button>" +
+        '<button type="button" class="stat-card tone-green" data-open-paysheet="1">' + iconTile("receipt", "green") + '<div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + escapeHtml(moneyMain) + '</div>' + (moneyFeeLine ? '<div class="sub sub-fee">' + escapeHtml(moneyFeeLine) + "</div>" : "") + '<div class="sub">' + t("payDuitNowTransfer") + " · " + payRows.length + "</div></button>" +
         (typeof dashProfitPlaceholder === "function" ? dashProfitPlaceholder(range) : "") +
         '<button type="button" class="stat-card tone-blue span-2" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="num">' + calOpen.length + '</div><div class="stat-text"><div class="lbl">' + escapeHtml(periodTitle("calendarIn", range)) + '</div><div class="sub">' + t("dashCalSub", { open: calOpen.length, done: calDone }) + "</div></div></button>" +
         "</div>";
@@ -742,8 +736,7 @@
       }
       if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
         if (status === "payment_confirmed") {
-          const chip = document.querySelector("[data-accept-method].on");
-          await DataAPI.confirmPayment(order, null, (chip && chip.getAttribute("data-accept-method")) || "duitnow");
+          await DataAPI.confirmPayment(order, null, "duitnow");
         }
         else await DataAPI.setStatus(order, status, deliveryFee);
         return DataAPI.getOrder(order.id);
@@ -788,12 +781,6 @@
       const stages = flow.map((id) => '<button type="button" data-stage="' + id + '" class="' + (shown === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
       const phone = order.phone || "";
       const pays = (order.payments || []).map((p) => '<div class="pay-row"><span>' + icon("camera", 16) + " " + payMethodLabel(p) + " · " + (p.at || p.payment_date ? formatDateTimeMy(p.at || p.payment_date) : "") + "</span><span>−" + money(p.amount) + "</span></div>").join("");
-      const defaultMethod = hasPendingProof(order) ? "duitnow" : "duitnow";
-      const methodPick = baki > 0
-        ? '<div class="pay-method-pick"><div class="k">' + t("payMethodLabel") + "</div><div class='chips'>" +
-          '<button type="button" class="chip on" data-accept-method="duitnow">' + t("payDuitNowTransfer") + "</button>" +
-          '<button type="button" class="chip" data-accept-method="cash">' + t("payCash") + "</button></div></div>"
-        : "";
       document.getElementById("detailBody").innerHTML =
         '<div class="pills">' + statusPills(order) + (order.receiptNo ? ' <span class="spill">#' + escapeHtml(order.receiptNo) + "</span>" : "") + "</div>" +
         '<div class="meta-grid">' +
@@ -824,7 +811,6 @@
           : "") +
         "</div>" +
         "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" +
-        methodPick +
         (baki > 0 ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
         '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
         '<a class="btn-wa" id="waCust" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, paidStatus(order) ? "ready" : "payment")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("waCustomer") + "</a>" +
@@ -847,8 +833,6 @@
         renderDash();
         return;
       }
-      const meth = e.target.closest("[data-dash-method]");
-      if (meth) { saveDashFilters({ method: meth.getAttribute("data-dash-method") }); renderDash(); return; }
       if (e.target.id === "dashApplyRange" || e.target.closest("#dashApplyRange")) {
         const fromEl = document.getElementById("dashFrom");
         const toEl = document.getElementById("dashTo");
@@ -898,8 +882,7 @@
       }
       if (e.target.id === "confirmProof" || e.target.closest("#confirmProof")) {
         const amt = orderBalance(order);
-        const proofMethodChip = document.querySelector("[data-accept-method].on");
-        const proofMethod = (proofMethodChip && proofMethodChip.getAttribute("data-accept-method")) || "duitnow";
+        const proofMethod = "duitnow";
         await DataAPI.reviewProofs(order.id, "accept", "", proofMethod);
         const fresh = DataAPI.getOrder(order.id) || order;
         if (!DataAPI.live() && fresh) {
@@ -925,14 +908,8 @@
         await setStatus(order, order.status, fee);
         openDetail(order.id); showView(view); return;
       }
-      const methodChip = e.target.closest("[data-accept-method]");
-      if (methodChip) {
-        document.querySelectorAll("[data-accept-method]").forEach((x) => x.classList.toggle("on", x === methodChip));
-        return;
-      }
       if (e.target.id === "acceptPay" || e.target.closest("#acceptPay")) {
-        const picked = document.querySelector("[data-accept-method].on");
-        const method = picked ? picked.getAttribute("data-accept-method") : "duitnow";
+        const method = "duitnow";
         if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
           await DataAPI.confirmPayment(order, null, method);
         } else {

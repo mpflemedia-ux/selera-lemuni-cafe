@@ -1042,8 +1042,6 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   overflow: hidden;
   word-break: break-word;
 }
-.pay-method-pick { margin: 10px 0 8px; }
-.pay-method-pick .chips { padding: 6px 0 0; }
 .stat-card .lbl { overflow-wrap: anywhere; }
 
 
