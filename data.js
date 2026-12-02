@@ -207,15 +207,25 @@ const DataAPI = {
     return ids.indexOf(o.id) >= 0 || (o.mcoreOrderId && ids.indexOf(o.mcoreOrderId) >= 0);
   },
 
-  deleteOrder: function (id) {
+  deleteOrder: async function (id) {
     const order = DataAPI.getOrder(id);
     DataAPI._markDeleted(id, order && order.mcoreOrderId);
     DataAPI._cache = DataAPI._cache.filter((o) => o.id !== id && o.mcoreOrderId !== id && o !== order);
     DataAPI._writeLocal(DataAPI._cache);
     if (DataAPI.live() && order && order.mcoreOrderId) {
-      return DataAPI._sb.rpc("slc_owner_delete_order", { p_order_id: order.mcoreOrderId }).catch(function () {});
+      try {
+        const { data, error } = await DataAPI._sb.rpc("slc_owner_delete_order", { p_order_id: order.mcoreOrderId });
+        if (error) {
+          console.warn("Gagal padam order", error);
+          return;
+        }
+        const paths = (data && data.storage_paths) || [];
+        if (paths.length) {
+          try { await DataAPI._sb.storage.from("slc-payment-proofs").remove(paths); }
+          catch (e) { console.warn("Gagal padam fail bukti", e); }
+        }
+      } catch (e) { console.warn("Gagal padam order", e); }
     }
-    return Promise.resolve();
   },
 
   refreshOrders: async function () {
@@ -416,8 +426,13 @@ const DataAPI = {
 
   deleteProofLive: async function (proofId) {
     if (!DataAPI.live()) return;
-    const { error } = await DataAPI._sb.rpc("slc_owner_delete_proof", { p_proof_id: proofId });
+    const { data, error } = await DataAPI._sb.rpc("slc_owner_delete_proof", { p_proof_id: proofId });
     if (error) throw new Error(error.message || "Gagal padam bukti");
+    const path = data && data.storage_path;
+    if (path) {
+      try { await DataAPI._sb.storage.from("slc-payment-proofs").remove([path]); }
+      catch (e) { console.warn("Gagal padam fail bukti", e); }
+    }
     await DataAPI.refreshOrders();
   },
 
