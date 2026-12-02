@@ -133,7 +133,7 @@ const I18N = {
     proofHeicFail: "Format imej tidak disokong pada peranti ini. Sila tukar ke JPG, PNG atau PDF.",
     proofTooBig: "Imej masih terlalu besar selepas dimampatkan. Sila cuba gambar lain.",
     proofStorageFail: "Storan penuh atau gagal simpan bukti. Cuba imej lebih kecil.",
-    proofSubmitted: "Bukti dihantar / Menunggu pengesahan"    ,
+    proofSubmitted: "Bukti dihantar",
     itemsOne: "item",
     itemsMany: "item",
     perDay: "hari",
@@ -523,7 +523,7 @@ const I18N = {
     proofHeicFail: "This image format is not supported on this device. Please use JPG, PNG or PDF.",
     proofTooBig: "The image is still too large after compression. Please try another photo.",
     proofStorageFail: "Storage is full or the proof could not be saved. Try a smaller image.",
-    proofSubmitted: "Proof sent / Awaiting confirmation"    ,
+    proofSubmitted: "Proof sent",
     itemsOne: "item",
     itemsMany: "items",
     perDay: "day",
@@ -984,8 +984,9 @@ function categoryLabel(cat) {
 function paidStatus(order) {
   if (!order) return false;
   if (order.paid === true || (order.payments && order.payments.length && Number(order.balance) === 0)) return true;
-  const paidStages = { payment_confirmed: 1, in_calendar: 1, cooking: 1, ready: 1, rider_booked: 1, rider_collect: 1, on_the_way: 1, done: 1 };
-  return !!paidStages[order.status];
+  const paidStages = { payment_confirmed: 1, ready: 1, rider_collect: 1, on_the_way: 1, done: 1 };
+  const st = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+  return !!paidStages[st];
 }
 function orderBalance(order) {
   if (order.balance != null && order.balance !== "") return Number(order.balance);

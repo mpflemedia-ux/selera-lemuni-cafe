@@ -168,9 +168,27 @@ const STATUSES = [
 ];
 
 const STATUS_FLOW = {
-  delivery: ["awaiting_payment", "proof_submitted", "payment_confirmed", "in_calendar", "cooking", "ready", "rider_booked", "rider_collect", "on_the_way", "done"],
-  pickup: ["awaiting_payment", "proof_submitted", "payment_confirmed", "in_calendar", "cooking", "ready", "done"]
+  delivery: ["awaiting_payment", "payment_confirmed", "ready", "rider_collect", "on_the_way", "done"],
+  pickup: ["awaiting_payment", "payment_confirmed", "ready", "done"]
 };
+
+/* Retired stages are no longer offered in the UI. Existing rows keep their
+   stored value; display and flow position use the nearest kept status. */
+const STATUS_ALIAS = {
+  proof_submitted: "awaiting_payment",
+  in_calendar: "payment_confirmed",
+  cooking: "payment_confirmed",
+  rider_booked: "ready"
+};
+
+function canonicalStatus(id) {
+  if (!id) return id;
+  return STATUS_ALIAS[id] || id;
+}
+
+function orderDisplayStatus(order) {
+  return canonicalStatus(order && order.status);
+}
 
 function fulfilmentMode() {
   try {
@@ -268,9 +286,10 @@ function orderTypeLabel(id) {
 }
 
 function statusMeta(id) {
-  const row = STATUSES.find((s) => s.id === id) || { id: id, label: id, emoji: "" };
-  const label = (typeof t === "function") ? t("st_" + id) : row.label;
-  return { id: row.id, emoji: row.emoji, label: (label && label !== ("st_" + id)) ? label : row.label };
+  const canon = (typeof canonicalStatus === "function") ? canonicalStatus(id) : id;
+  const row = STATUSES.find((s) => s.id === canon) || STATUSES.find((s) => s.id === id) || { id: id, label: id, emoji: "" };
+  const label = (typeof t === "function") ? t("st_" + canon) : row.label;
+  return { id: row.id, emoji: row.emoji, label: (label && label !== ("st_" + canon)) ? label : row.label };
 }
 
 function includedSides(item) {
@@ -634,7 +653,7 @@ function buildOrderMessage(order) {
   const proofs = order.proofs || [];
   const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
   if (nPending || proofs.length) {
-    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar / Menunggu pengesahan).");
+    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar).");
     lines.push("Fail tidak boleh dilampirkan melalui pautan WhatsApp ini. Sila hantar gambar slip dalam chat ini juga, sebagai sandaran.");
   } else {
     lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
@@ -991,7 +1010,7 @@ function buildOrderMessage(order) {
   const proofs = order.proofs || [];
   const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
   if (nPending || proofs.length) {
-    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar / Menunggu pengesahan).");
+    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar).");
     lines.push("Fail tidak boleh dilampirkan melalui pautan WhatsApp ini. Sila hantar gambar slip dalam chat ini juga, sebagai sandaran.");
   } else {
     lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");

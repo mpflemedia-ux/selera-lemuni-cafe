@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=33" />
+  <link rel="stylesheet" href="styles.css?v=34" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -121,13 +121,13 @@
     </div>
   </div>
 
-  <script src="config.js?v=33"></script>
+  <script src="config.js?v=34"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=33"></script>
-  <script src="ui.js?v=33"></script>
-  <script src="proofs.js?v=33"></script>
+  <script src="data.js?v=34"></script>
+  <script src="ui.js?v=34"></script>
+  <script src="proofs.js?v=34"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=33"></script>
+  <script src="delivery.js?v=34"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -414,18 +414,18 @@
       return '<div class="date-badge ' + (kind || "") + '"><div class="dow">' + dowShort(iso) + '</div><div class="d">' + d.getDate() + '</div><div class="mon">' + monShort(iso) + "</div></div>";
     }
     function statusPills(o) {
-      const st = statusMeta(o.status);
+      const shown = (typeof orderDisplayStatus === "function") ? orderDisplayStatus(o) : o.status;
+      const st = statusMeta(shown);
       const isDel = isDeliveryOnly() || o.type === "delivery";
       const typeCls = isDel ? "hantar" : "ambil";
       const typeLab = isDel ? t("delivery") : t("pickup");
       const typeIco = isDel ? icon("truck", 12) : icon("bag", 12);
       const pay = paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>" : '<span class="spill warn">' + t("unpaid") + "</span>";
       let stCls = "info";
-      if (o.status === "awaiting_payment") stCls = "warn";
-      else if (o.status === "ready" || o.status === "done") stCls = "ok";
-      else if (o.status === "payment_confirmed" || o.status === "in_calendar") stCls = "amber";
-      if (o.status === "proof_submitted") stCls = "amber";
-      const bukti = hasPendingProof(o) ? '<span class="spill new">' + t("proofNew") + "</span>" : "";
+      if (shown === "awaiting_payment") stCls = "warn";
+      else if (shown === "ready" || shown === "done") stCls = "ok";
+      else if (shown === "payment_confirmed") stCls = "amber";
+      const bukti = hasPendingProof(o) ? '<span class="spill new">' + (t("proofNew") || t("proofSubmitted")) + "</span>" : "";
       return '<span class="spill ' + typeCls + '">' + typeIco + " " + typeLab + "</span>" +
         '<span class="spill ' + stCls + '">' + escapeHtml(st.label) + "</span>" + pay + bukti;
     }
@@ -696,10 +696,13 @@
 
     function nextStatus(order) {
       const flow = statusFlowFor(order);
-      const i = flow.indexOf(order.status);
+      const cur = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+      const i = flow.indexOf(cur);
       return i >= 0 && i < flow.length - 1 ? flow[i + 1] : null;
     }
     async function setStatus(order, status, deliveryFee) {
+      const already = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+      if (deliveryFee == null && already === status) return order;
       if ((status === "on_the_way" || status === "done") && order.paid !== true) {
         alert(t("needPaidBeforeShip"));
         return order;
@@ -748,7 +751,8 @@
         itemsHtml += '<div class="item-row"><div class="left">' + escapeHtml(deliveryChargeLabel(order)) + (sub ? '<div class="sub">' + escapeHtml(sub) + "</div>" : "") + "</div><div>" + (lala ? money(lala) : "—") + "</div></div>";
       }
       const baki = orderBalance(order);
-      const stages = flow.map((id) => '<button type="button" data-stage="' + id + '" class="' + (order.status === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
+      const shown = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+      const stages = flow.map((id) => '<button type="button" data-stage="' + id + '" class="' + (shown === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
       const phone = order.phone || "";
       const pays = (order.payments || []).map((p) => '<div class="pay-row"><span>' + icon("camera", 16) + " " + payMethodLabel(p) + " · " + (p.at || p.payment_date ? formatDateTimeMy(p.at || p.payment_date) : "") + "</span><span>−" + money(p.amount) + "</span></div>").join("");
       const defaultMethod = hasPendingProof(order) ? "duitnow" : "duitnow";
@@ -864,7 +868,7 @@
           fresh.payments = fresh.payments || [];
           if (amt > 0) fresh.payments.push({ amount: amt, method: proofMethod, at: new Date().toISOString(), payment_date: todayISO() });
           fresh.paid = true;
-          if (fresh.status === "proof_submitted" || fresh.status === "awaiting_payment") await setStatus(fresh, "payment_confirmed");
+          if ((typeof canonicalStatus === "function" ? canonicalStatus(fresh.status) : fresh.status) === "awaiting_payment") await setStatus(fresh, "payment_confirmed");
           else DataAPI.upsertOrder(fresh);
         }
         openDetail((fresh && fresh.id) || order.id); showView(view); return;
@@ -898,7 +902,7 @@
           order.payments = order.payments || [];
           order.payments.push({ amount: amt, method: method, at: new Date().toISOString(), payment_date: todayISO() });
           order.paid = true;
-          if (order.status === "awaiting_payment") await setStatus(order, "payment_confirmed");
+          if ((typeof canonicalStatus === "function" ? canonicalStatus(order.status) : order.status) === "awaiting_payment") await setStatus(order, "payment_confirmed");
           else DataAPI.upsertOrder(order);
         }
         openDetail(order.id); showView(view); return;

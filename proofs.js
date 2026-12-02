@@ -235,14 +235,9 @@ async function compressProofFile(file) {
 function markProofSubmitted(order) {
   if (!order) return order;
   if (paidStatus && paidStatus(order)) return order;
-  const already = (order.statusHistory || []).some((h) => h.status === "proof_submitted" && !order._newProofFlag);
-  order.status = "proof_submitted";
   order.paymentReview = "proof_submitted";
-  order.statusHistory = order.statusHistory || [];
-  const last = order.statusHistory[order.statusHistory.length - 1];
-  if (!last || last.status !== "proof_submitted") {
-    order.statusHistory.push({ status: "proof_submitted", at: new Date().toISOString() });
-  }
+  /* Keep the order on Menunggu Bayaran. The "Bukti dihantar" badge comes
+     from pending proofs / paymentReview, not a separate order status. */
   return order;
 }
 
@@ -328,11 +323,13 @@ if (typeof DataAPI !== "undefined") {
     const order = DataAPI.getOrder(orderId);
     if (!order) return;
     order.proofs = (order.proofs || []).filter((p) => p.id !== proofId);
-    if (order.status === "proof_submitted" && !hasPendingProof(order)) {
-      order.status = "awaiting_payment";
-      order.paymentReview = hasPendingProof(order) ? "proof_submitted" : "none";
-      order.statusHistory = order.statusHistory || [];
-      order.statusHistory.push({ status: "awaiting_payment", at: new Date().toISOString() });
+    if (!hasPendingProof(order) && !(typeof paidStatus === "function" && paidStatus(order))) {
+      if (order.status === "proof_submitted") {
+        order.status = "awaiting_payment";
+        order.statusHistory = order.statusHistory || [];
+        order.statusHistory.push({ status: "awaiting_payment", at: new Date().toISOString() });
+      }
+      if (order.paymentReview === "proof_submitted") order.paymentReview = "none";
     }
     DataAPI.upsertOrder(order);
     return order;
