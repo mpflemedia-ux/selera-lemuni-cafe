@@ -783,7 +783,6 @@ function deliveryFeeSettings() {
     return (v == null || v === "" || !isFinite(n)) ? fallback : n;
   };
   let base = num(d.base != null ? d.base : s.deliveryFeeBase, 7);
-  if (base === 6 && CONFIG.deliveryFee && CONFIG.deliveryFee.base === 7) base = 7;
   return {
     base: base,
     baseKm: num(d.baseKm != null ? d.baseKm : s.deliveryFeeBaseKm, 5),
