@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=32" />
+  <link rel="stylesheet" href="styles.css?v=33" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -77,6 +77,7 @@
       <span class="pill">Sungai Petani · Kedah</span>
     </div>
     <nav id="drawerNav"></nav>
+    <div class="d-foot" id="drawerFoot"></div>
   </aside>
   <section class="sheet" id="detailSheet" aria-hidden="true">
     <div class="sheet-handle"></div>
@@ -120,13 +121,13 @@
     </div>
   </div>
 
-  <script src="config.js?v=32"></script>
+  <script src="config.js?v=33"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=32"></script>
-  <script src="ui.js?v=32"></script>
-  <script src="proofs.js?v=32"></script>
+  <script src="data.js?v=33"></script>
+  <script src="ui.js?v=33"></script>
+  <script src="proofs.js?v=33"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=32"></script>
+  <script src="delivery.js?v=33"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -178,11 +179,19 @@
         }
       }
     });
-    document.getElementById("logout").addEventListener("click", async () => {
-      sessionStorage.removeItem("sl-owner-ok");
+    async function lockOwner() {
+      try { sessionStorage.removeItem("sl-owner-ok"); } catch (e) {}
+      /* Keep slc_app_mode so the TWA APK still lands on owner sign-in. */
       try { if (DataAPI.logoutOwner) await DataAPI.logoutOwner(); } catch (e) {}
-      location.reload();
-    });
+      try { closeDrawer(); } catch (e) {}
+      try {
+        document.getElementById("app").classList.add("hidden");
+        document.getElementById("pinScreen").classList.remove("hidden");
+        if (typeof showAuthForm === "function") showAuthForm();
+      } catch (e) {}
+      try { window.location.reload(); } catch (e) { window.location.href = "owner.html"; }
+    }
+    document.getElementById("logout").addEventListener("click", () => { lockOwner(); });
     document.getElementById("authForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("authErr");
@@ -272,12 +281,28 @@
       html += '<a class="d-item" id="drawerCustomerMenu" href="index.html?menu=1">' +
         iconTile("rice", "pink", 20) + "<span>" + t("viewCustomerMenu") + "</span></a>";
       document.getElementById("drawerNav").innerHTML = html;
+      const foot = document.getElementById("drawerFoot");
+      if (foot) {
+        foot.innerHTML = '<div class="d-divider" role="separator"></div>' +
+          '<button type="button" class="d-item d-logout" id="drawerLogout" data-action="logout">' +
+          iconTile("logout", "raspberry", 20) + "<span>" + t("logout") + "</span></button>";
+      }
     }
-    document.getElementById("drawerNav").addEventListener("click", (e) => {
+    function onDrawerNavClick(e) {
+      const out = e.target.closest("[data-action='logout'], #drawerLogout");
+      if (out) {
+        e.preventDefault();
+        closeDrawer();
+        askConfirm(t("logout"), t("logoutConfirm"), t("logout"), function () { lockOwner(); });
+        return;
+      }
       const b = e.target.closest("[data-view]"); if (!b) return;
       showView(b.getAttribute("data-view"));
       closeDrawer();
-    });
+    }
+    document.getElementById("drawerNav").addEventListener("click", onDrawerNavClick);
+    const drawerFootBind = document.getElementById("drawerFoot");
+    if (drawerFootBind) drawerFootBind.addEventListener("click", onDrawerNavClick);
 
     const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", menu: "menuPrices", receipts: "receipts", customers: "customers", settings: "settings", receipt: "receipts" };
 
@@ -356,6 +381,11 @@
       if (drawerMenu) {
         const lab = drawerMenu.querySelector("span");
         if (lab) lab.textContent = custMenu;
+      }
+      const drawerLogout = document.getElementById("drawerLogout");
+      if (drawerLogout) {
+        const lab = drawerLogout.querySelector("span");
+        if (lab) lab.textContent = t("logout");
       }
     }
     bindLangToggle(() => { applyOwnerChrome(); if (!document.getElementById("app").classList.contains("hidden")) showView(view, openOrderId); });
