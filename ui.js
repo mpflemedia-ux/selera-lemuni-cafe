@@ -253,6 +253,9 @@ const I18N = {
     feeRm: "Caj hantar (RM)",
     sendTrackLink: "Hantar link jejak",
     generateReceipt: "Jana resit",
+    receiptSizeTitle: "Saiz resit",
+    receiptSizeKecil: "Kecil (8.8 × 12.6 cm)",
+    receiptSizeA4: "A4",
     deleteOrderQ: "Padam pesanan?",
     deleteOrderMsg: "{name} akan dipadam.",
     deleteMenuQ: "Padam item menu?",
@@ -645,6 +648,9 @@ const I18N = {
     feeRm: "Delivery fee (RM)",
     sendTrackLink: "Send tracking link",
     generateReceipt: "Generate receipt",
+    receiptSizeTitle: "Receipt size",
+    receiptSizeKecil: "Small (8.8 × 12.6 cm)",
+    receiptSizeA4: "A4",
     deleteOrderQ: "Delete this order?",
     deleteOrderMsg: "{name} will be deleted.",
     deleteMenuQ: "Delete this menu item?",
@@ -1260,8 +1266,85 @@ function receiptBrandLine() {
   return reg ? ("Com.Reg.No " + reg) : "";
 }
 
-function receiptPaperHtml(order) {
+const RECEIPT_SIZE_KEY = "slc-receipt-size";
+function loadReceiptSize() {
+  try {
+    const v = localStorage.getItem(RECEIPT_SIZE_KEY);
+    if (v === "kecil" || v === "a4") return v;
+  } catch (e) {}
+  return "a4";
+}
+function saveReceiptSize(size) {
+  const v = size === "kecil" ? "kecil" : "a4";
+  try { localStorage.setItem(RECEIPT_SIZE_KEY, v); } catch (e) {}
+  return v;
+}
+function applyReceiptPrintPage(size) {
+  const kecil = size === "kecil";
+  document.documentElement.classList.toggle("receipt-kecil", kecil);
+  let el = document.getElementById("receiptPrintPage");
+  if (!kecil) {
+    if (el) el.textContent = "";
+    return;
+  }
+  if (!el) {
+    el = document.createElement("style");
+    el.id = "receiptPrintPage";
+    document.head.appendChild(el);
+  }
+  el.textContent = "@media print { @page { size: 88mm 126mm; margin: 4mm; } }";
+}
+function receiptSizeSegHtml(current) {
+  current = current || loadReceiptSize();
+  const esc = (typeof escapeHtml === "function") ? escapeHtml : function (s) { return String(s == null ? "" : s); };
+  return '<div class="r-size-seg" role="tablist" aria-label="' + esc(typeof t === "function" ? t("receiptSizeTitle") : "Saiz resit") + '">' +
+    '<button type="button" class="r-size-btn' + (current === "kecil" ? " on" : "") + '" data-receipt-size="kecil">' + esc(typeof t === "function" ? t("receiptSizeKecil") : "Kecil (8.8 × 12.6 cm)") + "</button>" +
+    '<button type="button" class="r-size-btn' + (current === "a4" ? " on" : "") + '" data-receipt-size="a4">' + esc(typeof t === "function" ? t("receiptSizeA4") : "A4") + "</button>" +
+  "</div>";
+}
+function receiptSizePickHtml(current) {
+  current = current || loadReceiptSize();
+  const esc = (typeof escapeHtml === "function") ? escapeHtml : function (s) { return String(s == null ? "" : s); };
+  return '<div class="r-size-pick">' +
+    '<button type="button" class="' + (current === "kecil" ? "on " : "") + '" data-receipt-size="kecil">' + esc(typeof t === "function" ? t("receiptSizeKecil") : "Kecil (8.8 × 12.6 cm)") + "</button>" +
+    '<button type="button" class="' + (current === "a4" ? "on " : "") + '" data-receipt-size="a4">' + esc(typeof t === "function" ? t("receiptSizeA4") : "A4") + "</button>" +
+  "</div>";
+}
+async function ensureHtml2Canvas() {
+  if (window.html2canvas) return;
+  await new Promise(function (resolve, reject) {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
+    sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc);
+  });
+}
+async function receiptPaperCanvas(paper, size) {
+  await ensureHtml2Canvas();
+  const scale = size === "kecil" ? 3.125 : 2;
+  const prev = paper.style.boxShadow;
+  paper.style.boxShadow = "none";
+  try {
+    return await html2canvas(paper, { backgroundColor: "#ffffff", scale: scale, useCORS: true });
+  } finally {
+    paper.style.boxShadow = prev;
+  }
+}
+async function shareReceiptFile(order, paper, size) {
+  const canvas = await receiptPaperCanvas(paper, size);
+  const blob = await new Promise(function (resolve) { canvas.toBlob(resolve, "image/png"); });
+  if (!blob) throw new Error("no-image");
+  const file = new File([blob], size === "kecil" ? "resit-selera-lemuni-kecil.png" : "resit-selera-lemuni.png", { type: "image/png" });
+  const text = (typeof t === "function" ? t("shareReceiptLead") : "Resit") + " " + ((order && order.receiptNo) || "") + " — " + (((typeof S === "function" && S().cafeName) || "Selera Lemuni Cafe"));
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file], title: text, text: text });
+    return true;
+  }
+  return false;
+}
+
+function receiptPaperHtml(order, size) {
   if (!order) return '<p class="hint">' + (typeof t === "function" ? t("orderNotFound") : "Pesanan tidak dijumpai.") + "</p>";
+  size = size === "kecil" ? "kecil" : (size === "a4" ? "a4" : loadReceiptSize());
   const s = (typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {})) || {};
   const food = (typeof foodTotal === "function") ? foodTotal(order) : 0;
   const fee = (typeof lalamoveTotal === "function") ? lalamoveTotal(order) : 0;
@@ -1306,7 +1389,7 @@ function receiptPaperHtml(order) {
     totals += '<div class="r-tot-row"><span>' + escapeHtml(feeLbl) + "</span><span>" + money(fee) + "</span></div>";
   }
   totals += '<div class="r-tot-row grand"><span>' + escapeHtml(typeof t === "function" ? t("receiptTotal") : "Jumlah") + "</span><span>" + money(total) + "</span></div>";
-  return '<div class="receipt-paper" id="receiptPaper">' +
+  return '<div class="receipt-paper size-' + size + '" id="receiptPaper">' +
     '<header class="r-head">' +
       '<img class="r-logo" src="' + escapeHtml(s.logo || "logo.png") + '" alt="' + escapeHtml(s.cafeName || "Selera Lemuni Cafe") + '" />' +
       (brand ? '<p class="r-reg">' + escapeHtml(brand) + "</p>" : "") +
@@ -1317,12 +1400,12 @@ function receiptPaperHtml(order) {
     "<h4>" + escapeHtml(typeof t === "function" ? t("dayDate") : "Day / Date") + "</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
     '<table class="r-table"><thead><tr><th>' + escapeHtml(typeof t === "function" ? t("colMenu") : "Menu") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colQty") : "Qty") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colUnit") : "Unit") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colTotal") : "Total") + "</th></tr></thead><tbody>" +
     (rows || '<tr><td colspan="4">—</td></tr>') + "</tbody></table>" +
-    '<div class="r-totals">' + totals + "</div>" +
+    '<div class="r-end"><div class="r-totals">' + totals + "</div>" +
     '<p class="r-status">' + escapeHtml(statusLabel) + "</p>" +
     '<p class="r-thanks">' +
       '<span class="r-thanks-line">' + escapeHtml(thanks) + "</span>" +
       '<svg class="r-heart" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12.1 21.35l-1.1-1.01C5.14 15.24 2 12.39 2 8.9 2 6.1 4.24 4 7.05 4c1.74 0 3.41.81 4.45 2.09C12.54 4.81 14.21 4 15.95 4 18.76 4 21 6.1 21 8.9c0 3.49-3.14 6.34-8.9 11.44l-1 1.01z"/></svg>' +
       '<span class="r-sign">' + escapeHtml(signoff) + "</span>" +
-    "</p>" +
+    "</p></div>" +
   "</div>";
 }

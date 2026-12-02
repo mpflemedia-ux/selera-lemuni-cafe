@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=41" />
+  <link rel="stylesheet" href="styles.css?v=42" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -100,6 +100,15 @@
     <div class="sheet-body" id="paySheetBody"></div>
   </section>
 
+  <section class="sheet" id="receiptSizeSheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="receiptSizeTitle">Saiz resit</h2>
+      <button type="button" class="icon-btn" id="closeReceiptSize" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-body" id="receiptSizeBody"></div>
+  </section>
+
   <section class="sheet" id="expAddSheet" aria-hidden="true">
     <div class="sheet-handle"></div>
     <div class="sheet-head">
@@ -133,14 +142,14 @@
     </div>
   </div>
 
-  <script src="config.js?v=41"></script>
+  <script src="config.js?v=42"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=41"></script>
-  <script src="ui.js?v=41"></script>
-  <script src="proofs.js?v=41"></script>
-  <script src="expenses.js?v=41"></script>
+  <script src="data.js?v=42"></script>
+  <script src="ui.js?v=42"></script>
+  <script src="proofs.js?v=42"></script>
+  <script src="expenses.js?v=42"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=41"></script>
+  <script src="delivery.js?v=42"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -265,6 +274,12 @@
     document.getElementById("overlay").addEventListener("click", () => { closeDrawer(); closeUiSheets(); });
     document.getElementById("closeDetail").onclick = () => { closeUiSheets(); openOrderId = null; };
     document.getElementById("closePaySheet").onclick = () => { closeUiSheets(); };
+    let pendingReceiptOrderId = "";
+    document.getElementById("closeReceiptSize").onclick = () => {
+      const id = pendingReceiptOrderId;
+      closeUiSheets();
+      if (id && typeof openDetail === "function") openDetail(id);
+    };
     document.getElementById("paySheet").addEventListener("click", (e) => {
       const srt = e.target.closest("[data-pay-sort]");
       if (srt) { saveDashFilters({ sort: srt.getAttribute("data-pay-sort") }); renderPaySheet(); return; }
@@ -326,6 +341,7 @@
     function showView(name, extra) {
       applyOwnerChrome();
       if (name === "receipt" && typeof closeUiSheets === "function") closeUiSheets();
+      if (name !== "receipt" && typeof applyReceiptPrintPage === "function") applyReceiptPrintPage("a4");
       view = name;
       document.getElementById("langSlot").innerHTML = langToggleHtml();
       document.getElementById("pageTitle").textContent = t(titles[name] || "dash");
@@ -922,7 +938,22 @@
         }
         openDetail(order.id); showView(view); return;
       }
-      if (e.target.id === "openReceipt") { closeUiSheets(); showView("receipt", order.id); return; }
+      if (e.target.id === "openReceipt") {
+        pendingReceiptOrderId = order.id;
+        const title = document.getElementById("receiptSizeTitle");
+        if (title) title.textContent = t("receiptSizeTitle");
+        document.getElementById("receiptSizeBody").innerHTML = receiptSizePickHtml(loadReceiptSize());
+        document.getElementById("receiptSizeBody").onclick = (ev) => {
+          const b = ev.target.closest("[data-receipt-size]");
+          if (!b) return;
+          saveReceiptSize(b.getAttribute("data-receipt-size"));
+          const oid = pendingReceiptOrderId;
+          closeUiSheets();
+          showView("receipt", oid);
+        };
+        openUiSheet("receiptSizeSheet");
+        return;
+      }
       if (e.target.id === "delOrder") {
         const oid = order.id;
         askConfirm(t("deleteOrderQ"), t("deleteOrderMsg", { name: order.name || order.id }), t("delete"), async () => {
@@ -1291,28 +1322,41 @@
       const order = DataAPI.getOrder(id);
       const el = document.getElementById("view-receipt");
       if (!order) { el.innerHTML = '<p class="hint">' + t("orderNotFound") + "</p>"; return; }
+      const size = (typeof loadReceiptSize === "function") ? loadReceiptSize() : "a4";
+      if (typeof applyReceiptPrintPage === "function") applyReceiptPrintPage(size);
       const shareText = t("shareReceiptLead") + " " + (order.receiptNo || "") + " — " + S().cafeName + "\n" + (order.name || "") + "\n" + t("total") + ": " + money(orderTotal(order));
       el.innerHTML = '<div class="no-print r-toolbar">' +
         '<button type="button" class="btn-ghost" id="backRec">← ' + t("back") + "</button>" +
+        (typeof receiptSizeSegHtml === "function" ? receiptSizeSegHtml(size) : "") +
         '<button type="button" class="btn-dark" id="dlPng">' + t("downloadPng") + '</button>' +
         '<button type="button" class="btn-ghost" id="dlPdf">' + t("printPdf") + '</button>' +
-        '<a class="btn-wa" href="' + buildWhatsAppUrl(order.phone, shareText) + '" target="_blank" rel="noopener" style="width:auto;margin:0">' + t("shareWa") + '</a></div>' +
-        receiptPaperHtml(order);
+        '<button type="button" class="btn-wa" id="shareRec" style="width:auto;margin:0">' + t("shareWa") + "</button></div>" +
+        receiptPaperHtml(order, size);
       document.getElementById("backRec").onclick = () => showView("receipts");
-      document.getElementById("dlPdf").onclick = () => window.print();
+      el.querySelectorAll(".r-toolbar [data-receipt-size]").forEach((b) => {
+        b.onclick = () => { saveReceiptSize(b.getAttribute("data-receipt-size")); renderReceipt(order.id); };
+      });
+      document.getElementById("dlPdf").onclick = () => {
+        if (typeof applyReceiptPrintPage === "function") applyReceiptPrintPage(size);
+        window.print();
+      };
       document.getElementById("dlPng").onclick = async () => {
         const paper = document.getElementById("receiptPaper");
         try {
-          if (!window.html2canvas) {
-            await new Promise((resolve, reject) => {
-              const sc = document.createElement("script");
-              sc.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
-              sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc);
-            });
-          }
-          const canvas = await html2canvas(paper, { backgroundColor: "#ffffff", scale: 2, useCORS: true });
-          const a = document.createElement("a"); a.href = canvas.toDataURL("image/png"); a.download = "resit-selera-lemuni.png"; a.click();
+          const canvas = await receiptPaperCanvas(paper, size);
+          const a = document.createElement("a");
+          a.href = canvas.toDataURL("image/png");
+          a.download = size === "kecil" ? "resit-selera-lemuni-kecil.png" : "resit-selera-lemuni.png";
+          a.click();
         } catch (err) { window.print(); }
+      };
+      document.getElementById("shareRec").onclick = async () => {
+        const paper = document.getElementById("receiptPaper");
+        try {
+          const shared = await shareReceiptFile(order, paper, size);
+          if (shared) return;
+        } catch (err) {}
+        window.open(buildWhatsAppUrl(order.phone, shareText), "_blank", "noopener");
       };
     }
 
