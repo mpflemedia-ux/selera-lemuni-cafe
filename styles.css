@@ -661,7 +661,7 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   padding: 10px 16px;
   display: flex; gap: 8px; flex-wrap: wrap;
 }
-#view-receipt { padding-bottom: 24px; }
+#view-receipt, #view-do { padding-bottom: 24px; }
 .receipt-paper {
   background: #fff; color: #111;
   max-width: 720px; width: 100%;
@@ -789,54 +789,130 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 }
 .r-pay-imgs { display: none; }
 
-.r-size-seg {
-  display: inline-flex; border-radius: 999px; overflow: hidden;
-  background: #fff; border: 1.5px solid var(--accent-border);
-  flex: 1 1 auto; min-width: 0;
+.order-print-row {
+  display: flex; gap: 8px; margin-top: 8px;
 }
-.r-size-btn {
-  flex: 1; min-height: 40px; padding: 6px 10px;
-  font-weight: 800; font-size: 0.76rem; line-height: 1.2;
-  color: var(--maroon); white-space: nowrap;
+.order-print-row > button {
+  flex: 1; width: auto; margin-top: 0 !important;
 }
-.r-size-btn.on { background: var(--accent); color: #fff; }
-.r-size-pick { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 16px; }
-.r-size-pick button {
-  width: 100%; min-height: 52px; border-radius: 16px;
-  border: 1.5px solid var(--accent-border); background: #fff;
-  font-weight: 800; font-size: 1rem; color: var(--maroon);
-  text-align: left; padding: 14px 16px;
-}
-.r-size-pick button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-.receipt-paper.size-kecil {
+.do-paper {
+  background: #fff; color: #111;
   width: 88mm; max-width: 88mm; min-height: 126mm;
-  padding: 4mm; margin: 0 auto 16px;
+  margin: 0 auto 16px;
+  padding: 4mm;
+  font-family: "DM Sans", sans-serif;
   box-sizing: border-box;
   overflow: visible;
-  box-shadow: 0 8px 28px rgba(68, 41, 48, .12);
-  font-size: 9pt;
+  box-shadow: 0 8px 28px rgba(17, 17, 17, .10);
+  display: flex;
+  flex-direction: column;
+  font-size: 9.5pt;
 }
-.receipt-paper.size-kecil .r-head { margin-bottom: 6px; }
-.receipt-paper.size-kecil .r-logo { width: 14mm; margin: 0 auto 3px; }
-.receipt-paper.size-kecil .r-reg { font-size: 7pt; margin: 0 auto 4px; }
-.receipt-paper.size-kecil .r-title { font-size: 13pt; }
-.receipt-paper.size-kecil .receipt-grid { gap: 6px 8px; margin: 0 0 6px; }
-.receipt-paper.size-kecil .receipt-grid h4 { font-size: 7pt; margin: 0 0 2px; }
-.receipt-paper.size-kecil .receipt-grid h4 + h4 { margin-top: 4px; }
-.receipt-paper.size-kecil .receipt-grid p { font-size: 8.5pt; line-height: 1.3; }
-.receipt-paper.size-kecil .r-table { font-size: 8.5pt; }
-.receipt-paper.size-kecil .r-table th { padding: 3px 3px; }
-.receipt-paper.size-kecil .r-table td { padding: 3px 3px; }
-.receipt-paper.size-kecil .r-opt { font-size: 7.5pt; }
-.receipt-paper.size-kecil .r-totals { margin: 6px 0 0 auto; width: max-content; max-width: 100%; font-size: 9pt; gap: 3px 8px; }
-.receipt-paper.size-kecil .r-totals span { white-space: nowrap; }
-.receipt-paper.size-kecil .r-tot-row.grand span { padding: 4px 6px; font-size: 11pt; font-weight: 800; }
-.receipt-paper.size-kecil .r-status { margin: 8px 0 0; font-size: 9pt; }
-.receipt-paper.size-kecil .r-thanks { margin: 8px 0 0; }
-.receipt-paper.size-kecil .r-thanks-line { font-size: 7.5pt; white-space: normal; }
-.receipt-paper.size-kecil .r-heart { width: 9px; height: 9px; margin: 4px auto 3px; }
-.receipt-paper.size-kecil .r-sign { font-size: 11pt; }
+.do-head { text-align: center; margin: 0 0 4px; }
+.do-head h1 {
+  margin: 0;
+  font-size: 13pt; font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #111;
+  line-height: 1.15;
+}
+.do-cafe {
+  margin: 2px 0 0;
+  font-size: 8.5pt; font-weight: 600;
+  color: #333;
+  letter-spacing: 0.02em;
+}
+.do-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 8px;
+  margin: 0 0 5px;
+  align-items: start;
+}
+.do-meta h4 {
+  margin: 0 0 1px;
+  font-size: 8.5pt; font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #111;
+}
+.do-meta p {
+  margin: 0;
+  font-size: 10pt; font-weight: 600;
+  color: #111;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.do-meta-right { text-align: right; }
+.do-meta-right h4, .do-meta-right p { text-align: right; margin-left: auto; }
+.do-slot { font-weight: 500 !important; font-size: 8.5pt !important; white-space: nowrap; }
+.do-recv { margin: 0 0 5px; }
+.do-recv h4 {
+  margin: 0 0 3px;
+  font-size: 8.5pt; font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #111;
+}
+.do-recv p { margin: 0; color: #111; line-height: 1.35; overflow-wrap: anywhere; }
+.do-name { font-size: 11pt; font-weight: 800; }
+.do-phone, .do-addr, .do-room { font-size: 10.5pt; font-weight: 500; }
+.do-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 9.5pt;
+  table-layout: fixed;
+}
+.do-table th {
+  background: #f3f1f2;
+  color: #111;
+  font-weight: 800; font-size: 8.5pt;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 3px 4px; text-align: left;
+  border-bottom: 1px solid #222;
+}
+.do-table td {
+  padding: 3px 4px; color: #111;
+  border-bottom: 1px solid #ddd;
+  overflow-wrap: anywhere; word-break: break-word; vertical-align: top;
+}
+.do-table th:nth-child(2), .do-table td:nth-child(2) { width: 16%; }
+.do-table .num { text-align: right; white-space: nowrap; font-weight: 700; }
+.do-opt { font-size: 8.5pt; color: #444; font-weight: 500; margin-top: 1px; line-height: 1.3; }
+.do-note {
+  margin: 6px 0 0;
+  font-size: 8.5pt; color: #111; line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.do-sign {
+  margin-top: auto;
+  padding-top: 6px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.do-recv-by {
+  margin: 0 0 4px;
+  font-size: 9pt; font-weight: 700; color: #111;
+}
+.do-sig-line {
+  height: 9mm;
+  border-bottom: 1px solid #222;
+  margin: 0 0 6px;
+}
+.do-sign-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+  font-size: 9pt; font-weight: 600; color: #111;
+}
+.do-sign-fields span { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
+.do-sign-fields i {
+  flex: 1;
+  border-bottom: 1px solid #222;
+  height: 1.1em;
+  font-style: normal;
+}
 
 /* Track */
 .timeline { padding: 8px 4px 16px; }
@@ -863,7 +939,8 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   html, body { background: #fff !important; }
   body::before { display: none !important; content: none !important; }
   body * { visibility: hidden; }
-  .receipt-paper, .receipt-paper * { visibility: visible; }
+  .receipt-paper, .receipt-paper *,
+  .do-paper, .do-paper * { visibility: visible; }
   .receipt-paper {
     position: absolute; left: 0; top: 0; width: 100%;
     max-width: none; box-shadow: none;
@@ -879,16 +956,17 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   tr { break-inside: avoid; page-break-inside: avoid; }
 }
 @media print {
-  html.receipt-kecil .receipt-paper.size-kecil {
+  html.print-do .do-paper {
     position: static;
     left: auto; top: auto;
     width: auto; max-width: none;
-    min-height: 0;
+    min-height: 118mm;
     padding: 0;
     margin: 0;
     box-shadow: none;
     overflow: visible;
   }
+  .do-sign, .do-recv { break-inside: avoid; page-break-inside: avoid; }
 }
 
 

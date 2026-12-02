@@ -253,9 +253,16 @@ const I18N = {
     feeRm: "Caj hantar (RM)",
     sendTrackLink: "Hantar link jejak",
     generateReceipt: "Jana resit",
-    receiptSizeTitle: "Saiz resit",
-    receiptSizeKecil: "Kecil (8.8 × 12.6 cm)",
-    receiptSizeA4: "A4",
+    printDo: "Print DO",
+    deliveryOrderTitle: "DELIVERY ORDER",
+    doNoLabel: "No. DO:",
+    doDeliverDate: "Tarikh hantar",
+    doRecipient: "Penerima",
+    doItems: "Item",
+    doReceivedBy: "Diterima oleh:",
+    doSignName: "Nama:",
+    doSignDate: "Tarikh:",
+    shareDoLead: "DO",
     deleteOrderQ: "Padam pesanan?",
     deleteOrderMsg: "{name} akan dipadam.",
     deleteMenuQ: "Padam item menu?",
@@ -648,9 +655,16 @@ const I18N = {
     feeRm: "Delivery fee (RM)",
     sendTrackLink: "Send tracking link",
     generateReceipt: "Generate receipt",
-    receiptSizeTitle: "Receipt size",
-    receiptSizeKecil: "Small (8.8 × 12.6 cm)",
-    receiptSizeA4: "A4",
+    printDo: "Print DO",
+    deliveryOrderTitle: "DELIVERY ORDER",
+    doNoLabel: "DO no.:",
+    doDeliverDate: "Delivery date",
+    doRecipient: "Recipient",
+    doItems: "Item",
+    doReceivedBy: "Received by:",
+    doSignName: "Name:",
+    doSignDate: "Date:",
+    shareDoLead: "DO",
     deleteOrderQ: "Delete this order?",
     deleteOrderMsg: "{name} will be deleted.",
     deleteMenuQ: "Delete this menu item?",
@@ -1266,24 +1280,12 @@ function receiptBrandLine() {
   return reg ? ("Com.Reg.No " + reg) : "";
 }
 
-const RECEIPT_SIZE_KEY = "slc-receipt-size";
-function loadReceiptSize() {
-  try {
-    const v = localStorage.getItem(RECEIPT_SIZE_KEY);
-    if (v === "kecil" || v === "a4") return v;
-  } catch (e) {}
-  return "a4";
-}
-function saveReceiptSize(size) {
-  const v = size === "kecil" ? "kecil" : "a4";
-  try { localStorage.setItem(RECEIPT_SIZE_KEY, v); } catch (e) {}
-  return v;
-}
-function applyReceiptPrintPage(size) {
-  const kecil = size === "kecil";
-  document.documentElement.classList.toggle("receipt-kecil", kecil);
+function applyPrintPage(kind) {
+  const isDo = kind === "do";
+  document.documentElement.classList.toggle("print-do", isDo);
+  document.documentElement.classList.remove("receipt-kecil");
   let el = document.getElementById("receiptPrintPage");
-  if (!kecil) {
+  if (!isDo) {
     if (el) el.textContent = "";
     return;
   }
@@ -1294,21 +1296,30 @@ function applyReceiptPrintPage(size) {
   }
   el.textContent = "@media print { @page { size: 88mm 126mm; margin: 4mm; } }";
 }
-function receiptSizeSegHtml(current) {
-  current = current || loadReceiptSize();
-  const esc = (typeof escapeHtml === "function") ? escapeHtml : function (s) { return String(s == null ? "" : s); };
-  return '<div class="r-size-seg" role="tablist" aria-label="' + esc(typeof t === "function" ? t("receiptSizeTitle") : "Saiz resit") + '">' +
-    '<button type="button" class="r-size-btn' + (current === "kecil" ? " on" : "") + '" data-receipt-size="kecil">' + esc(typeof t === "function" ? t("receiptSizeKecil") : "Kecil (8.8 × 12.6 cm)") + "</button>" +
-    '<button type="button" class="r-size-btn' + (current === "a4" ? " on" : "") + '" data-receipt-size="a4">' + esc(typeof t === "function" ? t("receiptSizeA4") : "A4") + "</button>" +
-  "</div>";
+function applyReceiptPrintPage(size) {
+  applyPrintPage(size === "do" ? "do" : "a4");
 }
-function receiptSizePickHtml(current) {
-  current = current || loadReceiptSize();
-  const esc = (typeof escapeHtml === "function") ? escapeHtml : function (s) { return String(s == null ? "" : s); };
-  return '<div class="r-size-pick">' +
-    '<button type="button" class="' + (current === "kecil" ? "on " : "") + '" data-receipt-size="kecil">' + esc(typeof t === "function" ? t("receiptSizeKecil") : "Kecil (8.8 × 12.6 cm)") + "</button>" +
-    '<button type="button" class="' + (current === "a4" ? "on " : "") + '" data-receipt-size="a4">' + esc(typeof t === "function" ? t("receiptSizeA4") : "A4") + "</button>" +
-  "</div>";
+function deliveryOrderNo(order) {
+  const raw = String((order && (order.receiptNo || order.id)) || "").trim();
+  if (!raw || raw === "—") return "DO-—";
+  if (/^SLC-/i.test(raw)) return raw.replace(/^SLC-/i, "DO-");
+  if (/^DO-/i.test(raw)) return raw;
+  return "DO-" + raw;
+}
+function orderNoteText(order) {
+  if (!order) return "";
+  return String(order.notes || order.note || "").trim();
+}
+function doRoomValue(order) {
+  if (typeof orderRoomValue === "function") {
+    const v = orderRoomValue(order);
+    if (v) return v;
+  }
+  const payload = order && order.payload;
+  const fromPayload = (typeof normalizeRoomValue === "function")
+    ? normalizeRoomValue(payload && (payload.room || payload.roomNo))
+    : String((payload && (payload.room || payload.roomNo)) || "").trim();
+  return fromPayload || "";
 }
 async function ensureHtml2Canvas() {
   if (window.html2canvas) return;
@@ -1318,9 +1329,9 @@ async function ensureHtml2Canvas() {
     sc.onload = resolve; sc.onerror = reject; document.head.appendChild(sc);
   });
 }
-async function receiptPaperCanvas(paper, size) {
+async function receiptPaperCanvas(paper, kind) {
   await ensureHtml2Canvas();
-  const scale = size === "kecil" ? 3.125 : 2;
+  const scale = kind === "do" ? 3.125 : 2;
   const prev = paper.style.boxShadow;
   paper.style.boxShadow = "none";
   try {
@@ -1329,22 +1340,27 @@ async function receiptPaperCanvas(paper, size) {
     paper.style.boxShadow = prev;
   }
 }
-async function shareReceiptFile(order, paper, size) {
-  const canvas = await receiptPaperCanvas(paper, size);
+async function sharePaperFile(order, paper, kind) {
+  const canvas = await receiptPaperCanvas(paper, kind);
   const blob = await new Promise(function (resolve) { canvas.toBlob(resolve, "image/png"); });
   if (!blob) throw new Error("no-image");
-  const file = new File([blob], size === "kecil" ? "resit-selera-lemuni-kecil.png" : "resit-selera-lemuni.png", { type: "image/png" });
-  const text = (typeof t === "function" ? t("shareReceiptLead") : "Resit") + " " + ((order && order.receiptNo) || "") + " — " + (((typeof S === "function" && S().cafeName) || "Selera Lemuni Cafe"));
+  const isDo = kind === "do";
+  const no = isDo ? deliveryOrderNo(order) : ((order && order.receiptNo) || "");
+  const file = new File([blob], isDo ? "do-selera-lemuni.png" : "resit-selera-lemuni.png", { type: "image/png" });
+  const lead = typeof t === "function" ? t(isDo ? "shareDoLead" : "shareReceiptLead") : (isDo ? "DO" : "Resit");
+  const text = lead + " " + no + " — " + (((typeof S === "function" && S().cafeName) || "Selera Lemuni Cafe"));
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     await navigator.share({ files: [file], title: text, text: text });
     return true;
   }
   return false;
 }
+async function shareReceiptFile(order, paper, size) {
+  return sharePaperFile(order, paper, size === "do" ? "do" : "a4");
+}
 
-function receiptPaperHtml(order, size) {
+function receiptPaperHtml(order) {
   if (!order) return '<p class="hint">' + (typeof t === "function" ? t("orderNotFound") : "Pesanan tidak dijumpai.") + "</p>";
-  size = size === "kecil" ? "kecil" : (size === "a4" ? "a4" : loadReceiptSize());
   const s = (typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {})) || {};
   const food = (typeof foodTotal === "function") ? foodTotal(order) : 0;
   const fee = (typeof lalamoveTotal === "function") ? lalamoveTotal(order) : 0;
@@ -1389,15 +1405,12 @@ function receiptPaperHtml(order, size) {
     totals += '<div class="r-tot-row"><span>' + escapeHtml(feeLbl) + "</span><span>" + money(fee) + "</span></div>";
   }
   totals += '<div class="r-tot-row grand"><span>' + escapeHtml(typeof t === "function" ? t("receiptTotal") : "Jumlah") + "</span><span>" + money(total) + "</span></div>";
-  const head = size === "kecil" ? "" : (
+  return '<div class="receipt-paper" id="receiptPaper">' +
     '<header class="r-head">' +
       '<img class="r-logo" src="' + escapeHtml(s.logo || "logo.png") + '" alt="' + escapeHtml(s.cafeName || "Selera Lemuni Cafe") + '" />' +
       (brand ? '<p class="r-reg">' + escapeHtml(brand) + "</p>" : "") +
       '<h1 class="r-title">' + escapeHtml(typeof t === "function" ? t("receiptTitle") : "Receipt") + "</h1>" +
-    "</header>"
-  );
-  return '<div class="receipt-paper size-' + size + '" id="receiptPaper">' +
-    head +
+    "</header>" +
     '<div class="receipt-grid"><div><h4>' + escapeHtml(typeof t === "function" ? t("billedTo") : "Billed to") + "</h4><p>" + billed + "</p></div>" +
     '<div class="r-meta"><h4>' + escapeHtml(typeof t === "function" ? t("receiptNoLabel") : "RECEIPT NO:") + "</h4><p>" + escapeHtml(order.receiptNo || "—") + "</p>" +
     "<h4>" + escapeHtml(typeof t === "function" ? t("dayDate") : "Day / Date") + "</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
@@ -1410,5 +1423,56 @@ function receiptPaperHtml(order, size) {
       '<svg class="r-heart" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12.1 21.35l-1.1-1.01C5.14 15.24 2 12.39 2 8.9 2 6.1 4.24 4 7.05 4c1.74 0 3.41.81 4.45 2.09C12.54 4.81 14.21 4 15.95 4 18.76 4 21 6.1 21 8.9c0 3.49-3.14 6.34-8.9 11.44l-1 1.01z"/></svg>' +
       '<span class="r-sign">' + escapeHtml(signoff) + "</span>" +
     "</p></div>" +
+  "</div>";
+}
+
+function deliveryOrderHtml(order) {
+  if (!order) return '<p class="hint">' + (typeof t === "function" ? t("orderNotFound") : "Pesanan tidak dijumpai.") + "</p>";
+  const s = (typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {})) || {};
+  const cafe = s.cafeName || "Selera Lemuni Cafe";
+  const dates = (typeof orderDates === "function") ? orderDates(order) : (order.date ? [order.date] : []);
+  const dayDate = dates.length
+    ? receiptDayDate(dates[0]) + (dates.length > 1 ? " – " + receiptDayDate(dates[dates.length - 1]) : "")
+    : (typeof todayISO === "function" ? receiptDayDate(todayISO()) : "");
+  const slot = (typeof slotById === "function") ? slotById(order.slot) : null;
+  const slotTxt = slot ? ((typeof slotLabel === "function") ? slotLabel(slot) : (slot.label || "")) : "";
+  const foodLines = (order.mode === "package")
+    ? (order.days || []).map((d) => ({ menu: packageDayLabel(d), sub: "", qty: 1 }))
+    : (order.items || []).map((l) => {
+        const extra = (typeof itemOptsAndNoteText === "function")
+          ? itemOptsAndNoteText(l)
+          : ((typeof optsText === "function") ? optsText(l.opts, typeof menuById === "function" ? menuById(l.id) : null) : "");
+        return { menu: l.name || "", sub: extra, qty: l.qty };
+      });
+  const rows = foodLines.map((l) =>
+    "<tr><td>" + escapeHtml(String(l.menu)) + (l.sub ? '<div class="do-opt">' + escapeHtml(l.sub) + "</div>" : "") +
+    '</td><td class="num">' + escapeHtml(String(l.qty == null ? "" : l.qty)) + "</td></tr>"
+  ).join("");
+  let addr = "";
+  const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+  if (split.address) addr = split.address;
+  const room = (typeof doRoomValue === "function") ? doRoomValue(order) : (order.room || split.room || "");
+  const roomLbl = room
+    ? ((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : (((typeof t === "function" ? t("roomShort") : "Bilik") + ": " + room)))
+    : "";
+  const note = (typeof orderNoteText === "function") ? orderNoteText(order) : String(order.notes || order.note || "").trim();
+  let recv = '<p class="do-name">' + escapeHtml(order.name || "") + "</p>";
+  if (order.phone) recv += '<p class="do-phone">' + escapeHtml(order.phone) + "</p>";
+  if (addr) recv += '<p class="do-addr">' + escapeHtml(addr) + "</p>";
+  if (roomLbl) recv += '<p class="do-room">' + escapeHtml(roomLbl) + "</p>";
+  return '<div class="do-paper" id="doPaper">' +
+    '<header class="do-head"><h1>' + escapeHtml(typeof t === "function" ? t("deliveryOrderTitle") : "DELIVERY ORDER") + "</h1>" +
+    '<p class="do-cafe">' + escapeHtml(cafe) + "</p></header>" +
+    '<div class="do-meta"><div><h4>' + escapeHtml(typeof t === "function" ? t("doNoLabel") : "No. DO:") + "</h4><p>" + escapeHtml(deliveryOrderNo(order)) + "</p></div>" +
+    '<div class="do-meta-right"><h4>' + escapeHtml(typeof t === "function" ? t("doDeliverDate") : "Tarikh hantar") + "</h4><p>" + escapeHtml(dayDate) + "</p>" +
+    (slotTxt ? '<p class="do-slot">' + escapeHtml(slotTxt) + "</p>" : "") + "</div></div>" +
+    '<section class="do-recv"><h4>' + escapeHtml(typeof t === "function" ? t("doRecipient") : "Penerima") + "</h4>" + recv + "</section>" +
+    '<table class="do-table"><thead><tr><th>' + escapeHtml(typeof t === "function" ? t("doItems") : "Item") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colQty") : "Qty") + "</th></tr></thead><tbody>" +
+    (rows || '<tr><td colspan="2">—</td></tr>') + "</tbody></table>" +
+    (note ? '<p class="do-note"><strong>' + escapeHtml(typeof t === "function" ? t("noteShort") : "Nota") + ":</strong> " + escapeHtml(note) + "</p>" : "") +
+    '<div class="do-sign"><p class="do-recv-by">' + escapeHtml(typeof t === "function" ? t("doReceivedBy") : "Diterima oleh:") + "</p>" +
+    '<div class="do-sig-line" aria-hidden="true"></div>' +
+    '<div class="do-sign-fields"><span>' + escapeHtml(typeof t === "function" ? t("doSignName") : "Nama:") + ' <i></i></span>' +
+    "<span>" + escapeHtml(typeof t === "function" ? t("doSignDate") : "Tarikh:") + " <i></i></span></div></div>" +
   "</div>";
 }
