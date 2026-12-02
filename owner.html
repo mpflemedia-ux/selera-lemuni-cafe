@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -120,13 +120,13 @@
     </div>
   </div>
 
-  <script src="config.js?v=25"></script>
+  <script src="config.js?v=26"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=25"></script>
-  <script src="ui.js?v=25"></script>
-  <script src="proofs.js?v=25"></script>
+  <script src="data.js?v=26"></script>
+  <script src="ui.js?v=26"></script>
+  <script src="proofs.js?v=26"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=25"></script>
+  <script src="delivery.js?v=26"></script>
   <script>
     let view = "dash";
     let calMonth = new Date();
@@ -642,7 +642,7 @@
           : "<label>" + t("orderType") + "</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery' selected>" + t("deliveryFull") + "</option></select>") +
         "<label>" + t("address") + '</label><textarea class="field" id="mAddr" rows="2" required></textarea>' +
         "<label>" + t("dateLabel") + '</label><input class="field" id="mDate" type="date" />' +
-        "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + S().slots.map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("") + "</select>" +
+        "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + ((typeof bookableSlots === "function") ? bookableSlots() : S().slots).map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("") + "</select>" +
         "<label>" + t("feeByDistance") + "</label><input class='field' id='mFee' type='number' min='0' step='0.01' placeholder='0' />" +
         "<label>" + t("noteItems") + "</label><textarea class='field' id='mNote' rows='2'></textarea>" +
         '<p class="err" id="addErr"></p>' +
@@ -709,7 +709,7 @@
       if (order.mode === "package") {
         itemsHtml = (order.days || []).map((d) => '<div class="item-row"><div class="left">' + escapeHtml(packageDayLabel(d)) + '<div class="sub">' + money(S().packagePrice) + '</div></div><div>' + money(S().packagePrice) + "</div></div>").join("");
       } else {
-        itemsHtml = (order.items || []).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml(l.name) + '<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div></div><div>" + money(lineTotal(l)) + "</div></div>").join("");
+        itemsHtml = (order.items || []).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml(l.name) + ((typeof itemSubHtml === "function") ? itemSubHtml(l) : ('<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div>")) + "</div><div>" + money(lineTotal(l)) + "</div></div>").join("");
       }
       const lala = lalamoveTotal(order);
       if (isDeliveryOnly() || order.type === "delivery") {
@@ -1219,7 +1219,8 @@
         (order.days || []).forEach((d) => lines.push({ menu: packageDayLabel(d), qty: 1, unit: s.packagePrice, total: s.packagePrice }));
       } else {
         (order.items || []).forEach((l) => {
-          const label = (l.name || "") + (optsText(l.opts, menuById(l.id)) ? " — " + optsText(l.opts, menuById(l.id)) : "");
+          const extra = (typeof itemOptsAndNoteText === "function") ? itemOptsAndNoteText(l) : optsText(l.opts, menuById(l.id));
+          const label = (l.name || "") + (extra ? " — " + extra : "");
           lines.push({ menu: label, qty: l.qty, unit: l.price, total: lineTotal(l) });
         });
       }

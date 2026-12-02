@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body>
   <header class="hero">
@@ -26,11 +26,11 @@
   <main class="wrap" style="padding:0 16px 32px" id="trackMain">
     <div class="card"><p class="hint" id="trackLoading">Membaca pesanan…</p></div>
   </main>
-  <script src="config.js?v=25"></script>
+  <script src="config.js?v=26"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=25"></script>
-  <script src="ui.js?v=25"></script>
-  <script src="proofs.js?v=25"></script>
+  <script src="data.js?v=26"></script>
+  <script src="ui.js?v=26"></script>
+  <script src="proofs.js?v=26"></script>
   <script>
     const params = new URLSearchParams(location.search);
     const id = params.get("id") || "";
@@ -86,7 +86,10 @@
         const cur = flow.indexOf(order.status);
         const itemsHtml = order.mode === "package"
           ? (order.days || []).map((d) => "<p>" + escapeHtml(packageDayLabel(d)) + "</p>").join("")
-          : (order.items || []).map((l) => "<p>" + escapeHtml(l.name) + " × " + l.qty + (optsText(l.opts, menuById(l.id)) ? "<br><span class='hint'>" + escapeHtml(optsText(l.opts, menuById(l.id))) + "</span>" : "") + "</p>").join("");
+          : (order.items || []).map((l) => {
+            const extra = (typeof itemOptsAndNoteText === "function") ? itemOptsAndNoteText(l) : optsText(l.opts, menuById(l.id));
+            return "<p>" + escapeHtml(l.name) + " × " + l.qty + (extra ? "<br><span class='hint'>" + escapeHtml(extra) + "</span>" : "") + "</p>";
+          }).join("");
         const tl = flow.map((st, i) => {
           const meta = statusMeta(st);
           const cls = i < cur ? "done" : (i === cur ? "current done" : "");

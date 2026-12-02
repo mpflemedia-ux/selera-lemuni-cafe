@@ -526,6 +526,7 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .item-row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .item-row .left { font-weight: 600; }
 .item-row .sub { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+.item-row .item-note { color: var(--maroon, #5C3340); font-weight: 600; font-style: italic; }
 .total-row { display: flex; justify-content: space-between; font-weight: 800; padding: 10px 0; }
 .pay-row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; }
 .baki-row {

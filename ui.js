@@ -41,6 +41,7 @@ const I18N = {
     add: "Tambah",
     options: "Pilihan",
     note: "Nota (pilihan)",
+    noteShort: "Nota",
     pkgHint: "Pilih beberapa tarikh (bukan Sabtu/Ahad; order sehari awal). Setiap hari: 2 lauk.",
     pkgDay: "hari pakej",
     emptyCart: "Troli kosong.",
@@ -419,6 +420,7 @@ const I18N = {
     add: "Add",
     options: "Options",
     note: "Note (optional)",
+    noteShort: "Note",
     pkgHint: "Pick several dates (not Sat/Sun; order a day ahead). Each day: 2 dishes.",
     pkgDay: "package days",
     emptyCart: "Cart is empty.",
@@ -1223,7 +1225,9 @@ function receiptPaperHtml(order) {
   const foodLines = (order.mode === "package")
     ? (order.days || []).map((d) => ({ menu: packageDayLabel(d), sub: "", qty: 1, unit: s.packagePrice, total: s.packagePrice }))
     : (order.items || []).map((l) => {
-        const extra = (typeof optsText === "function") ? optsText(l.opts, typeof menuById === "function" ? menuById(l.id) : null) : "";
+        const extra = (typeof itemOptsAndNoteText === "function")
+          ? itemOptsAndNoteText(l)
+          : ((typeof optsText === "function") ? optsText(l.opts, typeof menuById === "function" ? menuById(l.id) : null) : "");
         const unit = l.price != null ? l.price : l.unit_price;
         const tot = typeof lineTotal === "function" ? lineTotal(l) : (Number(unit) || 0) * (Number(l.qty) || 1);
         return { menu: l.name || "", sub: extra, qty: l.qty, unit: unit, total: tot };

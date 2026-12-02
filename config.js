@@ -95,12 +95,15 @@ const CONFIG = {
     customers: "selera-lemuni-customers"
   },
 
-  /* Perkhidmatan makan tengahari sahaja (9:00–1:00). */
+  /* Perkhidmatan makan tengahari sahaja (9:00–1:00). Operating hours text is separate. */
   slots: [
-    { id: "0910", label: "9:00 – 10:00 pagi" },
     { id: "1011", label: "10:00 – 11:00 pagi" },
     { id: "1112", label: "11:00 pagi – 12:00 tengahari" },
     { id: "1213", label: "12:00 – 1:00 petang" }
+  ],
+  /* Retired bookable slots kept so existing orders (e.g. 9:00–10:00) still render a label. */
+  retiredSlots: [
+    { id: "0910", label: "9:00 – 10:00 pagi" }
   ],
 
   orderTypes: [
@@ -212,8 +215,46 @@ function cookOptionsFor(item) {
   return item.protein === "ayam" ? CONFIG.options.cookAyam : CONFIG.options.cookIkan;
 }
 
+
+function retiredSlotIds() {
+  const ids = {};
+  if (typeof CONFIG !== "undefined" && Array.isArray(CONFIG.retiredSlots)) {
+    CONFIG.retiredSlots.forEach((s) => { if (s && s.id) ids[s.id] = true; });
+  }
+  return ids;
+}
+
+function bookableSlots() {
+  const retired = retiredSlotIds();
+  let list = [];
+  try {
+    if (typeof S === "function" && S() && Array.isArray(S().slots) && S().slots.length) list = S().slots;
+  } catch (e) {}
+  if (!list.length && typeof CONFIG !== "undefined") list = CONFIG.slots || [];
+  return (list || []).filter((s) => s && s.id && !retired[s.id]);
+}
+
+function allKnownSlots() {
+  const seen = {};
+  const out = [];
+  const push = (arr) => {
+    (arr || []).forEach((s) => {
+      if (!s || !s.id || seen[s.id]) return;
+      seen[s.id] = true;
+      out.push(s);
+    });
+  };
+  try { if (typeof S === "function") push(S().slots); } catch (e) {}
+  if (typeof CONFIG !== "undefined") {
+    push(CONFIG.slots);
+    push(CONFIG.retiredSlots);
+  }
+  return out;
+}
+
 function slotById(id) {
-  return CONFIG.slots.find((s) => s.id === id);
+  if (!id) return null;
+  return allKnownSlots().find((s) => s.id === id) || null;
 }
 
 function orderTypeLabel(id) {
@@ -250,6 +291,30 @@ function optsText(opts, item) {
   const extra = item ? includedSides(item) : "";
   if (extra) parts.push(extra);
   return parts.join(", ");
+}
+
+function itemNoteText(line) {
+  return String((line && line.note) || "").trim();
+}
+
+function itemOptsAndNoteText(line) {
+  const item = (typeof menuById === "function") ? menuById(line && line.id) : null;
+  const opts = (typeof optsText === "function") ? optsText(line && line.opts, item) : "";
+  const note = itemNoteText(line);
+  const bits = [];
+  if (opts) bits.push(opts);
+  if (note) bits.push((typeof t === "function" ? t("noteShort") : "Nota") + ": " + note);
+  return bits.join(" · ");
+}
+
+function itemSubHtml(line) {
+  const item = (typeof menuById === "function") ? menuById(line && line.id) : null;
+  const opts = (typeof optsText === "function") ? optsText(line && line.opts, item) : "";
+  const note = itemNoteText(line);
+  let html = "";
+  if (opts) html += '<div class="sub">' + escapeHtml(opts) + "</div>";
+  if (note) html += '<div class="sub item-note">' + escapeHtml((typeof t === "function" ? t("noteShort") : "Nota") + ": " + note) + "</div>";
+  return html;
 }
 
 function lineTotal(line) {
@@ -560,13 +625,14 @@ function parseOrderMessage(raw) {
 
   let slot = "";
   const waktu = grab("Waktu") || grab("Sesi");
-  const foundSlot = CONFIG.slots.find((s) => waktu.indexOf(s.label.split("–")[0].trim()) !== -1 || waktu === s.label);
+  const knownSlots = (typeof allKnownSlots === "function") ? allKnownSlots() : (CONFIG.slots || []);
+  const foundSlot = knownSlots.find((s) => waktu.indexOf(s.label.split("–")[0].trim()) !== -1 || waktu === s.label);
   if (foundSlot) slot = foundSlot.id;
   else {
     const sm = waktu.match(/(\d{1,2})\s*[:.]\s*00/);
     if (sm) {
       const h = pad2(sm[1]);
-      const s2 = CONFIG.slots.find((s) => s.id.indexOf(h) === 0);
+      const s2 = knownSlots.find((s) => s.id.indexOf(h) === 0);
       if (s2) slot = s2.id;
     }
   }
@@ -694,7 +760,8 @@ function cookOptionsFor(item) {
 }
 
 function slotById(id) {
-  return S().slots.find((s) => s.id === id);
+  if (!id) return null;
+  return allKnownSlots().find((s) => s.id === id) || null;
 }
 
 function orderTypeLabel(id) {
