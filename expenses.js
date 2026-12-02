@@ -67,12 +67,21 @@ Object.assign(I18N.ms, {
   pnlProfitWeek: "Untung minggu ini",
   pnlProfitMonth: "Untung bulan ini",
   pnlProfitLastMonth: "Untung bulan lepas",
+  pnlProfitRange: "Untung {from}–{to}",
   pnlLossToday: "Rugi hari ini",
   pnlLossWeek: "Rugi minggu ini",
   pnlLossMonth: "Rugi bulan ini",
   pnlLossLastMonth: "Rugi bulan lepas",
+  pnlLossRange: "Rugi {from}–{to}",
   pnlFormula: "Jualan {a} − Belanja {b}",
   pnlMargin: "Margin {p}",
+  dashSalesExp: "Jualan {a} · Belanja {b}",
+  dashNoExp: "Belum ada belanja direkod",
+  pnlVsToday: "berbanding semalam",
+  pnlVsWeek: "berbanding minggu lepas",
+  pnlVsMonth: "berbanding bulan lepas",
+  pnlVsLastMonth: "berbanding bulan sebelumnya",
+  pnlVsRange: "berbanding tempoh sebelumnya",
   pnlBreakdown: "Pecahan",
   pnlSales: "Jualan",
   pnlSalesNote: "Tidak termasuk caj rider",
@@ -145,12 +154,21 @@ Object.assign(I18N.en, {
   pnlProfitWeek: "Profit this week",
   pnlProfitMonth: "Profit this month",
   pnlProfitLastMonth: "Profit last month",
+  pnlProfitRange: "Profit {from}–{to}",
   pnlLossToday: "Loss today",
   pnlLossWeek: "Loss this week",
   pnlLossMonth: "Loss this month",
   pnlLossLastMonth: "Loss last month",
+  pnlLossRange: "Loss {from}–{to}",
   pnlFormula: "Sales {a} − Expenses {b}",
   pnlMargin: "Margin {p}",
+  dashSalesExp: "Sales {a} · Expenses {b}",
+  dashNoExp: "No expenses recorded yet",
+  pnlVsToday: "vs yesterday",
+  pnlVsWeek: "vs last week",
+  pnlVsMonth: "vs last month",
+  pnlVsLastMonth: "vs the month before",
+  pnlVsRange: "vs the previous period",
   pnlBreakdown: "Breakdown",
   pnlSales: "Sales",
   pnlSalesNote: "Excludes rider fee",
@@ -203,6 +221,8 @@ function expToast(msg) {
 const EXP_LOCAL_KEY = "slc-expenses";
 const EXP_LOCAL_REC_KEY = "slc-expense-recurring";
 const EXP_PERIOD_KEY = "slc-exp-period";
+const EXP_PERIOD_FROM_KEY = "slc-exp-period-from";
+const EXP_PERIOD_TO_KEY = "slc-exp-period-to";
 
 const ExpenseAPI = {
   _genDone: false,
@@ -406,10 +426,35 @@ function expByCategory(rows) {
 function expLoadPeriod() {
   let k = "month";
   try { k = localStorage.getItem(EXP_PERIOD_KEY) || "month"; } catch (e) {}
-  return ["today", "week", "month", "last_month"].indexOf(k) >= 0 ? k : "month";
+  return ["today", "week", "month", "last_month", "custom"].indexOf(k) >= 0 ? k : "month";
 }
-function expRange() { return dashPeriodRange(expLoadPeriod()); }
-function expPeriodKeySuffix(kind) { return ({ today: "Today", week: "Week", month: "Month", last_month: "LastMonth" })[kind] || "Month"; }
+function expRange() {
+  const k = expLoadPeriod();
+  if (k === "custom") {
+    let from = "", to = "";
+    try { from = localStorage.getItem(EXP_PERIOD_FROM_KEY) || ""; to = localStorage.getItem(EXP_PERIOD_TO_KEY) || ""; } catch (e) {}
+    return dashPeriodRange("custom", from, to);
+  }
+  return dashPeriodRange(k);
+}
+function expPeriodKeySuffix(kind) { return ({ today: "Today", week: "Week", month: "Month", last_month: "LastMonth", custom: "Range" })[kind] || "Month"; }
+function expSyncPeriodFromDash(range) {
+  if (!range) return;
+  try {
+    if (range.kind === "custom") {
+      localStorage.setItem(EXP_PERIOD_KEY, "custom");
+      localStorage.setItem(EXP_PERIOD_FROM_KEY, range.from || "");
+      localStorage.setItem(EXP_PERIOD_TO_KEY, range.to || "");
+    } else {
+      localStorage.setItem(EXP_PERIOD_KEY, range.kind);
+    }
+  } catch (e) {}
+}
+function expRangeLabelParts(range) {
+  const a = (range.from || "").slice(8, 10) + "/" + (range.from || "").slice(5, 7);
+  const b = (range.to || "").slice(8, 10) + "/" + (range.to || "").slice(5, 7);
+  return { from: a, to: b };
+}
 function expPeriodChips() {
   const cur = expLoadPeriod();
   const periods = [["today", t("periodToday")], ["week", t("periodWeek")], ["month", t("periodMonth")], ["last_month", t("periodLastMonth")]];
@@ -468,6 +513,88 @@ async function renderBelanja() {
   });
 }
 
+async function pnlFigures(range, method) {
+  const rows = await ExpenseAPI.list(range);
+  const payRows = (typeof paymentsInFilter === "function")
+    ? paymentsInFilter(DataAPI.listOrders(), range, method || "all")
+    : [];
+  const sales = Math.round(((typeof moneyInParts === "function") ? moneyInParts(payRows).food : payRows.reduce((n, r) => n + (Number(r.amount) || 0), 0)) * 100) / 100;
+  const spent = Math.round(rows.reduce((n, r) => n + (Number(r.total) || 0), 0) * 100) / 100;
+  const profit = Math.round((sales - spent) * 100) / 100;
+  const margin = sales > 0 ? (profit / sales * 100) : null;
+  return { rows: rows, sales: sales, spent: spent, profit: profit, margin: margin, hasExpenses: rows.length > 0 };
+}
+function pnlMarginText(margin) {
+  return margin == null ? "—" : (margin < 0 ? "−" : "") + Math.abs(margin).toFixed(1) + "%";
+}
+function pnlTitle(loss, range) {
+  const suffix = expPeriodKeySuffix(range.kind);
+  const key = (loss ? "pnlLoss" : "pnlProfit") + suffix;
+  return suffix === "Range" ? t(key, expRangeLabelParts(range)) : t(key);
+}
+function dashProfitVsLabel(kind) {
+  const map = { today: "pnlVsToday", week: "pnlVsWeek", month: "pnlVsMonth", last_month: "pnlVsLastMonth", custom: "pnlVsRange" };
+  return t(map[kind] || "pnlVsMonth");
+}
+function dashProfitPlaceholder(range) {
+  const lbl = pnlTitle(false, range || { kind: "month" });
+  return '<button type="button" class="stat-card tone-profit" data-open-pnl="1" id="dashProfitCard" aria-label="' + escapeHtml(t("pnl")) + '">' +
+    iconTile("trendup", "green") +
+    '<div class="lbl">' + escapeHtml(lbl) + '</div><div class="num">…</div></button>';
+}
+function dashProfitCardHtml(fig, range, prev) {
+  const empty = !fig.hasExpenses;
+  const loss = !empty && fig.profit < 0;
+  const tone = loss ? "tone-loss" : "tone-profit";
+  const ic = loss ? "trenddown" : "trendup";
+  const icTone = loss ? "pink" : "green";
+  let body;
+  if (empty) {
+    body = '<div class="num">' + expMoney(fig.sales) + "</div>" +
+      '<div class="sub">' + escapeHtml(t("pnlSales")) + " " + expMoney(fig.sales) + "</div>" +
+      '<div class="empty-note">' + escapeHtml(t("dashNoExp")) + "</div>";
+  } else {
+    let delta = "";
+    if (prev) {
+      const d = Math.round((fig.profit - prev.profit) * 100) / 100;
+      const cls = d > 0 ? "up" : (d < 0 ? "down" : "");
+      const arrow = d > 0 ? "▲ " : (d < 0 ? "▼ " : "");
+      delta = '<div class="delta ' + cls + '">' + arrow + expMoney(Math.abs(d)) + " " + escapeHtml(dashProfitVsLabel(range.kind)) + "</div>";
+    }
+    body = '<div class="num">' + expMoney(Math.abs(fig.profit)) + "</div>" +
+      '<div class="sub">' + escapeHtml(t("dashSalesExp", { a: expMoney(fig.sales), b: expMoney(fig.spent) })) + "</div>" +
+      '<div class="sub">' + escapeHtml(t("pnlMargin", { p: pnlMarginText(fig.margin) })) + "</div>" +
+      delta;
+  }
+  return '<button type="button" class="stat-card ' + tone + '" data-open-pnl="1" id="dashProfitCard" aria-label="' + escapeHtml(t("pnl")) + '">' +
+    iconTile(ic, icTone) +
+    '<div class="lbl">' + escapeHtml(pnlTitle(loss, range)) + "</div>" + body + "</button>";
+}
+let dashProfitSeq = 0;
+async function fillDashProfitCard(range, method) {
+  const seq = ++dashProfitSeq;
+  try {
+    const fig = await pnlFigures(range, method);
+    let prev = null;
+    if (fig.hasExpenses && typeof previousEquivalentRange === "function") {
+      const pr = previousEquivalentRange(range);
+      if (pr) {
+        try { prev = await pnlFigures(pr, method); } catch (e) { prev = null; }
+      }
+    }
+    if (seq !== dashProfitSeq) return;
+    const el = document.getElementById("dashProfitCard");
+    if (el) el.outerHTML = dashProfitCardHtml(fig, range, prev);
+  } catch (e) {
+    if (seq !== dashProfitSeq) return;
+    const el = document.getElementById("dashProfitCard");
+    if (!el) return;
+    el.outerHTML = '<button type="button" class="stat-card tone-profit" data-open-pnl="1" id="dashProfitCard" aria-label="' + escapeHtml(t("pnl")) + '">' +
+      iconTile("trendup", "green") + '<div class="lbl">' + escapeHtml(t("pnl")) + "</div>" +
+      '<div class="sub">' + escapeHtml((e && e.message) || "Error") + "</div></button>";
+  }
+}
+
 /* ---------- P&L ---------- */
 async function renderPnl() {
   const el = document.getElementById("view-pnl");
@@ -475,21 +602,19 @@ async function renderPnl() {
   const seq = ++expRenderSeq;
   const range = expRange();
   if (!el.innerHTML) el.innerHTML = expPeriodChips() + '<p class="hint" style="padding:0 16px">' + t("expLoading") + "</p>";
-  let rows = [];
-  try { rows = await ExpenseAPI.list(range); } catch (e) {
+  let fig;
+  try { fig = await pnlFigures(range, "all"); } catch (e) {
     if (seq !== expRenderSeq) return;
     el.innerHTML = expPeriodChips() + '<p class="hint" style="padding:0 16px">' + escapeHtml((e && e.message) || "Error") + "</p>";
     return;
   }
   if (seq !== expRenderSeq) return;
-  const payRows = paymentsInFilter(DataAPI.listOrders(), range, "all");
-  const sales = (typeof moneyInParts === "function") ? moneyInParts(payRows).food : payRows.reduce((n, r) => n + r.amount, 0);
-  const spent = Math.round(rows.reduce((n, r) => n + (Number(r.total) || 0), 0) * 100) / 100;
-  const profit = Math.round((sales - spent) * 100) / 100;
+  const rows = fig.rows;
+  const sales = fig.sales;
+  const spent = fig.spent;
+  const profit = fig.profit;
   const loss = profit < 0;
-  const suffix = expPeriodKeySuffix(range.kind);
-  const margin = sales > 0 ? (profit / sales * 100) : null;
-  const marginTxt = margin == null ? "—" : (margin < 0 ? "−" : "") + Math.abs(margin).toFixed(1) + "%";
+  const marginTxt = pnlMarginText(fig.margin);
   const sums = expByCategory(rows);
   const cats = EXP_CATS.filter((c) => sums[c.key]).sort((a, b) => sums[b.key] - sums[a.key]);
   const bars = cats.map((c) => {
@@ -499,7 +624,7 @@ async function renderPnl() {
   }).join("");
   el.innerHTML = expPeriodChips() +
     '<div class="pnl-card ' + (loss ? "bad" : "ok") + '">' +
-    '<div class="lbl">' + escapeHtml(t((loss ? "pnlLoss" : "pnlProfit") + suffix)) + "</div>" +
+    '<div class="lbl">' + escapeHtml(pnlTitle(loss, range)) + "</div>" +
     '<div class="num">' + expMoney(Math.abs(profit)) + "</div>" +
     '<div class="formula">' + escapeHtml(t("pnlFormula", { a: expMoney(sales), b: expMoney(spent) })) + "</div>" +
     '<div class="margin">' + escapeHtml(t("pnlMargin", { p: marginTxt })) + "</div></div>" +

@@ -449,6 +449,23 @@ function dashPeriodRange(kind, from, to, now) {
   }
   return { kind: "month", from: startOfMonthISO(today), to: endOfMonthISO(today) };
 }
+function previousEquivalentRange(range) {
+  if (!range || !range.from || !range.to) return null;
+  if (range.kind === "today") {
+    const y = addDaysISO(range.from, -1);
+    return { kind: "today", from: y, to: y };
+  }
+  if (range.kind === "week") {
+    return { kind: "week", from: addDaysISO(range.from, -7), to: addDaysISO(range.to, -7) };
+  }
+  if (range.kind === "month" || range.kind === "last_month") {
+    const last = addDaysISO(range.from, -1);
+    return { kind: "last_month", from: startOfMonthISO(last), to: last };
+  }
+  const days = Math.round((parseISODate(range.to) - parseISODate(range.from)) / 86400000) + 1;
+  const to = addDaysISO(range.from, -1);
+  return { kind: "custom", from: addDaysISO(to, 1 - days), to: to };
+}
 function dateInRange(iso, from, to) {
   const d = String(iso || "").slice(0, 10);
   return !!d && d >= from && d <= to;

@@ -514,7 +514,7 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .greet-card p { font-size: 0.92rem; }
 .greet-card .warn { color: var(--danger); font-weight: 700; }
 
-.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px 16px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px 88px; }
 .stat-card {
   border-radius: 20px; padding: 14px; min-height: 132px;
   display: flex; flex-direction: column; gap: 6px; text-align: left;
@@ -530,6 +530,23 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .stat-card.tone-green { background: var(--tile-green); }
 .stat-card.tone-blue { background: var(--tile-blue); }
 .stat-card .icon-tile { background: #fff; }
+.stat-card.span-2 {
+  grid-column: 1 / -1;
+  min-height: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.stat-card.span-2 .stat-text { min-width: 0; }
+.stat-card.span-2 .num { margin-top: 0; margin-right: 8px; }
+.stat-card.tone-profit { background: var(--tile-green); min-height: 132px; }
+.stat-card.tone-loss { background: #FDE8E8; min-height: 132px; }
+.stat-card.tone-profit .num { color: var(--ok); }
+.stat-card.tone-loss .num { color: var(--danger); }
+.stat-card .delta { font-size: 0.72rem; font-weight: 700; line-height: 1.35; }
+.stat-card .delta.up { color: var(--ok); }
+.stat-card .delta.down { color: var(--danger); }
+.stat-card .empty-note { font-size: 0.75rem; font-weight: 700; color: var(--muted); line-height: 1.35; }
 
 /* Order list */
 .group-h {
