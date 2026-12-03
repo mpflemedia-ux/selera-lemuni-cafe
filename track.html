@@ -150,7 +150,7 @@
               }))
             : "") +
           (savedHtml || canUpload ? '<div class="proof-box" id="savedProofs"><strong class="pay-title">' + t("proofTitle") + "</strong>" + savedHtml + "</div>" : "") +
-          (canUpload ? proofUploaderHtml({ id: "proofBox", title: savedProofs.length ? t("proofAdd") : "", hint: t("proofHint"), waHint: t("proofWaHint") }) : "") +
+          (canUpload ? proofUploaderHtml({ id: "proofBox", title: savedProofs.length ? t("proofAdd") : "", hint: t("proofHint") }) : "") +
           '<a class="btn-wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp ' + escapeHtml(s.contactName || "kafe") + " · " + escapeHtml(s.whatsappDisplay) + "</a>";
         await hydrateProofThumbs(main);
         if (canUpload) {
