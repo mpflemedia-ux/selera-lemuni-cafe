@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=59" />
+  <link rel="stylesheet" href="styles.css?v=60" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -102,6 +102,14 @@
     </div>
     <div class="sheet-body" id="paySheetBody"></div>
   </section>
+  <section class="sheet" id="optSheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="optTitle"></h2>
+      <button type="button" class="icon-btn" id="closeOpt" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-body" id="optBody"></div>
+  </section>
 
 
   <section class="sheet" id="expAddSheet" aria-hidden="true">
@@ -137,14 +145,14 @@
     </div>
   </div>
 
-  <script src="config.js?v=59"></script>
+  <script src="config.js?v=60"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=59"></script>
-  <script src="ui.js?v=59"></script>
-  <script src="proofs.js?v=59"></script>
-  <script src="expenses.js?v=59"></script>
+  <script src="data.js?v=60"></script>
+  <script src="ui.js?v=60"></script>
+  <script src="proofs.js?v=60"></script>
+  <script src="expenses.js?v=60"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=59"></script>
+  <script src="delivery.js?v=60"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -740,37 +748,65 @@
       const live = DataAPI.live && DataAPI.live();
       return (S().menu || []).filter((m) => m.active !== false && (!live || m.code));
     }
+    let manualLines = [];
     function manualItemsHtml() {
       const list = manualMenuItems();
       if (!list.length) return '<p class="hint">' + escapeHtml(t("manualNoItems")) + "</p>";
-      return '<div class="mi-list" id="miList">' + list.map((m) => {
-        const cook = (typeof cookOptionsFor === "function") ? cookOptionsFor(m) : null;
-        let cookHtml = "";
-        if (cook && cook.keys && cook.keys.length) {
-          cookHtml = '<div class="mi-cook" style="margin-top:6px"><select class="field" data-mi-cook="' + escapeHtml(String(m.id)) + '" style="font-size:13px;padding:6px 8px">' +
-            cook.keys.map((k) => '<option value="' + escapeHtml(k) + '"' + (k === cook.defaults ? " selected" : "") + '>' + escapeHtml(k) + "</option>").join("") +
-            "</select></div>";
-        }
-        return '<div class="mi-row"><div class="mi-name">' + escapeHtml(m.name) + '<small>' + money(m.price) + '</small></div>' +
-          '<div class="mi-step"><button type="button" class="mi-btn" data-mi="-1" data-mi-id="' + escapeHtml(String(m.id)) + '" aria-label="-">−</button>' +
-          '<span class="mi-qty" data-mi-qty="' + escapeHtml(String(m.id)) + '">0</span>' +
-          '<button type="button" class="mi-btn" data-mi="1" data-mi-id="' + escapeHtml(String(m.id)) + '" aria-label="+">+</button></div>' +
-          cookHtml + "</div>";
-      }).join("") + "</div>";
+      const cats = (S().categories || []).filter((c) => c.id !== "semua");
+      const byCat = {};
+      list.forEach((m) => { (byCat[m.category] = byCat[m.category] || []).push(m); });
+      let html = '<div class="mi-list" id="miList">';
+      cats.forEach((cat) => {
+        const items = byCat[cat.id] || [];
+        if (!items.length) return;
+        html += '<div class="mi-group-h">' + escapeHtml(categoryLabel(cat.id)) + "</div>";
+        items.forEach((m) => {
+          const hasOpts = m.hasNB || m.hasCook || m.hasSayur;
+          const dispName = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
+          const lines = manualLines.filter((l) => String(l.id) === String(m.id));
+          const totalQty = lines.reduce((s, l) => s + l.qty, 0);
+          html += '<div class="mi-row" data-mi-id="' + m.id + '">';
+          html += '<div class="mi-name">' + escapeHtml(dispName) + '<small>' + money(m.price) + "</small></div>";
+          html += '<div class="mi-actions">';
+          if (hasOpts) {
+            html += '<button type="button" class="mi-add" data-mi-add="' + m.id + '" aria-label="+">+</button>';
+            if (totalQty > 0) html += '<span class="mi-badge">' + totalQty + "</span>";
+          } else {
+            const simple = lines[0] || { qty: 0 };
+            html += '<div class="mi-step">';
+            html += '<button type="button" class="mi-btn" data-mi-dec="' + m.id + '" aria-label="-">−</button>';
+            html += '<span class="mi-qty">' + simple.qty + "</span>";
+            html += '<button type="button" class="mi-btn" data-mi-inc="' + m.id + '" aria-label="+">+</button>';
+            html += "</div>";
+          }
+          html += "</div></div>";
+          lines.forEach((l, i) => {
+            if (!hasOpts) return;
+            const parts = [l.opts.nb, l.opts.cook, l.opts.sayur].filter(Boolean);
+            const label = l.qty + " × " + (parts.join(" · ") || dispName) + (l.note ? " · " + l.note : "");
+            html += '<div class="mi-sub" data-mi-sub="' + m.id + "-" + i + '">';
+            html += '<div class="mi-sub-text">' + escapeHtml(label) + "</div>";
+            html += '<div class="mi-step">';
+            html += '<button type="button" class="mi-btn" data-mi-subdec="' + m.id + "-" + i + '" aria-label="-">−</button>';
+            html += '<span class="mi-qty">' + l.qty + "</span>";
+            html += '<button type="button" class="mi-btn" data-mi-subinc="' + m.id + "-" + i + '" aria-label="+">+</button>';
+            html += "</div></div>";
+          });
+        });
+      });
+      html += "</div>";
+      return html;
     }
     function manualPickedItems() {
-      const out = [];
-      document.querySelectorAll("#manualForm [data-mi-qty]").forEach((el) => {
-        const qty = parseInt(el.textContent, 10) || 0;
-        if (qty <= 0) return;
-        const m = (S().menu || []).find((x) => String(x.id) === el.getAttribute("data-mi-qty"));
-        if (!m) return;
-        const opts = {};
-        const cookSel = document.querySelector('#manualForm [data-mi-cook="' + m.id + '"]');
-        if (cookSel && cookSel.value) opts.cook = cookSel.value;
-        out.push({ id: m.id, code: m.code || "", name: m.name, qty: qty, price: Number(m.price) || 0, opts: opts, note: "" });
-      });
-      return out;
+      return manualLines.map((l) => ({
+        id: l.id, code: l.code, name: l.name, qty: l.qty, price: l.price, opts: l.opts || {}, note: l.note || ""
+      }));
+    }
+    function manualSubtotal() {
+      return manualLines.reduce((s, l) => s + (Number(l.price) || 0) * (Number(l.qty) || 0), 0);
+    }
+    function manualCount() {
+      return manualLines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
     }
     function showAddErr(msg) {
       const el = document.getElementById("addErr");
@@ -799,7 +835,10 @@
         "<label>" + t("manualItems") + "</label>" + manualItemsHtml() +
         "<label>" + t("manualNote") + "</label><textarea class='field' id='mNote' rows='2'></textarea>" +
         '<p class="err" id="addErr"></p>' +
-        '<button type="submit" class="btn-primary" style="width:100%;margin-top:10px">' + t("save") + "</button></form>";
+        "</form>" +
+        '<div class="mi-sticky" id="miSticky">' +
+        '<div class="mi-sticky-info"><span class="mi-sticky-label">' + t("foodSubtotal") + '</span><span class="mi-sticky-total" id="miStickyTotal">0 item · RM 0.00</span></div>' +
+        '<button type="submit" form="manualForm" class="btn-primary">' + t("save") + "</button></div>";
     }
 
     let savingOrder = false;
@@ -1001,6 +1040,69 @@
       const iso = e.target.closest("[data-iso]");
       if (iso) { calSelected = iso.getAttribute("data-iso"); renderCalendar(); return; }
     });
+
+
+    /* Manual item picker interactions */
+    function refreshManualPicker() {
+      const listEl = document.getElementById("miList");
+      if (listEl) listEl.outerHTML = manualItemsHtml();
+      const totEl = document.getElementById("miStickyTotal");
+      if (totEl) {
+        const n = manualCount();
+        const amt = manualSubtotal();
+        totEl.textContent = n + " " + tn(n, "itemsOne", "itemsMany") + " · " + money(amt);
+      }
+    }
+    function addManualLine(item, opts, note) {
+      const key = JSON.stringify(opts || {}) + "|" + (note || "");
+      const ex = manualLines.find((l) => String(l.id) === String(item.id) && JSON.stringify(l.opts || {}) + "|" + (l.note || "") === key);
+      if (ex) ex.qty += 1;
+      else manualLines.push({ id: item.id, code: item.code || "", name: item.name, price: item.price, qty: 1, opts: opts || {}, note: note || "" });
+      refreshManualPicker();
+    }
+    function changeManualQty(id, delta, subIdx) {
+      const item = (S().menu || []).find((m) => String(m.id) === String(id));
+      if (!item) return;
+      const hasOpts = item.hasNB || item.hasCook || item.hasSayur;
+      if (!hasOpts) {
+        let line = manualLines.find((l) => String(l.id) === String(id) && !Object.keys(l.opts || {}).length);
+        if (!line && delta > 0) { addManualLine(item, {}, ""); return; }
+        if (line) { line.qty += delta; if (line.qty <= 0) manualLines = manualLines.filter((l) => l !== line); }
+      } else if (subIdx != null) {
+        const lines = manualLines.filter((l) => String(l.id) === String(id));
+        const line = lines[subIdx];
+        if (line) { line.qty += delta; if (line.qty <= 0) manualLines = manualLines.filter((l) => l !== line); }
+      }
+      refreshManualPicker();
+    }
+    document.getElementById("app").addEventListener("click", (e) => {
+      const addBtn = e.target.closest("[data-mi-add]");
+      if (addBtn) {
+        const id = addBtn.getAttribute("data-mi-add");
+        const item = (S().menu || []).find((m) => String(m.id) === String(id));
+        if (item && typeof openOptionsSheet === "function") {
+          openOptionsSheet(item, (opts, note) => addManualLine(item, opts, note));
+        }
+        return;
+      }
+      const inc = e.target.closest("[data-mi-inc]");
+      if (inc) { changeManualQty(inc.getAttribute("data-mi-inc"), 1); return; }
+      const dec = e.target.closest("[data-mi-dec]");
+      if (dec) { changeManualQty(dec.getAttribute("data-mi-dec"), -1); return; }
+      const subinc = e.target.closest("[data-mi-subinc]");
+      if (subinc) {
+        const parts = subinc.getAttribute("data-mi-subinc").split("-");
+        changeManualQty(parts[0], 1, parseInt(parts[1], 10));
+        return;
+      }
+      const subdec = e.target.closest("[data-mi-subdec]");
+      if (subdec) {
+        const parts = subdec.getAttribute("data-mi-subdec").split("-");
+        changeManualQty(parts[0], -1, parseInt(parts[1], 10));
+        return;
+      }
+    });
+    document.getElementById("closeOpt") && document.getElementById("closeOpt").addEventListener("click", () => closeUiSheets());
 
     document.getElementById("detailBody").addEventListener("click", (e) => { detailBodyClick(e).catch(ownerActionError); });
     async function detailBodyClick(e) {
