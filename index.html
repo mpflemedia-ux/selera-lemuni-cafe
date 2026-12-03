@@ -616,8 +616,7 @@
       const groupSemua = state.category === "semua";
       if (groupSemua) {
         let html = "";
-        const mainCats = ["set", "grill"];
-        const mainItems = items.filter((m) => mainCats.indexOf(m.category) >= 0 || (m.category && mainCats.indexOf(m.category) < 0 && m.category !== "lauk" && m.category !== "tambahan"));
+        const mainItems = items.filter((m) => m.category !== "lauk" && m.category !== "tambahan");
         if (mainItems.length) html += mainItems.map(cardHtml).join("");
         const lauk = items.filter((m) => m.category === "lauk");
         if (lauk.length) {
