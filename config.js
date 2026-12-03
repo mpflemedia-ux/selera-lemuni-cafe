@@ -807,74 +807,7 @@ function buildWhatsAppUrl(phoneOrText, textMaybe) {
   return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 }
 
-function parseOrderMessage(raw) {
-  const text = (raw || "").replace(/\r/g, "").trim();
-  if (!text) return null;
-  const grab = (label) => {
-    const re = new RegExp("^" + label + ":\\s*(.+)$", "im");
-    const m = text.match(re);
-    return m ? m[1].trim() : "";
-  };
-  const name = grab("Nama");
-  const phone = grab("Telefon");
-  if (!name && !phone && !/Pesanan baru/i.test(text)) return null;
 
-  let type = defaultOrderType();
-  const jenis = grab("Jenis").toLowerCase();
-  if (jenis.includes("delivery") || jenis.includes("lalamove") || jenis.includes("hantar")) type = "delivery";
-  else if (!isDeliveryOnly() && (jenis.includes("ambil") || jenis.includes("bungkus") || jenis.includes("pickup"))) type = "pickup";
-  if (isDeliveryOnly()) type = "delivery";
-
-  let date = "";
-  const dateLine = grab("Tarikh");
-  const iso = dateLine.match(/(\d{4}-\d{2}-\d{2})/);
-  if (iso) date = iso[1];
-
-  let slot = "";
-  const waktu = grab("Waktu") || grab("Sesi");
-  const knownSlots = (typeof allKnownSlots === "function") ? allKnownSlots() : (CONFIG.slots || []);
-  const foundSlot = knownSlots.find((s) => waktu.indexOf(s.label.split("–")[0].trim()) !== -1 || waktu === s.label);
-  if (foundSlot) slot = foundSlot.id;
-  else {
-    const sm = waktu.match(/(\d{1,2})\s*[:.]\s*00/);
-    if (sm) {
-      const h = pad2(sm[1]);
-      const s2 = knownSlots.find((s) => s.id.indexOf(h) === 0);
-      if (s2) slot = s2.id;
-    }
-  }
-
-  const items = [];
-  const itemBlock = text.split("----------------")[1] || "";
-  const itemLines = itemBlock.split("\n").map((l) => l.trim()).filter(Boolean);
-  let current = null;
-  itemLines.forEach((line) => {
-    const m = line.match(/^[•\-\*]\s*(.+?)\s+×\s+(\d+)\s+—\s+RM\s*([\d.]+)/i) ||
-              line.match(/^[•\-\*]\s*(.+?)\s+x\s+(\d+)\s+[-—]\s+RM\s*([\d.]+)/i);
-    if (m) {
-      if (current) items.push(current);
-      const wanted = m[1].trim().toLowerCase();
-      const menuList = (typeof S === "function" && S().menu) ? S().menu : CONFIG.menu;
-      const menuItem = menuList.find((it) => String(it.name).trim().toLowerCase() === wanted);
-      current = {
-        id: menuItem ? menuItem.id : m[1].trim(),
-        code: menuItem ? (menuItem.code || "") : "",
-        name: m[1].trim(),
-        qty: parseInt(m[2], 10),
-        price: menuItem ? menuItem.price : (parseFloat(m[3]) / parseInt(m[2], 10)),
-        opts: "",
-        note: ""
-      };
-    } else if (current && /^Nota:/i.test(line)) {
-      current.note = line.replace(/^Nota:\s*/i, "");
-    } else if (current && line && !/^\*/.test(line)) {
-      current.opts = line;
-    }
-  });
-  if (current) items.push(current);
-
-  return { name, phone, type, address: grab("Alamat"), date, slot, items };
-}
 
 function loadOrders() {
   try {
