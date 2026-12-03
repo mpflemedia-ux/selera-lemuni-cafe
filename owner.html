@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=57" />
+  <link rel="stylesheet" href="styles.css?v=59" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -137,14 +137,14 @@
     </div>
   </div>
 
-  <script src="config.js?v=57"></script>
+  <script src="config.js?v=59"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=57"></script>
-  <script src="ui.js?v=57"></script>
-  <script src="proofs.js?v=57"></script>
-  <script src="expenses.js?v=57"></script>
+  <script src="data.js?v=59"></script>
+  <script src="ui.js?v=59"></script>
+  <script src="proofs.js?v=59"></script>
+  <script src="expenses.js?v=59"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=57"></script>
+  <script src="delivery.js?v=59"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -464,7 +464,8 @@
     function bucket(o) {
       const tdy = todayISO();
       const ds = orderDates(o);
-      const done = o.status === "done";
+      const st = (typeof canonicalStatus === "function") ? canonicalStatus(o.status) : o.status;
+      const done = st === "done";
       const past = ds.some((d) => d < tdy);
       if (done && past) return "completed";
       if (!done && past) return "overdue";
@@ -681,22 +682,28 @@
     function renderOrders() {
       const list = DataAPI.listOrders();
       const groups = [
-        { id: "overdue", title: t("overdue") + " — " + t("ordersMarkReady"), kind: "overdue" },
-        { id: "today", title: t("today") + " · " + formatDateMy(todayISO()), kind: "today" },
-        { id: "tomorrow", title: t("tomorrow"), kind: "" },
-        { id: "later", title: t("later"), kind: "" },
-        { id: "completed", title: t("completedPast"), kind: "" }
+        { id: "overdue", title: t("grpOverdue"), kind: "overdue" },
+        { id: "today", title: t("grpToday") + " · " + formatDateMy(todayISO()), kind: "today" },
+        { id: "tomorrow", title: t("grpTomorrow"), kind: "" },
+        { id: "later", title: t("grpLater"), kind: "" },
+        { id: "completed", title: t("grpCompleted"), kind: "", collapsible: true }
       ];
       let html = "";
       groups.forEach((g) => {
         let rows = list.filter((o) => bucket(o) === g.id);
         if (g.id === "completed") {
           const cutoff = addDaysISO(todayISO(), -7);
-          rows = rows.filter((o) => orderDates(o).some((d) => d >= cutoff)).slice(0, 20);
+          rows = rows.filter((o) => orderDates(o).some((d) => d >= cutoff));
+          rows.sort((a, b) => primaryDate(b).localeCompare(primaryDate(a)));
+          rows = rows.slice(0, 20);
+        } else if (g.id === "later") {
+          rows.sort((a, b) => primaryDate(a).localeCompare(primaryDate(b)));
         }
         if (!rows.length && (g.id === "later" || g.id === "completed")) return;
-        html += '<div class="group-h">' + g.title + (rows.length ? '<span class="count">' + rows.length + "</span>" : "") + "</div>";
-        html += rows.length ? rows.map((o) => orderCard(o, g.kind)).join("") : '<p class="hint" style="padding:0 16px">—</p>';
+        const collapsed = g.collapsible ? " collapsed" : "";
+        html += '<div class="group-h' + collapsed + '" data-group="' + g.id + '">' + g.title + (rows.length ? '<span class="count">' + rows.length + "</span>" : "") + "</div>";
+        const bodyCls = g.collapsible ? ' class="group-body" style="display:none"' : "";
+        html += '<div' + bodyCls + '>' + (rows.length ? rows.map((o) => orderCard(o, g.kind)).join("") : '<p class="hint" style="padding:0 16px">—</p>') + "</div>";
       });
       document.getElementById("view-orders").innerHTML = html || '<p class="hint" style="padding:16px">' + t("noOrders") + "</p>";
     }
