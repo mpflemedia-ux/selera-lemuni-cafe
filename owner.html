@@ -728,12 +728,20 @@
     function manualItemsHtml() {
       const list = manualMenuItems();
       if (!list.length) return '<p class="hint">' + escapeHtml(t("manualNoItems")) + "</p>";
-      return '<div class="mi-list" id="miList">' + list.map((m) =>
-        '<div class="mi-row"><div class="mi-name">' + escapeHtml(m.name) + '<small>' + money(m.price) + '</small></div>' +
-        '<div class="mi-step"><button type="button" class="mi-btn" data-mi="-1" data-mi-id="' + escapeHtml(String(m.id)) + '" aria-label="-">−</button>' +
-        '<span class="mi-qty" data-mi-qty="' + escapeHtml(String(m.id)) + '">0</span>' +
-        '<button type="button" class="mi-btn" data-mi="1" data-mi-id="' + escapeHtml(String(m.id)) + '" aria-label="+">+</button></div></div>'
-      ).join("") + "</div>";
+      return '<div class="mi-list" id="miList">' + list.map((m) => {
+        const cook = (typeof cookOptionsFor === "function") ? cookOptionsFor(m) : null;
+        let cookHtml = "";
+        if (cook && cook.keys && cook.keys.length) {
+          cookHtml = '<div class="mi-cook" style="margin-top:6px"><select class="field" data-mi-cook="' + escapeHtml(String(m.id)) + '" style="font-size:13px;padding:6px 8px">' +
+            cook.keys.map((k) => '<option value="' + escapeHtml(k) + '"' + (k === cook.defaults ? " selected" : "") + '>' + escapeHtml(k) + "</option>").join("") +
+            "</select></div>";
+        }
+        return '<div class="mi-row"><div class="mi-name">' + escapeHtml(m.name) + '<small>' + money(m.price) + '</small></div>' +
+          '<div class="mi-step"><button type="button" class="mi-btn" data-mi="-1" data-mi-id="' + escapeHtml(String(m.id)) + '" aria-label="-">−</button>' +
+          '<span class="mi-qty" data-mi-qty="' + escapeHtml(String(m.id)) + '">0</span>' +
+          '<button type="button" class="mi-btn" data-mi="1" data-mi-id="' + escapeHtml(String(m.id)) + '" aria-label="+">+</button></div>' +
+          cookHtml + "</div>";
+      }).join("") + "</div>";
     }
     function manualPickedItems() {
       const out = [];
@@ -741,7 +749,11 @@
         const qty = parseInt(el.textContent, 10) || 0;
         if (qty <= 0) return;
         const m = (S().menu || []).find((x) => String(x.id) === el.getAttribute("data-mi-qty"));
-        if (m) out.push({ id: m.id, code: m.code || "", name: m.name, qty: qty, price: Number(m.price) || 0, opts: {}, note: "" });
+        if (!m) return;
+        const opts = {};
+        const cookSel = document.querySelector('#manualForm [data-mi-cook="' + m.id + '"]');
+        if (cookSel && cookSel.value) opts.cook = cookSel.value;
+        out.push({ id: m.id, code: m.code || "", name: m.name, qty: qty, price: Number(m.price) || 0, opts: opts, note: "" });
       });
       return out;
     }
