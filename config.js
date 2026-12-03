@@ -100,7 +100,7 @@ const CONFIG = {
 
   /* One lunch window (10:00 am – 1:00 pm). Customers see a note, not a picker. */
   slots: [
-    { id: "1013", label: "10:00 am – 1:00 pm" }
+    { id: "1013", label: "10.00 pagi – 1.00 petang" }
   ],
   /* Retired bookable slots kept so existing orders still render a label. */
   retiredSlots: [
@@ -322,8 +322,8 @@ function includedSides(item, lang) {
   /* Sets already list the chosen vegetable in opts.sayur, so only append the fruit. */
   if (item.hasSayur || item.category === "set") {
     const useEn = lang === "en" || (lang == null && typeof getLang === "function" && getLang() === "en");
-    if (useEn) return (typeof t === "function") ? t("includedFruit") : "Orange";
-    return "Buah oren";
+    if (typeof t === "function") return t("includedFruit");
+    return useEn ? "Orange" : "Buah Oren";
   }
   return "";
 }
