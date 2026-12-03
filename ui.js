@@ -87,6 +87,7 @@ const I18N = {
     grpTomorrow: "Esok",
     grpLater: "Akan Datang",
     grpCompleted: "Selesai (7 Hari Lepas)",
+    foodSubtotal: "Subtotal makanan",
     unpaid: "Belum bayar",
     needPaidBeforeShip: "Bayaran belum disahkan. Tidak boleh tandakan Dalam Perjalanan atau Selesai.",
     paid: "Lunas",
@@ -453,9 +454,9 @@ const I18N = {
     items: "items",
     pickDateFirst: "Please pick a date first. Order one day ahead. Closed Saturday & Sunday. Delivery fee is based on distance.",
     all: "All",
-    setDaily: "Rice & porridge",
+    setDaily: "Rice & Porridge",
     grill: "Grill",
-    laukSahaja: "Lauk only",
+    laukSahaja: "Lauk Only",
     tambahan: "Add-ons",
     package: "Package",
     search: "Search menu…",
@@ -528,6 +529,7 @@ const I18N = {
     grpTomorrow: "Tomorrow",
     grpLater: "Upcoming",
     grpCompleted: "Completed (Last 7 Days)",
+    foodSubtotal: "Food Subtotal",
     unpaid: "Unpaid",
     needPaidBeforeShip: "Payment is not confirmed. You cannot mark this order as On the way or Done.",
     paid: "Paid",
@@ -1571,4 +1573,56 @@ function deliveryOrderHtml(order) {
     (rows || '<tr><td colspan="2">—</td></tr>') + "</tbody></table>" +
     (note ? '<p class="do-note"><strong>' + escapeHtml(typeof t === "function" ? t("noteShort") : "Nota") + ":</strong> " + escapeHtml(note) + "</p>" : "") +
   "</div>";
+}
+
+/* Shared option sheet for customer menu and owner manual form.
+   onConfirm(opts, note) is called when the user taps Add.
+   Chip values are always stored in BM. */
+function openOptionsSheet(item, onConfirm) {
+  if (!item) return;
+  const s = (typeof S === "function") ? S() : CONFIG;
+  const cook = (typeof cookOptionsFor === "function") ? cookOptionsFor(item) : null;
+  const title = (typeof itemDisplayName === "function") ? itemDisplayName(item) : item.name;
+  const titleEl = document.getElementById("optTitle");
+  if (titleEl) titleEl.textContent = title;
+  const optDesc = (item.desc || "").trim();
+  let html = '<p class="hint">' + (optDesc ? escapeHtml(optDesc) + " · " : "") + money(item.price) + "</p>";
+  if (item.hasNB && s.options && s.options.nb) {
+    html += "<label>" + ((typeof optionGroupLabel === "function") ? optionGroupLabel("nb") : "Nasi / Bubur") + "</label><div class='chips' id='optNB'>" +
+      s.options.nb.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + escapeHtml(k) + '">' + escapeHtml(k) + "</button>").join("") + "</div>";
+  }
+  if (cook && cook.keys) {
+    html += "<label>" + ((typeof optionGroupLabel === "function") ? optionGroupLabel("cook") : "Cara masak") + "</label><div class='chips' id='optCook'>" +
+      cook.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + escapeHtml(k) + '">' + escapeHtml(k) + "</button>").join("") + "</div>";
+  }
+  if (item.hasSayur && s.options && s.options.sayur) {
+    html += "<label>" + ((typeof optionGroupLabel === "function") ? optionGroupLabel("sayur") : "Sayur") + "</label><div class='chips' id='optSayur'>" +
+      s.options.sayur.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + escapeHtml(k) + '">' + escapeHtml(k) + "</button>").join("") + "</div>";
+  }
+  html += "<label>" + ((typeof t === "function") ? t("note") : "Nota") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
+  html += '<button type="button" class="btn-primary" id="confirmAdd" style="width:100%;margin-top:12px">' + ((typeof t === "function") ? t("add") : "Tambah") + "</button>";
+  const body = document.getElementById("optBody");
+  if (body) body.innerHTML = html;
+  if (typeof openUiSheet === "function") openUiSheet("optSheet");
+
+  /* Bind chip selection and confirm */
+  if (body) {
+    body.onclick = function (e) {
+      const chip = e.target.closest(".chip");
+      if (chip && chip.parentElement) {
+        chip.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("on"));
+        chip.classList.add("on");
+      }
+      if (e.target.id === "confirmAdd") {
+        const pick = (id) => { const el = document.getElementById(id); const a = el && el.querySelector(".chip.on"); return a ? a.getAttribute("data-v") : ""; };
+        const opts = {};
+        if (item.hasNB) opts.nb = pick("optNB") || (s.options.nb && s.options.nb.defaults) || "";
+        if (item.hasCook) opts.cook = pick("optCook") || (cook && cook.defaults) || "";
+        if (item.hasSayur) opts.sayur = pick("optSayur") || (s.options.sayur && s.options.sayur.defaults) || "";
+        const note = (document.getElementById("optNote") || {}).value || "";
+        if (typeof onConfirm === "function") onConfirm(opts, note);
+        if (typeof closeUiSheets === "function") closeUiSheets();
+      }
+    };
+  }
 }
