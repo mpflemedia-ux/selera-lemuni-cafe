@@ -1079,7 +1079,8 @@
         date: val("mDate"), slot: val("mSlot"), notes: val("mNote"),
         deliveryFee: (isDeliveryOnly() || typ === "delivery") ? Number(feeRaw || 0) : 0,
         _ownerFee: ((isDeliveryOnly() || typ === "delivery") && feeRaw !== "") ? Number(feeRaw) : null,
-        items: manualPickedItems()
+        items: manualPickedItems(),
+        owner_manual: true
       });
     });
     document.getElementById("app").addEventListener("click", (e) => {
