@@ -439,7 +439,7 @@ function renderProofList(box, items, opts) {
   if (!list) return;
   list.innerHTML = items.length
     ? items.map((p) => proofItemHtml(p, opts)).join("")
-    : '<p class="hint">' + (typeof t === "function" ? t("proofEmpty") : "") + "</p>";
+    : "";
 }
 
 async function hydrateProofThumbs(root) {
