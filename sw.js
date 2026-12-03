@@ -1,6 +1,6 @@
 /* Selera Lemuni Cafe service worker.
    Bump CACHE_VERSION together with the ?v= query on CSS/JS in the HTML pages. */
-const CACHE_VERSION = "70";
+const CACHE_VERSION = "71";
 const CACHE_NAME = "slc-v" + CACHE_VERSION;
 
 const PRECACHE = [
@@ -8,14 +8,14 @@ const PRECACHE = [
   "./track.html",
   "./owner.html",
   "./offline.html",
-  "./styles.css?v=70",
-  "./config.js?v=70",
-  "./data.js?v=70",
-  "./ui.js?v=70",
-  "./calendar.js?v=70",
-  "./proofs.js?v=70",
-  "./delivery.js?v=70",
-  "./expenses.js?v=70",
+  "./styles.css?v=71",
+  "./config.js?v=71",
+  "./data.js?v=71",
+  "./ui.js?v=71",
+  "./calendar.js?v=71",
+  "./proofs.js?v=71",
+  "./delivery.js?v=71",
+  "./expenses.js?v=71",
   "./bg-poster.webp",
   "./bg-poster.jpg",
   "./logo.png",
