@@ -1538,3 +1538,11 @@ img.exp-thumb { object-fit: cover; }
   .mi-sticky { flex-direction: column; align-items: stretch; }
   .mi-sticky .btn-primary { width: 100%; }
 }
+
+/* Button row: stack on narrow screens */
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-row .btn-primary, .btn-row .btn-ghost { white-space: nowrap; }
+@media (max-width: 400px) {
+  .btn-row { flex-direction: column; }
+  .btn-row .btn-primary, .btn-row .btn-ghost { width: 100%; }
+}
