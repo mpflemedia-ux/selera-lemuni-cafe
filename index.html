@@ -544,8 +544,7 @@
       if (proofMount) {
         proofMount.innerHTML = proofUploaderHtml({
           title: t("proofTitle"),
-          hint: t("proofHint"),
-          waHint: t("proofWaHint")
+          hint: t("proofHint")
         });
         const box = document.getElementById("proofBox");
         if (box) { box.dataset.proofBound = ""; bindProofUploader(box, proofState); }
