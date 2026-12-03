@@ -9,10 +9,12 @@
   <title>Pemilik — Selera Lemuni Cafe</title>
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://wjqhhnjlgoigoagsnsen.supabase.co" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=48" />
+  <link rel="stylesheet" href="styles.css?v=49" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -95,7 +97,7 @@
   <section class="sheet" id="paySheet" aria-hidden="true">
     <div class="sheet-handle"></div>
     <div class="sheet-head">
-      <h2 id="paySheetTitle">Bayaran</h2>
+      <h2 id="paySheetTitle"></h2>
       <button type="button" class="icon-btn" id="closePaySheet" aria-label="Tutup">✕</button>
     </div>
     <div class="sheet-body" id="paySheetBody"></div>
@@ -135,23 +137,34 @@
     </div>
   </div>
 
-  <script src="config.js?v=48"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=48"></script>
-  <script src="ui.js?v=48"></script>
-  <script src="proofs.js?v=48"></script>
-  <script src="expenses.js?v=48"></script>
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="delivery.js?v=48"></script>
+  <script src="config.js?v=49"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
+  <script src="data.js?v=49"></script>
+  <script src="ui.js?v=49"></script>
+  <script src="proofs.js?v=49"></script>
+  <script src="expenses.js?v=49"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script src="delivery.js?v=49"></script>
   <script>
     let view = "dash";
-    let calMonth = new Date();
+    let calMonth = klTodayDate();
     let calSelected = todayISO();
     let pinBuf = "";
     let confirmCb = null;
     let editingMenuId = null;
     let openOrderId = null;
 
+    function isDefaultPin() {
+      const st = S();
+      return String(st.ownerPin) === "1234" || st.ownerPinIsPlaceholder === true;
+    }
+    function nagDefaultPin() {
+      try { if (sessionStorage.getItem("sl-pin-nag") === "1") return; sessionStorage.setItem("sl-pin-nag", "1"); } catch (e) {}
+      if (!isDefaultPin()) return;
+      setTimeout(() => {
+        askConfirm(t("pinDefaultTitle"), t("pinDefaultMsg"), t("pinDefaultYes"), () => { showView("settings"); setTimeout(() => { const el = document.getElementById("newPin"); if (el) { el.scrollIntoView({ block: "center" }); el.focus(); } }, 150); });
+      }, 600);
+    }
     function unlock() {
       sessionStorage.setItem("sl-owner-ok", "1");
       document.getElementById("pinScreen").classList.add("hidden");
@@ -159,6 +172,7 @@
       document.getElementById("logout").innerHTML = icon("lock", 18);
       document.getElementById("drawerLogo").src = S().logo || "logo.png";
       showView(view);
+      nagDefaultPin();
     }
     function showAuthForm() {
       document.getElementById("pinPad").classList.add("hidden");
@@ -194,6 +208,22 @@
         }
       }
     });
+    /* Owner action failed: BM/EN toast; on an auth error go back to the login form. */
+    let authKick = false;
+    function ownerActionError(err) {
+      console.warn("owner action failed", err);
+      if (slcIsAuthError(err)) {
+        showAppToast(t("errSession"), 3500);
+        if (!authKick && DataAPI.live && DataAPI.live()) { authKick = true; setTimeout(() => { lockOwner(); }, 1600); }
+        return;
+      }
+      showAppToast(slcErrText(err), 3500);
+    }
+    window.slcSettingsSyncFailed = (err) => {
+      if (slcIsAuthError(err)) { ownerActionError(err); return; }
+      showAppToast(t("settingsSyncFail") + " " + slcErrText(err), 4500);
+    };
+    window.addEventListener("unhandledrejection", (ev) => { try { ev.preventDefault(); } catch (x) {} ownerActionError(ev.reason); });
     async function lockOwner() {
       try { sessionStorage.removeItem("sl-owner-ok"); } catch (e) {}
       /* Keep slc_app_mode so the TWA APK still lands on owner sign-in. */
@@ -221,7 +251,7 @@
         unlock();
       } catch (ex) {
         document.getElementById("authPassword").value = "";
-        errEl.textContent = (ex && ex.message) ? ex.message : t("loginFail");
+        errEl.textContent = (ex && ex.message && !/invalid login credentials/i.test(ex.message)) ? slcErrText(ex) : t("loginFail");
         errEl.classList.add("show");
       } finally {
         btn.disabled = false;
@@ -237,12 +267,13 @@
       document.getElementById("confirmModal").classList.add("open");
     }
     document.getElementById("confirmNo").onclick = () => { confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); };
-    document.getElementById("confirmYes").onclick = () => { const fn = confirmCb; confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); if (fn) fn(); };
+    document.getElementById("confirmYes").onclick = () => { const fn = confirmCb; confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); if (fn) Promise.resolve().then(() => fn()).catch(ownerActionError); };
     document.getElementById("rejectNo").onclick = () => document.getElementById("rejectModal").classList.remove("open");
     document.getElementById("rejectYes").onclick = async () => {
       const reason = (document.getElementById("rejectReason").value || "").trim();
       if (!reason) { document.getElementById("rejectReason").focus(); return; }
-      const order = await DataAPI.reviewProofs(openOrderId, "reject", reason);
+      let order;
+      try { order = await DataAPI.reviewProofs(openOrderId, "reject", reason); } catch (err) { ownerActionError(err); return; }
       if (!order) return;
       document.getElementById("rejectModal").classList.remove("open");
       const url = buildWhatsAppUrl(order.phone, customerWaTemplates(order, "proof_rejected", { reason: reason }));
@@ -436,7 +467,7 @@
       const done = o.status === "done";
       if (!done && ds.some((d) => d < tdy)) return "overdue";
       if (ds.indexOf(tdy) >= 0) return "today";
-      const tom = toISODate(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1));
+      const tom = addDaysISO(tdy, 1);
       if (ds.indexOf(tom) >= 0) return "tomorrow";
       return "later";
     }
@@ -690,6 +721,36 @@
         (dayList.length ? dayList.map((o) => orderCard(o, "")).join("") : '<p class="hint" style="padding:0 16px">' + t("noOrdersOnDate") + "</p>");
     }
 
+    function manualMenuItems() {
+      const live = DataAPI.live && DataAPI.live();
+      return (S().menu || []).filter((m) => m.active !== false && (!live || m.code));
+    }
+    function manualItemsHtml() {
+      const list = manualMenuItems();
+      if (!list.length) return '<p class="hint">' + escapeHtml(t("manualNoItems")) + "</p>";
+      return '<div class="mi-list" id="miList">' + list.map((m) =>
+        '<div class="mi-row"><div class="mi-name">' + escapeHtml(m.name) + '<small>' + money(m.price) + '</small></div>' +
+        '<div class="mi-step"><button type="button" class="mi-btn" data-mi="-1" data-mi-id="' + escapeHtml(String(m.id)) + '" aria-label="-">−</button>' +
+        '<span class="mi-qty" data-mi-qty="' + escapeHtml(String(m.id)) + '">0</span>' +
+        '<button type="button" class="mi-btn" data-mi="1" data-mi-id="' + escapeHtml(String(m.id)) + '" aria-label="+">+</button></div></div>'
+      ).join("") + "</div>";
+    }
+    function manualPickedItems() {
+      const out = [];
+      document.querySelectorAll("#manualForm [data-mi-qty]").forEach((el) => {
+        const qty = parseInt(el.textContent, 10) || 0;
+        if (qty <= 0) return;
+        const m = (S().menu || []).find((x) => String(x.id) === el.getAttribute("data-mi-qty"));
+        if (m) out.push({ id: m.id, code: m.code || "", name: m.name, qty: qty, price: Number(m.price) || 0, opts: {}, note: "" });
+      });
+      return out;
+    }
+    function showAddErr(msg) {
+      const el = document.getElementById("addErr");
+      if (el) { el.textContent = msg; el.classList.add("show"); }
+      else showAppToast(msg, 3500);
+    }
+
     function renderAdd() {
       document.getElementById("view-add").innerHTML =
         '<div class="list-head"><h2>' + t("newOrder") + "</h2></div>" +
@@ -706,13 +767,22 @@
         "<label>" + t("address") + '</label><textarea class="field" id="mAddr" rows="2" required></textarea>' +
         "<label>" + t("dateLabel") + '</label><input class="field" id="mDate" type="date" />' +
         "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + ((typeof bookableSlots === "function") ? bookableSlots() : S().slots).map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("") + "</select>" +
+        '<p class="hint" id="mLocHint" style="margin:4px 0 0">' + escapeHtml(t("manualCafeLoc")) + "</p>" +
         "<label>" + t("feeByDistance") + "</label><input class='field' id='mFee' type='number' min='0' step='0.01' placeholder='0' />" +
-        "<label>" + t("noteItems") + "</label><textarea class='field' id='mNote' rows='2'></textarea>" +
+        "<label>" + t("manualItems") + "</label>" + manualItemsHtml() +
+        "<label>" + t("manualNote") + "</label><textarea class='field' id='mNote' rows='2'></textarea>" +
         '<p class="err" id="addErr"></p>' +
         '<button type="submit" class="btn-primary" style="width:100%;margin-top:10px">' + t("save") + "</button></form>";
     }
 
-    function saveNewOrder(partial) {
+    async function saveNewOrder(partial) {
+      const ownerFee = (partial && partial._ownerFee != null) ? Number(partial._ownerFee) : null;
+      partial = Object.assign({}, partial); delete partial._ownerFee;
+      const live = DataAPI.live && DataAPI.live();
+      const items = (partial.items || []);
+      if (!items.length) { showAddErr(t("manualNeedItem")); return; }
+      const bad = items.find((it) => live && !slcMenuCode(it));
+      if (bad) { showAddErr(t("errInvalidItem") + " (" + (bad.name || "?") + ")"); return; }
       const order = Object.assign({
         id: newOrderId(), mode: "set", items: [], status: "awaiting_payment",
         statusHistory: [{ status: "awaiting_payment", at: new Date().toISOString() }],
@@ -721,10 +791,32 @@
       if (order.type === "delivery" && (order.deliveryFee == null || order.deliveryFee === "")) {
         order.deliveryFee = Number(S().defaultDeliveryFee || 0);
       }
+      /* Owner-entered orders have no map pin: fall back to the cafe location (distance 0). */
+      if ((order.type === "delivery" || isDeliveryOnly()) && (order.lat == null || order.lng == null)) {
+        const la = Number(S().cafeLat), ln = Number(S().cafeLng);
+        if (isFinite(la) && isFinite(ln) && (la || ln)) { order.lat = la; order.lng = ln; order.distanceKm = 0; order.distanceSource = "haversine"; }
+      }
       order.receiptNo = receiptNoFor(todayISO(), DataAPI.listOrders());
-      Promise.resolve(DataAPI.submitCustomerOrder ? DataAPI.submitCustomerOrder(order) : DataAPI.upsertOrder(order))
-        .then((saved) => { showView("orders"); openDetail((saved && saved.id) || order.id); })
-        .catch((ex) => alert(ex.message || String(ex)));
+      let saved;
+      try {
+        saved = await (DataAPI.submitCustomerOrder ? DataAPI.submitCustomerOrder(order) : DataAPI.upsertOrder(order));
+      } catch (ex) {
+        if (slcIsAuthError(ex)) { ownerActionError(ex); return; }
+        showAddErr(slcErrText(ex));
+        return;
+      }
+      /* Server prices delivery from distance; apply the owner's own fee if they entered one. */
+      if (live && saved && saved.mcoreOrderId && ownerFee != null && Number(saved.deliveryFee) !== ownerFee) {
+        try { saved = await DataAPI.setStatus(saved, saved.status, ownerFee) || saved; } catch (fe) { ownerActionError(fe); }
+      }
+      showAppToast(t("saved"));
+      showView("orders"); openDetail((saved && saved.id) || order.id);
+    }
+
+    /* Sender name for customer messages: settings contactName, else the cafe name. */
+    function senderName() {
+      const st = S();
+      return String(st.contactName || "").trim() || String(st.cafeName || st.title || CONFIG.cafeName || "").trim();
     }
 
     function nextStatus(order) {
@@ -820,7 +912,7 @@
         (baki > 0 ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
         '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
         '<a class="btn-wa" id="waCust" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, paidStatus(order) ? "ready" : "payment")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("waCustomer") + "</a>" +
-        '<a class="btn-ghost" style="width:100%;margin-top:8px;display:flex" href="' + buildWhatsAppUrl(phone, "Assalamualaikum, " + (order.name || "") + ".\\n\\nLink jejak: " + trackUrl(order.id) + "\\n\\nKak Nur") + '" target="_blank" rel="noopener">' + t("sendTrackLink") + "</a>" +
+        '<a class="btn-ghost" style="width:100%;margin-top:8px;display:flex" href="' + buildWhatsAppUrl(phone, t("trackMsg", { name: order.name || "", url: trackUrl(order.id), sender: senderName() })) + '" target="_blank" rel="noopener">' + t("sendTrackLink") + "</a>" +
         '<div class="order-print-row"><button type="button" class="btn-dark" id="openReceipt">' + t("generateReceipt") + "</button>" +
         '<button type="button" class="btn-dark" id="openDo">' + t("printDo") + "</button></div>" +
         '<button type="button" class="btn btn-danger" id="delOrder" style="width:100%;margin-top:8px">' + t("delete") + "</button>";
@@ -872,7 +964,8 @@
       if (iso) { calSelected = iso.getAttribute("data-iso"); renderCalendar(); return; }
     });
 
-    document.getElementById("detailBody").addEventListener("click", async (e) => {
+    document.getElementById("detailBody").addEventListener("click", (e) => { detailBodyClick(e).catch(ownerActionError); });
+    async function detailBodyClick(e) {
       const order = DataAPI.getOrder(openOrderId); if (!order) return;
       const viewP = e.target.closest("[data-view-proof]");
       if (viewP) { openProofViewer(viewP.getAttribute("data-view-proof")); return; }
@@ -951,37 +1044,44 @@
           });
           closeUiSheets();
           document.querySelectorAll(".sheet, #detailSheet, #orderSheet").forEach((s) => s.classList.remove("open", "show"));
-          await DataAPI.deleteOrder(oid);
+          try { await DataAPI.deleteOrder(oid); }
+          catch (err) { ownerActionError(err); } /* order is un-hidden by DataAPI.deleteOrder */
           // Force re-render current view
           if (view === "calendar") renderCalendar();
           else if (view === "orders") renderOrders();
           else showView("orders");
         });
       }
-    });
+    }
 
     document.getElementById("app").addEventListener("submit", (e) => {
       if (e.target.id !== "manualForm") return;
       e.preventDefault();
       const name = val("mName"), phone = val("mPhone");
       const typ = val("mType") || defaultOrderType();
-      if (!name || !phone) { document.getElementById("addErr").textContent = t("errNamePhone"); document.getElementById("addErr").classList.add("show"); return; }
-      if ((isDeliveryOnly() || typ === "delivery") && !val("mAddr")) {
-        document.getElementById("addErr").textContent = t("errAddress");
-        document.getElementById("addErr").classList.add("show");
-        return;
-      }
+      if (!name || !phone) { showAddErr(t("errNamePhone")); return; }
+      if ((isDeliveryOnly() || typ === "delivery") && !val("mAddr")) { showAddErr(t("errAddress")); return; }
+      if (!val("mDate")) { showAddErr(t("pickDateFirst")); return; }
+      const feeRaw = val("mFee");
       saveNewOrder({
         name: name, phone: phone, type: isDeliveryOnly() ? "delivery" : typ, address: val("mAddr"),
-        date: val("mDate"), slot: val("mSlot"),
-        deliveryFee: (isDeliveryOnly() || typ === "delivery") ? Number(val("mFee") || 0) : 0,
-        items: [{ id: "note", name: val("mNote") || t("orderManual"), qty: 1, price: 0, opts: {}, note: "" }]
+        date: val("mDate"), slot: val("mSlot"), notes: val("mNote"),
+        deliveryFee: (isDeliveryOnly() || typ === "delivery") ? Number(feeRaw || 0) : 0,
+        _ownerFee: ((isDeliveryOnly() || typ === "delivery") && feeRaw !== "") ? Number(feeRaw) : null,
+        items: manualPickedItems()
       });
     });
     document.getElementById("app").addEventListener("click", (e) => {
+      const mi = e.target.closest("[data-mi]");
+      if (mi) {
+        const id = mi.getAttribute("data-mi-id");
+        const el = document.querySelector('[data-mi-qty="' + id.replace(/"/g, "") + '"]');
+        if (el) el.textContent = String(Math.max(0, Math.min(50, (parseInt(el.textContent, 10) || 0) + Number(mi.getAttribute("data-mi")))));
+        return;
+      }
       if (e.target.id === "parseWa") {
         const parsed = parseOrderMessage(document.getElementById("waPaste").value);
-        if (!parsed) { alert(t("parseFail")); return; }
+        if (!parsed) { showAppToast(t("parseFail"), 3000); return; }
         saveNewOrder(parsed);
       }
     });
@@ -1111,6 +1211,7 @@
         '<label>' + t("fldCookIkan") + '</label><input class="field" id="optIkan" value="' + escapeHtml((s.options.cookIkan.keys || []).join(", ")) + '" />' +
         '<button type="button" class="btn-primary" data-save-opt style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">' + t("secPin") + '</div><div class="card">' +
+        (isDefaultPin() ? '<p class="err show" id="pinDefaultWarn">' + escapeHtml(t("pinDefaultWarn")) + "</p>" : "") +
         '<label>' + t("fldNewPin") + '</label><input class="field" id="newPin" type="password" inputmode="numeric" />' +
         '<button type="button" class="btn-primary" data-save-pin style="width:100%;margin-top:10px">' + t("changePin") + '</button></div>' +
         '<div class="sec-h" style="padding-left:0">' + t("secBackup") + '</div><div class="card">' +
@@ -1136,7 +1237,8 @@
     }
     function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
 
-    document.getElementById("app").addEventListener("click", async (e) => {
+    document.getElementById("app").addEventListener("click", (e) => { appClick(e).catch(ownerActionError); });
+    async function appClick(e) {
       const rec = e.target.closest("[data-rec]");
       if (rec) { showView("receipt", rec.getAttribute("data-rec")); return; }
       if (e.target.matches("[data-save-biz]")) {
@@ -1165,8 +1267,6 @@
       if (e.target.matches("[data-save-price]")) {
         const pricePatch = {
           cafeAddress: val("cafeAddress"),
-          cafeLat: Number(val("cafeLat")),
-          cafeLng: Number(val("cafeLng")),
           deliveryFee: {
             base: Number(val("feeBase")) || 0,
             baseKm: Number(val("feeBaseKm")) || 0,
@@ -1174,6 +1274,10 @@
             maxKm: Number(val("feeMaxKm")) || 0
           }
         };
+        /* blank / invalid coordinates must not become 0,0 */
+        const latV = val("cafeLat"), lngV = val("cafeLng");
+        if (latV !== "" && isFinite(Number(latV))) pricePatch.cafeLat = Number(latV);
+        if (lngV !== "" && isFinite(Number(lngV))) pricePatch.cafeLng = Number(lngV);
         if (isPackageEnabled() && document.getElementById("packagePrice")) pricePatch.packagePrice = Number(val("packagePrice")) || 0;
         saveSettings(pricePatch);
         alert(t("savedPrices"));
@@ -1184,7 +1288,8 @@
           ? parseBlockedDates(val("blockedDates"))
           : val("blockedDates").split(/[,\s]+/).filter(Boolean);
         let maxD = Number(val("maxAdvanceDays"));
-        if (!maxD || maxD < 7) maxD = 28;
+        if (!maxD) maxD = 28;
+        if (maxD < 7) maxD = 7;
         if (maxD > 90) maxD = 90;
         let cutH = Number(val("cutoffHour"));
         if (!Number.isFinite(cutH)) cutH = 18;
@@ -1222,6 +1327,7 @@
       if (e.target.matches("[data-save-pin]")) {
         const pinv = document.getElementById("newPin").value.trim();
         if (pinv.length < 4) { alert(t("pinTooShort")); return; }
+        if (pinv === "1234") { alert(t("pinNotDefault")); return; }
         saveSettings({ ownerPin: pinv, ownerPinIsPlaceholder: false });
         alert(t("pinUpdated"));
       }
@@ -1231,22 +1337,34 @@
         editingMenuId = String(editingMenuId) === String(id) ? null : id;
         renderMenuPage(); return;
       }
-      if (e.target.id === "addMenuBtn") {
+      if (e.target.id === "addMenuBtn" || e.target.closest("#addMenuBtn")) {
         const menu = S().menu.slice();
         const nid = Math.max.apply(null, menu.map((m) => Number(m.id) || 0)) + 1;
-        menu.push({ id: nid, name: t("newItemName"), price: 0, emoji: "🍽️", category: "set", protein: "ayam", desc: "", hasNB: true, hasCook: true, hasSayur: true, active: true });
+        /* hidden until the owner saves it, so a half-filled RM 0 item never shows to customers */
+        const item = { id: nid, name: t("newItemName"), price: 0, emoji: "🍽️", category: "set", protein: "ayam", desc: "", hasNB: true, hasCook: true, hasSayur: true, active: false, isNew: true };
+        if (DataAPI.live && DataAPI.live()) {
+          if (!DataAPI.getSession()) { showAppToast(t("menuNeedLogin"), 3500); return; }
+          const r = await DataAPI.upsertProduct({ name: item.name, price: 0, desc: "", category: item.category, active: false });
+          if (!r || !r.code) throw new Error(t("menuSaveFail"));
+          item.code = r.code;
+        }
+        menu.push(item);
         saveSettings({ menu: menu }); editingMenuId = nid; renderMenuPage(); return;
       }
       const tm = e.target.closest("[data-toggle-menu]");
       if (tm) {
-        const menu = S().menu.map((m) => String(m.id) === tm.getAttribute("data-toggle-menu") ? Object.assign({}, m, { active: m.active === false }) : m);
+        const menu = S().menu.map((m) => String(m.id) === tm.getAttribute("data-toggle-menu") ? Object.assign({}, m, { active: m.active === false, isNew: false }) : m);
         saveSettings({ menu: menu }); renderMenuPage(); return;
       }
       const dm = e.target.closest("[data-del-menu]");
       if (dm) {
         const id = dm.getAttribute("data-del-menu");
         const item = S().menu.find((m) => String(m.id) === id);
-        askConfirm(t("deleteMenuQ"), t("deleteMenuMsg", { name: (item && item.name) || "" }), t("delete"), () => {
+        askConfirm(t("deleteMenuQ"), t("deleteMenuMsg", { name: (item && item.name) || "" }), t("delete"), async () => {
+          if (item && item.code && DataAPI.live && DataAPI.live()) {
+            if (!DataAPI.getSession()) { showAppToast(t("menuNeedLogin"), 3500); return; }
+            await DataAPI.upsertProduct({ code: item.code, delete: true });
+          }
           saveSettings({ menu: S().menu.filter((m) => String(m.id) !== id) }); editingMenuId = null; renderMenuPage();
         }); return;
       }
@@ -1262,7 +1380,15 @@
         };
         const ph = document.getElementById("emPhoto").files[0];
         if (ph) patch.photo = await readFileAsData(ph, 800);
-        menu[i] = Object.assign({}, menu[i], patch);
+        const merged = Object.assign({}, menu[i], patch);
+        if (merged.isNew) { merged.active = true; delete merged.isNew; }
+        if (DataAPI.live && DataAPI.live() && (merged.code || merged.active !== false)) {
+          if (!DataAPI.getSession()) { showAppToast(t("menuNeedLogin"), 3500); return; }
+          const r = await DataAPI.upsertProduct({ code: merged.code || "", name: merged.name, price: merged.price, desc: merged.desc, category: merged.category, active: merged.active !== false });
+          if (!r || !r.code) throw new Error(t("menuSaveFail"));
+          merged.code = r.code;
+        }
+        menu[i] = merged;
         saveSettings({ menu: menu }); editingMenuId = null; renderMenuPage(); return;
       }
       const dc = e.target.closest("[data-del-cust]");
@@ -1277,7 +1403,7 @@
         const blob = new Blob([JSON.stringify(DataAPI.exportAll(), null, 2)], { type: "application/json" });
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "selera-lemuni-backup.json"; a.click();
       }
-    });
+    }
     document.getElementById("app").addEventListener("change", (e) => {
       if (e.target.id === "importJson" && e.target.files[0]) {
         const f = e.target.files[0];

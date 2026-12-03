@@ -209,22 +209,29 @@ const DataAPI = {
 
   deleteOrder: async function (id) {
     const order = DataAPI.getOrder(id);
+    const prevCache = DataAPI._cache.slice();
+    const prevDeleted = DataAPI._deletedIds();
     DataAPI._markDeleted(id, order && order.mcoreOrderId);
     DataAPI._cache = DataAPI._cache.filter((o) => o.id !== id && o.mcoreOrderId !== id && o !== order);
     DataAPI._writeLocal(DataAPI._cache);
     if (DataAPI.live() && order && order.mcoreOrderId) {
       try {
+        if (!DataAPI.getSession()) throw new Error("Not signed in");
         const { data, error } = await DataAPI._sb.rpc("slc_owner_delete_order", { p_order_id: order.mcoreOrderId });
-        if (error) {
-          console.warn("Gagal padam order", error);
-          return;
-        }
+        if (error) throw new Error(error.message || "Gagal padam order");
         const paths = (data && data.storage_paths) || [];
         if (paths.length) {
           try { await DataAPI._sb.storage.from("slc-payment-proofs").remove(paths); }
           catch (e) { console.warn("Gagal padam fail bukti", e); }
         }
-      } catch (e) { console.warn("Gagal padam order", e); }
+      } catch (e) {
+        /* Server refused: un-hide the order locally and tell the caller. */
+        DataAPI._cache = prevCache;
+        DataAPI._writeLocal(prevCache);
+        try { localStorage.setItem(DataAPI._deletedKey(), JSON.stringify(prevDeleted)); } catch (e2) {}
+        console.warn("Gagal padam order", e);
+        throw e;
+      }
     }
   },
 
@@ -467,7 +474,8 @@ const DataAPI = {
       if (!m.code) continue;
       await DataAPI._sb.from("products").update({
         name_en: m.name, name_bm: m.name, description: m.desc || m.description || "",
-        unit_price: Number(m.price) || 0, min_price: Number(m.price) || 0, is_active: true, is_sellable: true, deleted_at: null
+        unit_price: Number(m.price) || 0, min_price: Number(m.price) || 0,
+        is_active: m.active !== false, is_sellable: m.active !== false
       }).eq("tenant_id", CONFIG.mcoreTenantId).eq("code", m.code);
     }
     if (payload.packagePrice != null) {
@@ -475,6 +483,15 @@ const DataAPI = {
         unit_price: Number(payload.packagePrice) || 0, min_price: Number(payload.packagePrice) || 0
       }).eq("tenant_id", CONFIG.mcoreTenantId).eq("code", "SLC-PKG-DAY");
     }
+  },
+
+  /* Create / update / soft-delete a sellable SLC-* product (owner session required). Returns {code}. */
+  upsertProduct: async function (item) {
+    if (!DataAPI.live()) return { code: (item && item.code) || "", local: true };
+    if (!DataAPI.getSession()) throw new Error("Not signed in");
+    const { data, error } = await DataAPI._sb.rpc("slc_owner_upsert_product", { p_item: item });
+    if (error) throw new Error(error.message || "Gagal simpan produk");
+    return data || {};
   },
 
   listCustomers: function () {
@@ -496,7 +513,13 @@ const DataAPI = {
   exportAll: function () {
     return {
       exportedAt: new Date().toISOString(),
-      settings: JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}"),
+      settings: (function () {
+        let st = {};
+        try { st = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { st = {}; }
+        delete st.ownerPin;
+        delete st.ownerPinIsPlaceholder;
+        return st;
+      })(),
       orders: DataAPI.listOrders(),
       customers: DataAPI.listCustomers()
     };
@@ -504,7 +527,16 @@ const DataAPI = {
 
   importAll: function (data) {
     if (!data || typeof data !== "object") throw new Error("Fail tidak sah");
-    if (data.settings) localStorage.setItem(CONFIG.storage.settings, JSON.stringify(data.settings));
+    if (data.settings) {
+      /* never import (or overwrite) the owner PIN from a file */
+      let cur = {};
+      try { cur = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { cur = {}; }
+      const next = Object.assign({}, data.settings);
+      delete next.ownerPin; delete next.ownerPinIsPlaceholder;
+      if (cur.ownerPin != null) next.ownerPin = cur.ownerPin;
+      if (cur.ownerPinIsPlaceholder != null) next.ownerPinIsPlaceholder = cur.ownerPinIsPlaceholder;
+      localStorage.setItem(CONFIG.storage.settings, JSON.stringify(next));
+    }
     if (data.orders) {
       DataAPI._cache = data.orders;
       DataAPI._writeLocal(data.orders);
@@ -562,6 +594,7 @@ if (typeof saveSettings === "function") {
     if (DataAPI.live() && DataAPI.getSession()) {
       DataAPI.syncSettings(partial).catch(function (err) {
         console.warn("syncSettings", err && err.message);
+        if (typeof window !== "undefined" && typeof window.slcSettingsSyncFailed === "function") window.slcSettingsSyncFailed(err);
       });
     }
     return result;

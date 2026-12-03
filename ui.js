@@ -148,6 +148,40 @@ const I18N = {
     closeAria: "Tutup",
     langAria: "Bahasa",
     backToast: "Tekan back sekali lagi untuk keluar",
+    errInvalidItem: "Item tidak sah. Pilih item dari menu.",
+    errItemUnavailable: "Item ini tidak tersedia lagi.",
+    errLocationRequired: "Lokasi hantar diperlukan.",
+    errDateUnavailable: "Tarikh ini tidak tersedia. Pilih tarikh lain.",
+    errSlotUnavailable: "Waktu hantar tidak tersedia. Pilih waktu lain.",
+    errCartEmpty: "Sila pilih sekurang-kurangnya satu item.",
+    errNameInvalid: "Sila isi nama (2–80 huruf).",
+    errPhoneInvalid: "Nombor telefon tidak sah.",
+    errQty: "Kuantiti tidak sah.",
+    errPrice: "Harga tidak sah (0–9,999.99).",
+    errItemName: "Sila isi nama item.",
+    errTooMany: "Terlalu banyak pesanan dari nombor ini. Cuba lagi nanti.",
+    errBusy: "Kafe sedang sibuk. Cuba lagi sebentar nanti.",
+    errTooFar: "Jarak hantar terlalu jauh.",
+    errSession: "Sesi tamat. Sila log masuk semula.",
+    errNotAllowed: "Tiada kebenaran untuk tindakan ini.",
+    errNetwork: "Tiada sambungan internet. Cuba lagi.",
+    errGeneric: "Tindakan gagal.",
+    settingsSyncFail: "Disimpan pada telefon tetapi gagal dihantar ke pelayan.",
+    manualItems: "Item pesanan",
+    manualNote: "Nota (pilihan)",
+    manualNeedItem: "Sila pilih sekurang-kurangnya satu item.",
+    manualCafeLoc: "Lokasi tidak ditetapkan. Guna lokasi kafe; laraskan caj hantar jika perlu.",
+    manualNoItems: "Tiada item menu dengan kod. Tambah item di Menu & Harga.",
+    menuNeedLogin: "Log masuk owner (emel & kata laluan) untuk tambah atau padam menu.",
+    menuSaveFail: "Menu tidak disimpan ke pelayan.",
+    pinDefaultTitle: "Tukar PIN lalai",
+    pinDefaultMsg: "PIN lalai 1234 masih digunakan dan semua orang tahu. Tukar PIN sekarang?",
+    pinDefaultYes: "Tukar PIN",
+    pinDefaultWarn: "PIN lalai 1234 masih digunakan. Sila tukar PIN di bawah.",
+    trackMsg: "Assalamualaikum, {name}.\n\nLink jejak: {url}\n\n{sender}",
+    trackDate: "Tarikh hantar",
+    trackSlot: "Waktu hantar",
+    pinNotDefault: "Pilih PIN selain 1234.",
     hoursNote: "BUKA Isnin–Jumaat, 9.00 pagi–1.00 petang. TUTUP Sabtu & Ahad.",
     lastOrderNote: "NOTA: order sehari awal untuk mengelakkan sebarang kesulitan.",
     hoursHeading: "Waktu Operasi",
@@ -547,6 +581,40 @@ const I18N = {
     closeAria: "Close",
     langAria: "Language",
     backToast: "Press back again to exit",
+    errInvalidItem: "Invalid item. Pick an item from the menu.",
+    errItemUnavailable: "This item is no longer available.",
+    errLocationRequired: "A delivery location is required.",
+    errDateUnavailable: "This date is not available. Pick another date.",
+    errSlotUnavailable: "This delivery time is not available. Pick another time.",
+    errCartEmpty: "Please pick at least one item.",
+    errNameInvalid: "Please enter a name (2–80 characters).",
+    errPhoneInvalid: "Invalid phone number.",
+    errQty: "Invalid quantity.",
+    errPrice: "Invalid price (0–9,999.99).",
+    errItemName: "Please enter an item name.",
+    errTooMany: "Too many orders from this number. Please try later.",
+    errBusy: "The cafe is busy. Please try again shortly.",
+    errTooFar: "Delivery distance is too far.",
+    errSession: "Session expired. Please sign in again.",
+    errNotAllowed: "You are not allowed to do this.",
+    errNetwork: "No internet connection. Please try again.",
+    errGeneric: "Action failed.",
+    settingsSyncFail: "Saved on this phone but not sent to the server.",
+    manualItems: "Order items",
+    manualNote: "Note (optional)",
+    manualNeedItem: "Please pick at least one item.",
+    manualCafeLoc: "No location set. The cafe location is used; adjust the delivery fee if needed.",
+    manualNoItems: "No coded menu items. Add items under Menu & prices.",
+    menuNeedLogin: "Sign in as owner (email & password) to add or delete menu items.",
+    menuSaveFail: "The menu was not saved to the server.",
+    pinDefaultTitle: "Change the default PIN",
+    pinDefaultMsg: "The default PIN 1234 is still in use and everyone knows it. Change the PIN now?",
+    pinDefaultYes: "Change PIN",
+    pinDefaultWarn: "The default PIN 1234 is still in use. Please change it below.",
+    trackMsg: "Assalamualaikum, {name}.\n\nTracking link: {url}\n\n{sender}",
+    trackDate: "Delivery date",
+    trackSlot: "Delivery time",
+    pinNotDefault: "Choose a PIN other than 1234.",
     hoursNote: "OPEN Monday–Friday, 9.00 am–1.00 pm. CLOSED Saturday & Sunday.",
     lastOrderNote: "NOTE: please order one day ahead to avoid any inconvenience.",
     hoursHeading: "Opening Hours",
@@ -975,7 +1043,7 @@ function langToggleHtml() {
 }
 
 function greetingWord(now) {
-  const h = (now || new Date()).getHours();
+  const h = (typeof klParts === "function") ? klParts(now || new Date()).hour : (now || new Date()).getHours();
   if (h < 12) return t("goodMorning");
   if (h < 15) return t("goodNoon");
   if (h < 19) return t("goodEvening");
@@ -1158,7 +1226,30 @@ document.addEventListener("click", (e) => {
 });
 
 
-function showAppToast(msg) {
+/* ---- error text helpers (server messages are English; show BM/EN) ---- */
+function slcErrMsg(err) { return String((err && err.message) || err || ""); }
+function slcIsAuthError(err) {
+  const m = slcErrMsg(err);
+  if (err && (err.status === 401 || err.code === "42501" || err.code === "PGRST301")) return true;
+  return /not signed in|no tenant|jwt|permission denied for (function|table)|auth session missing|invalid (refresh )?token|session expired|\b401\b/i.test(m);
+}
+function slcErrText(err) {
+  const m = slcErrMsg(err);
+  if (slcIsAuthError(err)) return t("errSession");
+  const map = [
+    [/not allowed/i, "errNotAllowed"], [/invalid item/i, "errInvalidItem"], [/item not available/i, "errItemUnavailable"],
+    [/delivery location required|invalid delivery location/i, "errLocationRequired"], [/delivery address required/i, "errAddress"],
+    [/date not available|invalid date|invalid package date/i, "errDateUnavailable"], [/delivery time/i, "errSlotUnavailable"],
+    [/cart is empty|pick at least/i, "errCartEmpty"], [/item name required/i, "errItemName"], [/name required/i, "errNameInvalid"],
+    [/valid phone/i, "errPhoneInvalid"], [/invalid quantity/i, "errQty"], [/invalid price/i, "errPrice"],
+    [/too many orders/i, "errTooMany"], [/cafe is busy/i, "errBusy"], [/too far/i, "errTooFar"],
+    [/failed to fetch|networkerror|load failed|network request failed/i, "errNetwork"]
+  ];
+  for (let i = 0; i < map.length; i++) if (map[i][0].test(m)) return t(map[i][1]);
+  return t("errGeneric") + (m ? " (" + m.slice(0, 90) + ")" : "");
+}
+
+function showAppToast(msg, ms) {
   let el = document.getElementById("slcToast");
   if (!el) {
     el = document.createElement("div");
@@ -1173,7 +1264,7 @@ function showAppToast(msg) {
   const cart = document.getElementById("cartBar");
   const lift = cart && !cart.classList.contains("hidden") ? "88px" : "24px";
   el.style.bottom = "calc(" + lift + " + var(--safe-b, 0px))";
-  showAppToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+  showAppToast._t = setTimeout(() => el.classList.remove("show"), ms || 2000);
 }
 
 function slcCloseTopOverlay() {

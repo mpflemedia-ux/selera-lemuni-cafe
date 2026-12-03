@@ -1482,3 +1482,14 @@ img.exp-thumb { object-fit: cover; }
   transition: opacity .2s, transform .2s;
 }
 .exp-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* owner manual order: item picker */
+.mi-list { border: 1.5px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; margin: 4px 0 8px; }
+.mi-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.mi-row:last-child { border-bottom: 0; }
+.mi-name { font-weight: 700; font-size: 0.9rem; line-height: 1.25; min-width: 0; }
+.mi-name small { display: block; font-weight: 600; color: var(--muted, #8b6b74); font-size: 0.78rem; }
+.mi-step { display: flex; align-items: center; gap: 6px; flex: none; }
+.mi-btn { width: 44px; height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: 1.3rem; font-weight: 800; color: var(--maroon); }
+.mi-btn:active { background: #F8DEE7; }
+.mi-qty { min-width: 28px; text-align: center; font-weight: 800; font-size: 1.05rem; }

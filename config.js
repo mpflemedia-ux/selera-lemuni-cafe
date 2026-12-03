@@ -803,9 +803,12 @@ function parseOrderMessage(raw) {
               line.match(/^[•\-\*]\s*(.+?)\s+x\s+(\d+)\s+[-—]\s+RM\s*([\d.]+)/i);
     if (m) {
       if (current) items.push(current);
-      const menuItem = CONFIG.menu.find((it) => it.name === m[1].trim());
+      const wanted = m[1].trim().toLowerCase();
+      const menuList = (typeof S === "function" && S().menu) ? S().menu : CONFIG.menu;
+      const menuItem = menuList.find((it) => String(it.name).trim().toLowerCase() === wanted);
       current = {
         id: menuItem ? menuItem.id : m[1].trim(),
+        code: menuItem ? (menuItem.code || "") : "",
         name: m[1].trim(),
         qty: parseInt(m[2], 10),
         price: menuItem ? menuItem.price : (parseFloat(m[3]) / parseInt(m[2], 10)),
@@ -835,10 +838,6 @@ function loadOrders() {
 
 function saveOrders(orders) {
   localStorage.setItem(CONFIG.storage.orders, JSON.stringify(orders));
-}
-
-function newOrderId() {
-  return "SL" + Date.now().toString(36).toUpperCase();
 }
 
 function customerWaTemplates(order, kind, extra) {

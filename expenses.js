@@ -55,6 +55,10 @@ Object.assign(I18N.ms, {
   expDeleteConfirm: "Padam rekod belanja ini?",
   expDeleteRecurring: "Padam rekod ini dan hentikan belanja berulang?",
   expNeedAmount: "Sila isi jumlah.",
+  expAmountInvalid: "Jumlah tidak sah. Guna nombor sahaja, contoh 1,250.50 atau 12.50.",
+  expAmountZero: "Jumlah mesti lebih daripada RM 0.",
+  expAmountMax: "Jumlah maksimum ialah RM 999,999.99.",
+  expReplace: "Tukar gambar resit",
   expNeedDate: "Sila isi tarikh.",
   expSaveFail: "Gagal simpan: {e}",
   catBahan: "Bahan mentah",
@@ -142,6 +146,10 @@ Object.assign(I18N.en, {
   expDeleteConfirm: "Delete this expense?",
   expDeleteRecurring: "Delete this record and stop the monthly repeat?",
   expNeedAmount: "Please enter the total.",
+  expAmountInvalid: "Invalid amount. Use numbers only, e.g. 1,250.50 or 12.50.",
+  expAmountZero: "The amount must be more than RM 0.",
+  expAmountMax: "The maximum amount is RM 999,999.99.",
+  expReplace: "Replace receipt photo",
   expNeedDate: "Please enter the date.",
   expSaveFail: "Could not save: {e}",
   catBahan: "Ingredients",
@@ -336,7 +344,7 @@ const ExpenseAPI = {
     if (!data || !data.success) throw new Error((data && data.error) || "ocr-failed");
     return data.data;
   },
-  save: async function (rec, image) {
+  save: async function (rec, image, oldReceiptPath) {
     if (ExpenseAPI.live()) {
       const sb = DataAPI.client();
       let uploaded = "";
@@ -352,6 +360,11 @@ const ExpenseAPI = {
       if (error) {
         if (uploaded) { try { await sb.storage.from("slc-expense-receipts").remove([uploaded]); } catch (e) {} }
         throw error;
+      }
+      /* receipt replaced: drop the old file so it is not left orphaned in storage */
+      if (uploaded && oldReceiptPath && oldReceiptPath !== uploaded) {
+        try { await sb.storage.from("slc-expense-receipts").remove([oldReceiptPath]); } catch (e) {}
+        delete ExpenseAPI._urlCache[oldReceiptPath];
       }
       return data;
     }
@@ -736,6 +749,7 @@ function renderExpForm() {
   html += '<label for="expNote">' + t("expNote") + '</label><textarea class="field" id="expNote" rows="2" maxlength="500">' + escapeHtml(f.note) + "</textarea>";
   if (f.mode !== "ai") {
     if (!f.imageUrl) html += '<button type="button" class="attach-btn" data-exp-attach="1">' + icon("camera", 18) + " " + t("expAttach") + "</button>";
+    else if (f.receipt_path && !f.image) html += '<button type="button" class="attach-btn" data-exp-attach="1">' + icon("camera", 18) + " " + t("expReplace") + "</button>";
     html += '<button type="button" class="toggle-row" data-exp-toggle="recurring" style="width:100%;text-align:left"><div><div class="tl">' + t("expRecurring") + '</div><div class="ts">' + t("expRecurringSub") + "</div></div>" +
       '<span class="switch' + (f.recurring ? " on" : "") + '" aria-hidden="true"><i></i></span></button>';
     if (f.recurring) html += '<label for="expDay">' + t("expRecurringDay") + '</label><input class="field" id="expDay" type="number" min="1" max="28" inputmode="numeric" value="' + escapeHtml(String(f.recurring_day)) + '" />';
@@ -784,6 +798,7 @@ async function expPickImage(forAi, fromGallery) {
     if (!forAi && expForm) {
       expReadFormInputs();
       expForm.image = prepared; expForm.imageUrl = url;
+      if (expForm.receipt_path) expForm.replaceReceipt = true;
       renderExpForm();
       return;
     }
@@ -827,15 +842,30 @@ async function expOpenEdit(id) {
     recurring_day: r.recurring_day || Number(String(r.expense_date).slice(8, 10)), imageUrl: url, receipt_path: r.receipt_path
   });
 }
+/* Parse a typed amount. Accepts 12.50, 12,50, 1,250, 1,250.50, 1.250,50, optional "RM". Returns NaN if unclear. */
+const EXP_MAX_AMOUNT = 999999.99;
+function expParseAmount(raw) {
+  if (typeof raw === "number") return isFinite(raw) ? Math.round(raw * 100) / 100 : NaN;
+  let v = String(raw == null ? "" : raw).trim().replace(/^rm\s*/i, "").replace(/\s+/g, "");
+  if (!v) return NaN;
+  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(v)) v = v.replace(/,/g, "");          /* 1,250 / 1,250.50 */
+  else if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(v)) v = v.replace(/\./g, "").replace(",", "."); /* 1.250,50 */
+  else if (/^\d+,\d{1,2}$/.test(v)) v = v.replace(",", ".");                           /* 12,50 */
+  if (!/^\d+(\.\d{1,2})?$/.test(v)) return NaN;
+  return Number(v);
+}
 async function expSave(force) {
   if (!expForm || expForm.saving) return;
   expReadFormInputs();
   const f = expForm;
   const err = document.getElementById("expErr");
   const showErr = (m) => { if (err) { err.textContent = m; err.classList.add("show"); } };
-  const amt = Number(String(f.total).replace(",", "."));
+  const amt = expParseAmount(f.total);
   if (!f.expense_date) return showErr(t("expNeedDate"));
-  if (!(amt >= 0) || String(f.total).trim() === "") return showErr(t("expNeedAmount"));
+  if (String(f.total).trim() === "") return showErr(t("expNeedAmount"));
+  if (!isFinite(amt)) return showErr(t("expAmountInvalid"));
+  if (!(amt > 0)) return showErr(t("expAmountZero"));
+  if (amt > EXP_MAX_AMOUNT) return showErr(t("expAmountMax"));
   if (!force) {
     try { f.dups = await ExpenseAPI.findDuplicates(f.expense_date, amt, f.vendor, f.id); } catch (e) { f.dups = []; }
     if (f.dups.length) {
@@ -861,12 +891,13 @@ async function expSave(force) {
   f.saving = true;
   renderExpForm();
   try {
-    await ExpenseAPI.save(rec, f.image && !f.receipt_path ? f.image : null);
+    await ExpenseAPI.save(rec, f.image && (!f.receipt_path || f.replaceReceipt) ? f.image : null, f.replaceReceipt ? f.receipt_path : "");
   } catch (e) {
     f.saving = false;
     renderExpForm();
     const er = document.getElementById("expErr");
-    if (er) { er.textContent = t("expSaveFail", { e: (e && e.message) || "" }); er.classList.add("show"); }
+    if (er) { er.textContent = t("expSaveFail", { e: (typeof slcErrText === "function") ? slcErrText(e) : ((e && e.message) || "") }); er.classList.add("show"); }
+    if (typeof slcIsAuthError === "function" && slcIsAuthError(e) && typeof ownerActionError === "function") ownerActionError(e);
     return;
   }
   if (f.imageUrl && /^blob:/.test(f.imageUrl)) { try { URL.revokeObjectURL(f.imageUrl); } catch (e) {} }
@@ -880,7 +911,11 @@ function expDelete() {
   const r = (ExpenseAPI._rows || []).find((x) => x.id === id);
   const rec = !!(r && r.recurring_id && r.recurring_active);
   askConfirm(t("expDelete"), rec ? t("expDeleteRecurring") : t("expDeleteConfirm"), t("delete"), async () => {
-    try { await ExpenseAPI.remove(id, rec); } catch (e) { expToast((e && e.message) || "Error"); return; }
+    try { await ExpenseAPI.remove(id, rec); } catch (e) {
+      expToast((typeof slcErrText === "function") ? slcErrText(e) : ((e && e.message) || "Error"));
+      if (typeof slcIsAuthError === "function" && slcIsAuthError(e) && typeof ownerActionError === "function") ownerActionError(e);
+      return;
+    }
     expForm = null;
     expToast(t("expDeleted"));
     showView("belanja");

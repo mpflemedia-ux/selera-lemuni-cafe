@@ -49,12 +49,16 @@
 
   function firstOfMonth(y, m) { return new Date(y, m, 1); }
 
+  /* "today" in Asia/Kuala_Lumpur, independent of the phone's own timezone/clock zone. */
+  function klToday() {
+    return (typeof klTodayDate === "function") ? klTodayDate() : new Date();
+  }
   function canPrev() {
-    const now = new Date();
+    const now = klToday();
     return state.viewY > now.getFullYear() || (state.viewY === now.getFullYear() && state.viewM > now.getMonth());
   }
   function canNext() {
-    const now = new Date();
+    const now = klToday();
     const max = typeof maxAdvanceDays === "function" ? maxAdvanceDays() : 28;
     const last = new Date(now.getFullYear(), now.getMonth(), now.getDate() + max);
     const viewLast = new Date(state.viewY, state.viewM + 1, 0);
@@ -176,7 +180,7 @@
         state.viewY = d.getFullYear();
         state.viewM = d.getMonth();
       } else {
-        const n = new Date();
+        const n = klToday();
         state.viewY = n.getFullYear();
         state.viewM = n.getMonth();
       }

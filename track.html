@@ -9,10 +9,12 @@
   <title>Jejak pesanan — Selera Lemuni Cafe</title>
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://wjqhhnjlgoigoagsnsen.supabase.co" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=48" />
+  <link rel="stylesheet" href="styles.css?v=49" />
 </head>
 <body>
   <header class="hero">
@@ -26,11 +28,11 @@
   <main class="wrap" style="padding:0 16px 32px" id="trackMain">
     <div class="card"><p class="hint" id="trackLoading">Membaca pesanan…</p></div>
   </main>
-  <script src="config.js?v=48"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js"></script>
-  <script src="data.js?v=48"></script>
-  <script src="ui.js?v=48"></script>
-  <script src="proofs.js?v=48"></script>
+  <script src="config.js?v=49"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
+  <script src="data.js?v=49"></script>
+  <script src="ui.js?v=49"></script>
+  <script src="proofs.js?v=49"></script>
   <script>
     const params = new URLSearchParams(location.search);
     const id = params.get("id") || "";
@@ -114,6 +116,14 @@
           : "";
         main.innerHTML = '<div class="card"><p class="hint">' + t("orderLabel", { no: order.receiptNo || order.id }) + "</p>" +
           "<h2>" + escapeHtml(statusMeta(order.status).label) + "</h2>" +
+          (function () {
+            const dIso = order.date || ((order.days || [])[0] || {}).date || "";
+            const sl = order.slot ? slotLabel(order.slot) : "";
+            let h = "";
+            if (dIso) h += "<p><strong>" + escapeHtml(t("trackDate")) + ":</strong> " + escapeHtml(formatDateMy(dIso)) + "</p>";
+            if (sl) h += "<p><strong>" + escapeHtml(t("trackSlot")) + ":</strong> " + escapeHtml(sl) + "</p>";
+            return h;
+          })() +
           "<p>" + escapeHtml(order.name || "") + " · " + escapeHtml(isDeliveryOnly() || order.type === "delivery" ? orderTypeLabel("delivery") : orderTypeLabel(order.type)) + "</p>" +
           '<div class="pills" style="margin-top:8px">' + ((isDeliveryOnly() || order.type === "delivery") ? '<span class="spill hantar">' + t("delivery") + '</span>' : '<span class="spill ambil">' + t("pickup") + '</span>') +
           payLabel + "</div></div>" +
