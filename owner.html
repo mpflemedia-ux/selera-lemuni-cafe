@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=60" />
+  <link rel="stylesheet" href="styles.css?v=61" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -106,7 +106,7 @@
     <div class="sheet-handle"></div>
     <div class="sheet-head">
       <h2 id="optTitle"></h2>
-      <button type="button" class="icon-btn" id="closeOpt" aria-label="Tutup">✕</button>
+      <button type="button" class="icon-btn" id="closeOpt">✕</button>
     </div>
     <div class="sheet-body" id="optBody"></div>
   </section>
@@ -145,14 +145,14 @@
     </div>
   </div>
 
-  <script src="config.js?v=60"></script>
+  <script src="config.js?v=61"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=60"></script>
-  <script src="ui.js?v=60"></script>
-  <script src="proofs.js?v=60"></script>
-  <script src="expenses.js?v=60"></script>
+  <script src="data.js?v=61"></script>
+  <script src="ui.js?v=61"></script>
+  <script src="proofs.js?v=61"></script>
+  <script src="expenses.js?v=61"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=60"></script>
+  <script src="delivery.js?v=61"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -370,6 +370,7 @@
       if (paperViews[name] && typeof closeUiSheets === "function") closeUiSheets();
       if (typeof applyPrintPage === "function") applyPrintPage(name === "do" ? "do" : "a4");
       else if (typeof applyReceiptPrintPage === "function") applyReceiptPrintPage("a4");
+      const prevView = view;
       view = name;
       document.getElementById("langSlot").innerHTML = langToggleHtml();
       document.getElementById("pageTitle").textContent = t(titles[name] || "dash");
@@ -389,7 +390,7 @@
       if (name === "dash") renderDash();
       if (name === "orders") renderOrders();
       if (name === "calendar") renderCalendar();
-      if (name === "add") renderAdd();
+      if (name === "add") { if (prevView !== "add") manualLines = []; renderAdd(); }
       if (name === "menu") renderMenuPage();
       if (name === "receipts") renderReceipts();
       if (name === "customers") renderCustomers();
@@ -759,7 +760,7 @@
       cats.forEach((cat) => {
         const items = byCat[cat.id] || [];
         if (!items.length) return;
-        html += '<div class="mi-group-h">' + escapeHtml(categoryLabel(cat.id)) + "</div>";
+        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat.id)) + "</div>";
         items.forEach((m) => {
           const hasOpts = m.hasNB || m.hasCook || m.hasSayur;
           const dispName = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
@@ -808,6 +809,10 @@
     function manualCount() {
       return manualLines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
     }
+    function stickyTotalText() {
+      const n = manualCount();
+      return n + " " + tn(n, "itemsOne", "itemsMany") + " · " + money(manualSubtotal());
+    }
     function showAddErr(msg) {
       const el = document.getElementById("addErr");
       if (el) { el.textContent = msg; el.classList.add("show"); }
@@ -837,7 +842,7 @@
         '<p class="err" id="addErr"></p>' +
         "</form>" +
         '<div class="mi-sticky" id="miSticky">' +
-        '<div class="mi-sticky-info"><span class="mi-sticky-label">' + t("foodSubtotal") + '</span><span class="mi-sticky-total" id="miStickyTotal">0 item · RM 0.00</span></div>' +
+        '<div class="mi-sticky-info"><span class="mi-sticky-label">' + t("foodSubtotal") + '</span><span class="mi-sticky-total" id="miStickyTotal">' + stickyTotalText() + '</span></div>' +
         '<button type="submit" form="manualForm" class="btn-primary">' + t("save") + "</button></div>";
     }
 
@@ -886,7 +891,8 @@
         try { saved = await DataAPI.setStatus(saved, saved.status, ownerFee) || saved; } catch (fe) { ownerActionError(fe); }
       }
       showAppToast(t("saved"));
-      renderAdd();                       /* reset form, item picker and pasted text so Save cannot repeat the order */
+      manualLines = [];
+      renderAdd();
       showView("orders"); openDetail((saved && saved.id) || order.id);
     }
 
@@ -1047,11 +1053,7 @@
       const listEl = document.getElementById("miList");
       if (listEl) listEl.outerHTML = manualItemsHtml();
       const totEl = document.getElementById("miStickyTotal");
-      if (totEl) {
-        const n = manualCount();
-        const amt = manualSubtotal();
-        totEl.textContent = n + " " + tn(n, "itemsOne", "itemsMany") + " · " + money(amt);
-      }
+      if (totEl) totEl.textContent = stickyTotalText();
     }
     function addManualLine(item, opts, note) {
       const key = JSON.stringify(opts || {}) + "|" + (note || "");
@@ -1102,7 +1104,8 @@
         return;
       }
     });
-    document.getElementById("closeOpt") && document.getElementById("closeOpt").addEventListener("click", () => closeUiSheets());
+    const closeOptBtn = document.getElementById("closeOpt");
+    if (closeOptBtn) { closeOptBtn.setAttribute("aria-label", t("close")); closeOptBtn.addEventListener("click", () => closeUiSheets()); }
 
     document.getElementById("detailBody").addEventListener("click", (e) => { detailBodyClick(e).catch(ownerActionError); });
     async function detailBodyClick(e) {
