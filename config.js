@@ -316,8 +316,10 @@ function statusMeta(id) {
 function includedSides(item) {
   if (!item) return "";
   if (item.category === "lauk") return "";
-  if (item.hasSayur) return "Sayur & buah oren";
-  if (item.category === "grill" || item.category === "set") return "Buah oren";
+  /* Sets already list the chosen vegetable in opts.sayur, so only append the fruit. */
+  if (item.hasSayur || item.category === "grill" || item.category === "set") {
+    return (typeof t === "function") ? t("includedFruit") : "Buah oren";
+  }
   return "";
 }
 
