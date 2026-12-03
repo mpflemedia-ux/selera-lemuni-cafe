@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=53" />
+  <link rel="stylesheet" href="styles.css?v=54" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
 </head>
 <body>
@@ -158,14 +158,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=53"></script>
+  <script src="config.js?v=54"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=53"></script>
-  <script src="ui.js?v=53"></script>
-  <script src="calendar.js?v=53"></script>
-  <script src="proofs.js?v=53"></script>
+  <script src="data.js?v=54"></script>
+  <script src="ui.js?v=54"></script>
+  <script src="calendar.js?v=54"></script>
+  <script src="proofs.js?v=54"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=53"></script>
+  <script src="delivery.js?v=54"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -573,14 +573,15 @@
         { id: "semua", name: t("all") },
         { id: "set", name: t("setDaily") },
         { id: "grill", name: t("grill") },
-        { id: "lauk", name: t("laukSahaja") }
+        { id: "lauk", name: t("laukSahaja") },
+        { id: "tambahan", name: t("tambahan") }
       ];
       if (isPackageEnabled()) cats.push({ id: "package", name: t("package") });
       if (state.category === "package" && !isPackageEnabled()) state.category = "semua";
       document.getElementById("catRow").innerHTML = cats.map((c) =>
         '<button type="button" class="cat-chip' + (state.category === c.id ? " on" : "") + '" data-cat="' + c.id + '">' + escapeHtml(c.name) + "</button>"
       ).join("");
-      const titles = { semua: t("all"), set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), package: t("package") };
+      const titles = { semua: t("all"), set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), tambahan: t("tambahan"), package: t("package") };
       document.getElementById("secTitle").textContent = titles[state.category] || t("all");
     }
 
@@ -596,7 +597,7 @@
       const root = document.getElementById("menuList");
       if (!items.length) { root.innerHTML = '<p class="hint">' + t("noItems") + "</p>"; return; }
       const dateOk = !!document.getElementById("orderDate").value;
-      root.innerHTML = items.map((m) => {
+      const cardHtml = (m) => {
         const qty = itemQty(m.id);
         const photo = m.photo
           ? '<div class="thumb tone-' + menuIconTone(m) + '"><img src="' + m.photo + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px"></div>'
@@ -612,7 +613,32 @@
           '<span class="qty">' + qty + "</span>" +
           '<button type="button" data-act="inc" data-id="' + m.id + '">+</button>' +
           "</div></div></article>";
-      }).join("");
+      };
+      const catOrder = ["set", "grill", "lauk", "tambahan"];
+      const groupSemua = state.category === "semua";
+      if (groupSemua) {
+        let html = "";
+        const seen = {};
+        catOrder.forEach((cat) => {
+          const rows = items.filter((m) => m.category === cat);
+          if (!rows.length) return;
+          seen[cat] = true;
+          html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
+          html += rows.map(cardHtml).join("");
+        });
+        const rest = items.filter((m) => !seen[m.category]);
+        if (rest.length) {
+          const extra = {};
+          rest.forEach((m) => { (extra[m.category || "lain"] = extra[m.category || "lain"] || []).push(m); });
+          Object.keys(extra).forEach((cat) => {
+            html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
+            html += extra[cat].map(cardHtml).join("");
+          });
+        }
+        root.innerHTML = html;
+      } else {
+        root.innerHTML = items.map(cardHtml).join("");
+      }
     }
 
     function renderPkg() {
@@ -695,7 +721,7 @@
       const key = JSON.stringify(opts || {});
       const ex = state.cart.find((l) => String(l.id) === String(item.id) && JSON.stringify(l.opts || {}) === key && (l.note || "") === (note || ""));
       if (ex) ex.qty += 1;
-      else state.cart.push({ id: item.id, name: item.name, price: item.price, qty: 1, opts: opts || {}, note: note || "" });
+      else state.cart.push({ id: item.id, code: item.code || (typeof slcMenuCode === "function" ? slcMenuCode(item) : ""), name: item.name, price: item.price, qty: 1, opts: opts || {}, note: note || "" });
       persistCart();
       renderMenu(); renderEstimate();
     }

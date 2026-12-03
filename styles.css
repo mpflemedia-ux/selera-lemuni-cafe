@@ -565,6 +565,7 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   display: flex; align-items: center; gap: 8px;
   padding: 12px 16px 6px; font-weight: 800; font-size: 0.95rem;
 }
+#menuList .group-h { padding-left: 2px; padding-right: 2px; }
 .group-h .count {
   background: var(--maroon); color: #fff; border-radius: 999px;
   font-size: 0.72rem; min-width: 20px; height: 20px;

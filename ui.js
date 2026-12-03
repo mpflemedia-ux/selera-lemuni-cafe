@@ -15,6 +15,7 @@ const I18N = {
     setDaily: "Nasi & Bubur",
     grill: "Grill",
     laukSahaja: "Lauk Sahaja",
+    tambahan: "Tambahan",
     package: "Pakej",
     search: "Cari menu…",
     continue: "Teruskan",
@@ -450,6 +451,7 @@ const I18N = {
     setDaily: "Rice & porridge",
     grill: "Grill",
     laukSahaja: "Lauk only",
+    tambahan: "Add-ons",
     package: "Package",
     search: "Search menu…",
     continue: "Continue",
@@ -1038,7 +1040,8 @@ const ICONS = {
   trendup: '<path d="M4 16l6-6 4 4 6-8"/><path d="M14 6h6v6"/>',
   trenddown: '<path d="M4 8l6 6 4-4 6 8"/><path d="M14 18h6v-6"/>',
   pen: '<path d="M13 5l6 6M4 20l3.5-.8L19 8l-6-6L7.5 13.2 4 20z"/>',
-  leaf: '<path d="M5 19c8-1 13-8 14-15-8 1-14 7-14 15z"/><path d="M5 19c3-5 8-9 14-11"/>'
+  leaf: '<path d="M5 19c8-1 13-8 14-15-8 1-14 7-14 15z"/><path d="M5 19c3-5 8-9 14-11"/>',
+  orange: '<circle cx="12" cy="13" r="6"/><path d="M12 7c0-2 1.5-4 4-4-1 2-1 3-1 4"/><path d="M12 7c-1.2-1.6-3-2.4-4.5-2"/>'
 };
 
 function icon(name, size) {
@@ -1068,6 +1071,12 @@ function greetingWord(now) {
 
 function menuIconName(item) {
   if (!item) return "rice";
+  if (item.category === "tambahan") {
+    const n = ((item.name || "") + " " + (item.nameEn || "") + " " + (item.code || "")).toLowerCase();
+    if (/sawi|campur|sayur|vegetable|greens/.test(n)) return "leaf";
+    if (/oren|orange|buah/.test(n)) return "orange";
+    return "rice";
+  }
   if (item.category === "grill") return "grill";
   if (item.protein === "ayam") return "chicken";
   if (item.protein === "ikan" || item.protein === "siakap") return "fish";
@@ -1075,6 +1084,12 @@ function menuIconName(item) {
 }
 function menuIconTone(item) {
   if (!item) return "yellow";
+  if (item.category === "tambahan") {
+    const n = ((item.name || "") + " " + (item.nameEn || "")).toLowerCase();
+    if (/sawi|campur|sayur|vegetable|greens/.test(n)) return "green";
+    if (/oren|orange|buah/.test(n)) return "peach";
+    return "yellow";
+  }
   if (item.category === "grill") return "green";
   if (item.category === "lauk") return item.protein === "ayam" ? "peach" : "blue";
   if (item.protein === "ayam") return "yellow";
@@ -1082,7 +1097,7 @@ function menuIconTone(item) {
   return "peach";
 }
 function categoryLabel(cat) {
-  const map = { set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), package: t("package"), semua: t("all") };
+  const map = { set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), tambahan: t("tambahan"), package: t("package"), semua: t("all") };
   return map[cat] || cat;
 }
 

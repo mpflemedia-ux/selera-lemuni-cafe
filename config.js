@@ -135,7 +135,8 @@ const CONFIG = {
     { id: "semua", name: "Semua", emoji: "✨" },
     { id: "set", name: "Nasi & Bubur", emoji: "🍚" },
     { id: "grill", name: "Grill", emoji: "🥗" },
-    { id: "lauk", name: "Lauk Sahaja", emoji: "🥘" }
+    { id: "lauk", name: "Lauk Sahaja", emoji: "🥘" },
+    { id: "tambahan", name: "Tambahan", emoji: "➕" }
   ],
 
   /* Menu sebenar dari poster / papan Mike. Buah oren termasuk dalam setiap set. Lauk sahaja = protein sahaja, tanpa nasi. */
@@ -151,7 +152,12 @@ const CONFIG = {
     { id: 9, code: "SLC-LAUK-02", name: "Siakap", price: 10, emoji: "🐟", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
     { id: 10, code: "SLC-LAUK-03", name: "Tenggiri", price: 12, emoji: "🐠", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
     { id: 11, code: "SLC-LAUK-04", name: "Salmon", price: 20, emoji: "🍣", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
-    { id: 12, code: "SLC-LAUK-05", name: "Ikan Merah", price: 16, emoji: "🐡", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false }
+    { id: 12, code: "SLC-LAUK-05", name: "Ikan Merah", price: 16, emoji: "🐡", category: "lauk", protein: "ikan", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },
+    { id: 13, code: "SLC-ADD-01", name: "Nasi Putih", nameEn: "White Rice", price: 2, emoji: "🍚", category: "tambahan", protein: "", desc: "", descEn: "", hasNB: false, hasCook: false, hasSayur: false },
+    { id: 14, code: "SLC-ADD-02", name: "Bubur Nasi", nameEn: "Rice Porridge", price: 2, emoji: "🥣", category: "tambahan", protein: "", desc: "", descEn: "", hasNB: false, hasCook: false, hasSayur: false },
+    { id: 15, code: "SLC-ADD-03", name: "Sayur Sawi", nameEn: "Mustard Greens", price: 2, emoji: "🥬", category: "tambahan", protein: "", desc: "", descEn: "", hasNB: false, hasCook: false, hasSayur: false },
+    { id: 16, code: "SLC-ADD-04", name: "Sayur Campur", nameEn: "Mixed Vegetables", price: 2, emoji: "🥗", category: "tambahan", protein: "", desc: "", descEn: "", hasNB: false, hasCook: false, hasSayur: false },
+    { id: 17, code: "SLC-ADD-05", name: "Buah Oren", nameEn: "Orange", price: 3, emoji: "🍊", category: "tambahan", protein: "", desc: "", descEn: "", hasNB: false, hasCook: false, hasSayur: false }
   ]
 };
 

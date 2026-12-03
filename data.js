@@ -9,6 +9,7 @@ function slcMenuCode(itemOrId) {
     const n = Number(itemOrId.id);
     if (n >= 1 && n <= 7) return n <= 5 ? "SLC-SET-0" + n : "SLC-GRILL-0" + (n - 5);
     if (n >= 8 && n <= 12) return "SLC-LAUK-0" + (n - 7);
+    if (n >= 13 && n <= 17) return "SLC-ADD-0" + (n - 12);
     return "";
   }
   const found = typeof menuById === "function" ? menuById(itemOrId) : null;
@@ -16,6 +17,7 @@ function slcMenuCode(itemOrId) {
   const n = Number(itemOrId);
   if (n >= 1 && n <= 7) return n <= 5 ? "SLC-SET-0" + n : "SLC-GRILL-0" + (n - 5);
   if (n >= 8 && n <= 12) return "SLC-LAUK-0" + (n - 7);
+  if (n >= 13 && n <= 17) return "SLC-ADD-0" + (n - 12);
   return "";
 }
 
@@ -23,7 +25,7 @@ function slcMenuIdFromCode(code) {
   const menu = (typeof S === "function" ? S().menu : null) || (typeof CONFIG !== "undefined" ? CONFIG.menu : []) || [];
   const hit = menu.find((m) => m.code === code);
   if (hit) return hit.id;
-  const map = { "SLC-SET-01": 1, "SLC-SET-02": 2, "SLC-SET-03": 3, "SLC-SET-04": 4, "SLC-SET-05": 5, "SLC-GRILL-01": 6, "SLC-GRILL-02": 7, "SLC-LAUK-01": 8, "SLC-LAUK-02": 9, "SLC-LAUK-03": 10, "SLC-LAUK-04": 11, "SLC-LAUK-05": 12 };
+  const map = { "SLC-SET-01": 1, "SLC-SET-02": 2, "SLC-SET-03": 3, "SLC-SET-04": 4, "SLC-SET-05": 5, "SLC-GRILL-01": 6, "SLC-GRILL-02": 7, "SLC-LAUK-01": 8, "SLC-LAUK-02": 9, "SLC-LAUK-03": 10, "SLC-LAUK-04": 11, "SLC-LAUK-05": 12, "SLC-ADD-01": 13, "SLC-ADD-02": 14, "SLC-ADD-03": 15, "SLC-ADD-04": 16, "SLC-ADD-05": 17 };
   return map[code] || code;
 }
 
