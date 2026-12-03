@@ -236,13 +236,6 @@ function menuById(id) {
   return CONFIG.menu.find((m) => String(m.id) === String(id));
 }
 
-function cookOptionsFor(item) {
-  if (!item || !item.hasCook) return null;
-  const name = (item.name || "").toLowerCase();
-  if (name.indexOf("salmon") >= 0) return CONFIG.options.cookSalmon;
-  return item.protein === "ayam" ? CONFIG.options.cookAyam : CONFIG.options.cookIkan;
-}
-
 
 function retiredSlotIds() {
   const ids = {};
