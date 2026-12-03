@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=52" />
+  <link rel="stylesheet" href="styles.css?v=53" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
 </head>
 <body>
@@ -158,14 +158,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=52"></script>
+  <script src="config.js?v=53"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=52"></script>
-  <script src="ui.js?v=52"></script>
-  <script src="calendar.js?v=52"></script>
-  <script src="proofs.js?v=52"></script>
+  <script src="data.js?v=53"></script>
+  <script src="ui.js?v=53"></script>
+  <script src="calendar.js?v=53"></script>
+  <script src="proofs.js?v=53"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=52"></script>
+  <script src="delivery.js?v=53"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -590,7 +590,7 @@
         if (state.category === "package" || state.category === "semua") { /* semua shows all */ }
         const catOk = state.category === "semua" || m.category === state.category;
         if (state.category === "package") return false;
-        const qOk = !q || m.name.toLowerCase().includes(q) || (m.desc || "").toLowerCase().includes(q);
+        const qOk = !q || [m.name, m.nameEn, m.desc, m.descEn].some((x) => (x || "").toLowerCase().includes(q));
         return catOk && qOk;
       });
       const root = document.getElementById("menuList");
@@ -601,9 +601,10 @@
         const photo = m.photo
           ? '<div class="thumb tone-' + menuIconTone(m) + '"><img src="' + m.photo + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px"></div>'
           : '<div class="thumb tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 34) + "</div>";
-        const desc = (m.desc || "").trim();
+        const desc = (typeof itemDisplayDesc === "function" ? itemDisplayDesc(m) : (m.desc || "")).trim();
+        const label = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
         return '<article class="menu-card" data-id="' + m.id + '">' + photo +
-          '<div class="name">' + escapeHtml(m.name) + "</div>" +
+          '<div class="name">' + escapeHtml(label) + "</div>" +
           (desc ? '<div class="desc">' + escapeHtml(desc) + "</div>" : "") +
           '<div class="row2"><div class="price">' + money(m.price) + "</div>" +
           '<div class="stepper">' +
@@ -669,7 +670,7 @@
       state.pendingItem = item;
       const s = S();
       const cook = cookOptionsFor(item);
-      document.getElementById("optTitle").textContent = item.name;
+      document.getElementById("optTitle").textContent = (typeof itemDisplayName === "function") ? itemDisplayName(item) : item.name;
       const optDesc = (item.desc || "").trim();
       let html = '<p class="hint">' + (optDesc ? escapeHtml(optDesc) + " · " : "") + money(item.price) + "</p>";
       if (item.hasNB) {
@@ -793,7 +794,8 @@
       } else {
         html += (order.items || []).map((l) => {
           const extra = (typeof itemOptsAndNoteText === "function") ? itemOptsAndNoteText(l) : optsText(l.opts, menuById(l.id));
-          return "<p>" + escapeHtml(l.name) + " × " + l.qty + " — " + money(lineTotal(l)) + (extra ? "<br><span class='hint'>" + escapeHtml(extra) + "</span>" : "") + "</p>";
+          const shown = (typeof itemDisplayName === "function" && menuById(l.id)) ? itemDisplayName(menuById(l.id)) : l.name;
+          return "<p>" + escapeHtml(shown) + " × " + l.qty + " — " + money(lineTotal(l)) + (extra ? "<br><span class='hint'>" + escapeHtml(extra) + "</span>" : "") + "</p>";
         }).join("");
       }
       const roomTxt = (typeof formatRoomLabel === "function") ? formatRoomLabel(order.room) : (order.room ? ("Bilik: " + order.room) : "");

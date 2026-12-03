@@ -947,6 +947,18 @@ function hoursHeroHtml(s) {
   if (loc) parts.push('<p class="hh-loc">' + esc(loc) + "</p>");
   return parts.join("");
 }
+function itemDisplayName(item) {
+  if (!item) return "";
+  const en = typeof getLang === "function" && getLang() === "en";
+  if (en && item.nameEn) return item.nameEn;
+  return item.name || "";
+}
+function itemDisplayDesc(item) {
+  if (!item) return "";
+  const en = typeof getLang === "function" && getLang() === "en";
+  if (en && item.descEn) return item.descEn;
+  return item.desc || item.description || "";
+}
 function slotLabel(slot) {
   let raw = "";
   if (slot && typeof slot === "object") raw = slot.label || "";

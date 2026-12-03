@@ -140,11 +140,11 @@ const CONFIG = {
 
   /* Menu sebenar dari poster / papan Mike. Buah oren termasuk dalam setiap set. Lauk sahaja = protein sahaja, tanpa nasi. */
   menu: [
-    { id: 1, code: "SLC-SET-01", name: "Nasi Putih/Bubur + Ayam + Sayur & Buah Oren", price: 12, emoji: "🍗", category: "set", protein: "ayam", desc: "", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 2, code: "SLC-SET-02", name: "Nasi Putih/Bubur + Ikan Siakap + Sayur & Buah Oren", price: 15, emoji: "🐟", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 3, code: "SLC-SET-03", name: "Nasi Putih/Bubur + Ikan Tenggiri + Sayur & Buah Oren", price: 20, emoji: "🐠", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 4, code: "SLC-SET-04", name: "Nasi Putih/Bubur + Ikan Merah + Sayur & Buah Oren", price: 25, emoji: "🐡", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
-    { id: 5, code: "SLC-SET-05", name: "Nasi Putih/Bubur + Ikan Salmon + Sayur & Buah Oren", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 1, code: "SLC-SET-01", name: "Set Ayam", nameEn: "Chicken Set", price: 12, emoji: "🍗", category: "set", protein: "ayam", desc: "Nasi putih/bubur + ayam + sayur & buah oren", descEn: "White rice/porridge + chicken + vegetables & orange", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 2, code: "SLC-SET-02", name: "Set Ikan Siakap", nameEn: "Siakap Fish Set", price: 15, emoji: "🐟", category: "set", protein: "ikan", desc: "Nasi putih/bubur + ikan siakap + sayur & buah oren", descEn: "White rice/porridge + siakap fish + vegetables & orange", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 3, code: "SLC-SET-03", name: "Set Ikan Tenggiri", nameEn: "Tenggiri Fish Set", price: 20, emoji: "🐠", category: "set", protein: "ikan", desc: "Nasi putih/bubur + ikan tenggiri + sayur & buah oren", descEn: "White rice/porridge + tenggiri fish + vegetables & orange", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 4, code: "SLC-SET-04", name: "Set Ikan Merah", nameEn: "Merah Fish Set", price: 25, emoji: "🐡", category: "set", protein: "ikan", desc: "Nasi putih/bubur + ikan merah + sayur & buah oren", descEn: "White rice/porridge + merah fish + vegetables & orange", hasNB: true, hasCook: true, hasSayur: true },
+    { id: 5, code: "SLC-SET-05", name: "Set Ikan Salmon", nameEn: "Salmon Set", price: 28, emoji: "🍣", category: "set", protein: "ikan", desc: "Nasi putih/bubur + ikan salmon + sayur & buah oren", descEn: "White rice/porridge + salmon + vegetables & orange", hasNB: true, hasCook: true, hasSayur: true },
     { id: 6, code: "SLC-GRILL-01", name: "Butter Rice + Chicken Grilled & Buah Oren", price: 15, emoji: "🥗", category: "grill", protein: "grill", desc: "", hasNB: false, hasCook: false, hasSayur: false },
     { id: 7, code: "SLC-GRILL-02", name: "Butter Rice + Salmon Grilled & Buah Oren", price: 28, emoji: "🍣", category: "grill", protein: "grill", desc: "", hasNB: false, hasCook: false, hasSayur: false },
     { id: 8, code: "SLC-LAUK-01", name: "Ayam", price: 8, emoji: "🍗", category: "lauk", protein: "ayam", desc: "Lauk sahaja. Pilih cara masak.", hasNB: false, hasCook: true, hasSayur: false },

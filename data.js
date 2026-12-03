@@ -473,7 +473,7 @@ const DataAPI = {
     for (const m of products) {
       if (!m.code) continue;
       await DataAPI._sb.from("products").update({
-        name_en: m.name, name_bm: m.name, description: m.desc || m.description || "",
+        name_en: m.nameEn || m.name, name_bm: m.name, description: m.desc || m.description || "",
         unit_price: Number(m.price) || 0, min_price: Number(m.price) || 0,
         is_active: m.active !== false, is_sellable: m.active !== false
       }).eq("tenant_id", CONFIG.mcoreTenantId).eq("code", m.code);
