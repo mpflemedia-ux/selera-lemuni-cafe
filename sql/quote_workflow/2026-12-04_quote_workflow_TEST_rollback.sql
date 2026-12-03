@@ -1,5 +1,6 @@
--- GATE D — dry run. Everything below runs in ONE transaction and ends with ROLLBACK: nothing is kept.
--- Run the whole file in the Supabase SQL Editor; the last SELECT shows PASS/FAIL per step.
+-- GATE D — dry run. Everything below runs in ONE transaction and is rolled back: nothing is kept.
+-- Run the whole file in the Supabase SQL Editor. The results appear in the ERROR panel as
+-- "TEST RESULTS (all rolled back): ..." — that error is intentional (it forces the rollback).
 BEGIN;
 
 -- ---------- slc_submit_order ----------
@@ -75,6 +76,15 @@ begin
   end if;
 
   v_owner_manual := lower(coalesce(p_payload->>'owner_manual', '')) in ('true', 't', '1', 'yes');
+  if v_owner_manual then
+    begin
+      if public.slc_require_owner_tenant() is distinct from s.tenant_id then
+        raise exception 'Owner session required';
+      end if;
+    exception when others then
+      raise exception 'Owner session required';
+    end;
+  end if;
 
   v_name := trim(both from coalesce(p_payload->>'name', ''));
   v_phone := trim(both from coalesce(p_payload->>'phone', ''));
@@ -325,14 +335,14 @@ begin
     customer_name, customer_phone, items, days, notes, payment_review, paid, payload
   ) values (
     s.tenant_id, v_cust, v_inv, v_book_ids, v_receipt, v_track,
-    case when v_type = 'delivery' then 'awaiting_quote' else 'awaiting_payment' end, v_type, v_mode, v_slot, v_date, v_fee, v_addr,
+    case when v_type = 'delivery' and not v_owner_manual then 'awaiting_quote' else 'awaiting_payment' end, v_type, v_mode, v_slot, v_date, v_fee, v_addr,
     v_lat, v_lng, v_dist, v_dsrc,
     v_name, v_phone, v_built_items, coalesce(v_days, '[]'::jsonb), v_notes, 'none', false,
     p_payload
   ) returning id into v_order;
 
   insert into public.slc_order_events (tenant_id, order_id, status, note)
-  values (s.tenant_id, v_order, case when v_type = 'delivery' then 'awaiting_quote' else 'awaiting_payment' end, 'submitted');
+  values (s.tenant_id, v_order, case when v_type = 'delivery' and not v_owner_manual then 'awaiting_quote' else 'awaiting_payment' end, 'submitted');
 
   insert into public.slc_submit_log (tenant_id, phone_hash) values (s.tenant_id, v_phone_hash);
 
@@ -346,7 +356,7 @@ begin
     'food_total', v_food_total,
     'delivery_fee', v_fee,
     'distance_km', v_dist,
-    'status', case when v_type = 'delivery' then 'awaiting_quote' else 'awaiting_payment' end
+    'status', case when v_type = 'delivery' and not v_owner_manual then 'awaiting_quote' else 'awaiting_payment' end
   );
 end;
 $function$;
@@ -463,6 +473,10 @@ begin
     if o.status = 'awaiting_quote' and p_status <> 'awaiting_payment' then
       raise exception 'Send the quote first';
     end if;
+    if p_status = 'awaiting_quote' and (o.paid is true or exists (
+         select 1 from public.slc_payment_proofs pp where pp.order_id = o.id and pp.status = 'pending')) then
+      raise exception 'Cannot revert to quote after payment/proof';
+    end if;
     if o.status = 'awaiting_quote' and o.order_type = 'delivery' and p_delivery_fee is null then
       raise exception 'Delivery fee required';
     end if;
@@ -498,6 +512,101 @@ begin
   end if;
   select * into o from public.slc_orders where id = p_order_id;
   return jsonb_build_object('ok', true, 'status', o.status, 'delivery_fee', o.delivery_fee);
+end;
+$function$;
+
+-- ---------- slc_owner_confirm_payment ----------
+CREATE OR REPLACE FUNCTION public.slc_owner_confirm_payment(p_order_id uuid, p_amount numeric DEFAULT NULL::numeric, p_method text DEFAULT 'duitnow'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  tid uuid;
+  o public.slc_orders;
+  v_amt numeric;
+  v_pay uuid;
+  v_ref text;
+  v_method text;
+  v_inv public.invoices;
+  v_status text;
+begin
+  tid := public.slc_require_owner_tenant();
+  select * into o from public.slc_orders where id = p_order_id and tenant_id = tid and deleted_at is null;
+  if not found then raise exception 'Order not found'; end if;
+  if o.status = 'awaiting_quote' then raise exception 'Send the quote first'; end if;
+  if o.invoice_id is null then raise exception 'Invoice missing'; end if;
+  select * into v_inv from public.invoices where id = o.invoice_id and tenant_id = tid;
+  v_status := o.status;
+
+  if o.paid is true or coalesce(v_inv.balance, 0) <= 0.009 then
+    update public.slc_payment_proofs
+      set status = 'accepted', reviewed_at = now()
+      where order_id = o.id and status = 'pending';
+    if o.status in ('awaiting_payment', 'proof_submitted') then
+      update public.slc_orders
+        set paid = true, payment_review = 'accepted', status = 'payment_confirmed'
+        where id = o.id;
+      update public.bookings
+        set status = 'confirmed', updated_at = now()
+        where id = any(o.booking_ids) and tenant_id = tid;
+      insert into public.slc_order_events (tenant_id, order_id, status, note)
+      values (tid, o.id, 'payment_confirmed', 'already paid');
+      v_status := 'payment_confirmed';
+    else
+      update public.slc_orders set paid = true, payment_review = 'accepted' where id = o.id and paid is distinct from true;
+    end if;
+    return jsonb_build_object('ok', true, 'already_paid', true, 'payment_id', o.payment_id, 'status', v_status);
+  end if;
+
+  v_amt := coalesce(nullif(p_amount, 0), v_inv.balance, v_inv.total, 0);
+  if v_amt > coalesce(v_inv.balance, v_inv.total, 0) then
+    v_amt := coalesce(v_inv.balance, v_inv.total, 0);
+  end if;
+  if v_amt <= 0 then
+    return jsonb_build_object('ok', true, 'already_paid', true, 'payment_id', o.payment_id, 'status', o.status);
+  end if;
+  v_method := case when lower(coalesce(p_method,'')) in ('duitnow','bank','cash','ewallet') then lower(p_method) else 'duitnow' end;
+
+  v_ref := public.generate_ref_no(tid, 'OR', to_char(now() at time zone 'Asia/Kuala_Lumpur', 'YYMM'));
+  insert into public.payments (
+    tenant_id, branch_id, ref_no, payment_type, customer_id, customer_name,
+    payment_date, payment_method, amount, notes, status, created_by, pay_channel
+  ) values (
+    tid, v_inv.branch_id, v_ref, 'receipt', o.customer_id, o.customer_name,
+    public.slc_today_my(),
+    case when v_method = 'cash' then 'cash' when v_method = 'ewallet' then 'ewallet' else 'bank_transfer' end,
+    v_amt, 'Online order ' || coalesce(o.receipt_no, ''), 'completed', auth.uid(),
+    case when v_method in ('duitnow','ewallet') then v_method else 'duitnow' end
+  ) returning id into v_pay;
+
+  insert into public.payment_allocations (tenant_id, payment_id, invoice_id, amount)
+  values (tid, v_pay, o.invoice_id, v_amt);
+
+  update public.invoices
+    set paid_amt = coalesce(paid_amt, 0) + v_amt,
+        balance = greatest(total - (coalesce(paid_amt, 0) + v_amt), 0),
+        status = case when (coalesce(paid_amt, 0) + v_amt) >= total - 0.009 then 'paid' else 'partial' end,
+        paid_date = case when (coalesce(paid_amt, 0) + v_amt) >= total - 0.009 then public.slc_today_my() else paid_date end
+    where id = o.invoice_id and tenant_id = tid;
+
+  update public.slc_payment_proofs
+    set status = 'accepted', reviewed_at = now()
+    where order_id = o.id and status = 'pending';
+
+  update public.slc_orders
+    set paid = true, payment_id = v_pay, payment_review = 'accepted', status = 'payment_confirmed'
+    where id = o.id;
+
+  update public.bookings
+    set status = 'confirmed', updated_at = now()
+    where id = any(o.booking_ids) and tenant_id = tid;
+
+  insert into public.slc_order_events (tenant_id, order_id, status, note)
+  values (tid, o.id, 'payment_confirmed', 'payment ' || v_ref);
+
+  return jsonb_build_object('ok', true, 'payment_id', v_pay, 'payment_ref', v_ref, 'status', 'payment_confirmed');
 end;
 $function$;
 
@@ -659,6 +768,16 @@ begin
   execute 'reset role';
   insert into _t(step, ok, detail) values ('quote without fee -> Delivery fee required', v_ok, coalesce(v_err,'(no error!)'));
 
+  -- 4b) owner: confirm_payment while awaiting_quote -> must fail
+  execute 'set local role authenticated';
+  v_ok := false; v_err := null;
+  begin
+    perform public.slc_owner_confirm_payment(v_order, null, 'duitnow');
+  exception when others then v_ok := sqlerrm = 'Send the quote first'; v_err := sqlerrm;
+  end;
+  execute 'reset role';
+  insert into _t(step, ok, detail) values ('confirm_payment in awaiting_quote -> Send the quote first', v_ok, coalesce(v_err,'(no error!)'));
+
   -- 5) owner: quote with fee 7
   execute 'set local role authenticated';
   r := public.slc_owner_set_status(v_order, 'awaiting_payment', 7);
@@ -705,6 +824,82 @@ begin
 end
 $test$;
 
+-- 7b) owner_manual + revert-to-quote tests
+do $test2$
+declare
+  v_tid uuid := '299d7a89-abe9-45bf-9368-b0a91d96b8cc';
+  v_token text := 'f64a25a2c0f998b22c9e973e9d22d06c51bc5ccfeed1800e';
+  v_owner uuid; v_owner_email text; v_c1 text; v_set jsonb; v_date date;
+  v_payload jsonb; r jsonb; v_m uuid; v_o public.slc_orders; v_ok boolean; v_err text;
+begin
+  select up.id, au.email into v_owner, v_owner_email
+    from public.user_profiles up left join auth.users au on au.id = up.id
+    where up.tenant_id = v_tid and lower(coalesce(up.role,'')) in ('owner','admin') limit 1;
+  select code into v_c1 from public.products
+    where tenant_id = v_tid and code like 'SLC-%' and code not in ('SLC-PKG-DAY','SLC-DELIVERY')
+      and deleted_at is null and is_active is distinct from false and is_sellable is distinct from false
+    order by code limit 1;
+  select payload into v_set from public.slc_settings where tenant_id = v_tid;
+  select d::date into v_date from generate_series(current_date + 1, current_date + 30, interval '1 day') d
+    where public.slc_is_orderable_date(d::date, v_set) order by d limit 1;
+  v_payload := jsonb_build_object(
+    'name', 'TEST Manual', 'phone', '0129876543', 'type', 'delivery', 'mode', 'set', 'slot', '1013',
+    'date', v_date::text, 'address', '1, Jalan Test, Taman Test, 08000 Sungai Petani, Kedah', 'owner_manual', true,
+    'items', jsonb_build_array(jsonb_build_object('code', v_c1, 'qty', 1, 'opts', '{}'::jsonb)));
+
+  -- owner_manual without owner session (anon) -> rejected
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  execute 'set local role anon';
+  v_ok := false; v_err := null;
+  begin
+    perform public.slc_submit_order(v_token, v_payload);
+  exception when others then v_ok := sqlerrm = 'Owner session required'; v_err := sqlerrm;
+  end;
+  execute 'reset role';
+  insert into _t(step, ok, detail) values ('owner_manual without owner session -> rejected', v_ok, coalesce(v_err,'(no error!)'));
+
+  -- owner_manual with owner session -> awaiting_payment
+  perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated', 'email', v_owner_email)::text, true);
+  execute 'set local role authenticated';
+  r := public.slc_submit_order(v_token, v_payload);
+  execute 'reset role';
+  v_m := (r->>'order_id')::uuid;
+  select * into v_o from public.slc_orders where id = v_m;
+  insert into _t(step, ok, detail) values ('owner_manual with owner session -> awaiting_payment',
+    v_o.status = 'awaiting_payment' and r->>'status' = 'awaiting_payment'
+      and exists(select 1 from public.slc_order_events where order_id = v_m and status = 'awaiting_payment'), v_o.status);
+
+  -- revert to quote: allowed when unpaid + no pending proof
+  execute 'set local role authenticated';
+  perform public.slc_owner_set_status(v_m, 'awaiting_quote', null);
+  execute 'reset role';
+  select * into v_o from public.slc_orders where id = v_m;
+  insert into _t(step, ok, detail) values ('revert to quote (unpaid, no proof) allowed', v_o.status = 'awaiting_quote', v_o.status);
+  execute 'set local role authenticated';
+  perform public.slc_owner_set_status(v_m, 'awaiting_payment', 5);
+  execute 'reset role';
+
+  -- revert blocked with a pending proof
+  insert into public.slc_payment_proofs (order_id, filename, mime, size_bytes, status) values (v_m, 'test.jpg', 'image/jpeg', 1, 'pending');
+  execute 'set local role authenticated';
+  v_ok := false; v_err := null;
+  begin perform public.slc_owner_set_status(v_m, 'awaiting_quote', null);
+  exception when others then v_ok := sqlerrm = 'Cannot revert to quote after payment/proof'; v_err := sqlerrm; end;
+  execute 'reset role';
+  insert into _t(step, ok, detail) values ('revert to quote with pending proof -> rejected', v_ok, coalesce(v_err,'(no error!)'));
+
+  -- revert blocked once paid
+  execute 'set local role authenticated';
+  perform public.slc_owner_confirm_payment(v_m, null, 'duitnow');
+  v_ok := false; v_err := null;
+  begin perform public.slc_owner_set_status(v_m, 'awaiting_quote', null);
+  exception when others then v_ok := sqlerrm = 'Cannot revert to quote after payment/proof'; v_err := sqlerrm; end;
+  execute 'reset role';
+  select * into v_o from public.slc_orders where id = v_m;
+  insert into _t(step, ok, detail) values ('revert to quote after paid -> rejected', v_ok and v_o.paid is true, coalesce(v_err,'(no error!)'));
+end
+$test2$;
+
 -- 8) grants on the new function
 insert into _t(step, ok, detail)
 select 'grant: cancel_order NOT executable by anon', not has_function_privilege('anon', 'public.slc_owner_cancel_order(uuid,text)', 'EXECUTE'), ''
@@ -714,6 +909,10 @@ union all
 select 'grant: list', true, string_agg(grantee || ':' || privilege_type, ', ')
   from information_schema.routine_privileges where routine_schema = 'public' and routine_name = 'slc_owner_cancel_order';
 
-select n, case when ok then 'PASS' else 'FAIL' end as result, step, detail from _t order by n;
-
+-- Show results: the SQL Editor only shows the LAST statement, so raise them as an error.
+-- The exception also aborts the transaction (guaranteed rollback).
+DO $$ declare r text; begin
+  select string_agg(n || '. ' || case when ok then 'PASS' else 'FAIL' end || ' — ' || step || coalesce(' (' || nullif(detail, '') || ')', ''), E'\n' order by n) into r from _t;
+  raise exception E'TEST RESULTS (all rolled back):\n%', r;
+end $$;
 ROLLBACK;

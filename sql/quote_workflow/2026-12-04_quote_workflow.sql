@@ -1,7 +1,7 @@
 -- Selera Lemuni Cafe — "Sebut Harga" (awaiting_quote) workflow — DB part.
 -- STATUS: NOT APPLIED. Apply only after the owner replies "OK SQL".
 -- Built by minimally editing the production definitions in sql/backup/2026-12-04_before_quote_workflow.sql.
--- CREATE OR REPLACE keeps existing grants on the 3 changed functions.
+-- CREATE OR REPLACE keeps existing grants on the 4 changed functions.
 BEGIN;
 
 -- ---------- slc_submit_order ----------
@@ -77,6 +77,15 @@ begin
   end if;
 
   v_owner_manual := lower(coalesce(p_payload->>'owner_manual', '')) in ('true', 't', '1', 'yes');
+  if v_owner_manual then
+    begin
+      if public.slc_require_owner_tenant() is distinct from s.tenant_id then
+        raise exception 'Owner session required';
+      end if;
+    exception when others then
+      raise exception 'Owner session required';
+    end;
+  end if;
 
   v_name := trim(both from coalesce(p_payload->>'name', ''));
   v_phone := trim(both from coalesce(p_payload->>'phone', ''));
@@ -327,14 +336,14 @@ begin
     customer_name, customer_phone, items, days, notes, payment_review, paid, payload
   ) values (
     s.tenant_id, v_cust, v_inv, v_book_ids, v_receipt, v_track,
-    case when v_type = 'delivery' then 'awaiting_quote' else 'awaiting_payment' end, v_type, v_mode, v_slot, v_date, v_fee, v_addr,
+    case when v_type = 'delivery' and not v_owner_manual then 'awaiting_quote' else 'awaiting_payment' end, v_type, v_mode, v_slot, v_date, v_fee, v_addr,
     v_lat, v_lng, v_dist, v_dsrc,
     v_name, v_phone, v_built_items, coalesce(v_days, '[]'::jsonb), v_notes, 'none', false,
     p_payload
   ) returning id into v_order;
 
   insert into public.slc_order_events (tenant_id, order_id, status, note)
-  values (s.tenant_id, v_order, case when v_type = 'delivery' then 'awaiting_quote' else 'awaiting_payment' end, 'submitted');
+  values (s.tenant_id, v_order, case when v_type = 'delivery' and not v_owner_manual then 'awaiting_quote' else 'awaiting_payment' end, 'submitted');
 
   insert into public.slc_submit_log (tenant_id, phone_hash) values (s.tenant_id, v_phone_hash);
 
@@ -348,7 +357,7 @@ begin
     'food_total', v_food_total,
     'delivery_fee', v_fee,
     'distance_km', v_dist,
-    'status', case when v_type = 'delivery' then 'awaiting_quote' else 'awaiting_payment' end
+    'status', case when v_type = 'delivery' and not v_owner_manual then 'awaiting_quote' else 'awaiting_payment' end
   );
 end;
 $function$;
@@ -465,6 +474,10 @@ begin
     if o.status = 'awaiting_quote' and p_status <> 'awaiting_payment' then
       raise exception 'Send the quote first';
     end if;
+    if p_status = 'awaiting_quote' and (o.paid is true or exists (
+         select 1 from public.slc_payment_proofs pp where pp.order_id = o.id and pp.status = 'pending')) then
+      raise exception 'Cannot revert to quote after payment/proof';
+    end if;
     if o.status = 'awaiting_quote' and o.order_type = 'delivery' and p_delivery_fee is null then
       raise exception 'Delivery fee required';
     end if;
@@ -500,6 +513,101 @@ begin
   end if;
   select * into o from public.slc_orders where id = p_order_id;
   return jsonb_build_object('ok', true, 'status', o.status, 'delivery_fee', o.delivery_fee);
+end;
+$function$;
+
+-- ---------- slc_owner_confirm_payment ----------
+CREATE OR REPLACE FUNCTION public.slc_owner_confirm_payment(p_order_id uuid, p_amount numeric DEFAULT NULL::numeric, p_method text DEFAULT 'duitnow'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  tid uuid;
+  o public.slc_orders;
+  v_amt numeric;
+  v_pay uuid;
+  v_ref text;
+  v_method text;
+  v_inv public.invoices;
+  v_status text;
+begin
+  tid := public.slc_require_owner_tenant();
+  select * into o from public.slc_orders where id = p_order_id and tenant_id = tid and deleted_at is null;
+  if not found then raise exception 'Order not found'; end if;
+  if o.status = 'awaiting_quote' then raise exception 'Send the quote first'; end if;
+  if o.invoice_id is null then raise exception 'Invoice missing'; end if;
+  select * into v_inv from public.invoices where id = o.invoice_id and tenant_id = tid;
+  v_status := o.status;
+
+  if o.paid is true or coalesce(v_inv.balance, 0) <= 0.009 then
+    update public.slc_payment_proofs
+      set status = 'accepted', reviewed_at = now()
+      where order_id = o.id and status = 'pending';
+    if o.status in ('awaiting_payment', 'proof_submitted') then
+      update public.slc_orders
+        set paid = true, payment_review = 'accepted', status = 'payment_confirmed'
+        where id = o.id;
+      update public.bookings
+        set status = 'confirmed', updated_at = now()
+        where id = any(o.booking_ids) and tenant_id = tid;
+      insert into public.slc_order_events (tenant_id, order_id, status, note)
+      values (tid, o.id, 'payment_confirmed', 'already paid');
+      v_status := 'payment_confirmed';
+    else
+      update public.slc_orders set paid = true, payment_review = 'accepted' where id = o.id and paid is distinct from true;
+    end if;
+    return jsonb_build_object('ok', true, 'already_paid', true, 'payment_id', o.payment_id, 'status', v_status);
+  end if;
+
+  v_amt := coalesce(nullif(p_amount, 0), v_inv.balance, v_inv.total, 0);
+  if v_amt > coalesce(v_inv.balance, v_inv.total, 0) then
+    v_amt := coalesce(v_inv.balance, v_inv.total, 0);
+  end if;
+  if v_amt <= 0 then
+    return jsonb_build_object('ok', true, 'already_paid', true, 'payment_id', o.payment_id, 'status', o.status);
+  end if;
+  v_method := case when lower(coalesce(p_method,'')) in ('duitnow','bank','cash','ewallet') then lower(p_method) else 'duitnow' end;
+
+  v_ref := public.generate_ref_no(tid, 'OR', to_char(now() at time zone 'Asia/Kuala_Lumpur', 'YYMM'));
+  insert into public.payments (
+    tenant_id, branch_id, ref_no, payment_type, customer_id, customer_name,
+    payment_date, payment_method, amount, notes, status, created_by, pay_channel
+  ) values (
+    tid, v_inv.branch_id, v_ref, 'receipt', o.customer_id, o.customer_name,
+    public.slc_today_my(),
+    case when v_method = 'cash' then 'cash' when v_method = 'ewallet' then 'ewallet' else 'bank_transfer' end,
+    v_amt, 'Online order ' || coalesce(o.receipt_no, ''), 'completed', auth.uid(),
+    case when v_method in ('duitnow','ewallet') then v_method else 'duitnow' end
+  ) returning id into v_pay;
+
+  insert into public.payment_allocations (tenant_id, payment_id, invoice_id, amount)
+  values (tid, v_pay, o.invoice_id, v_amt);
+
+  update public.invoices
+    set paid_amt = coalesce(paid_amt, 0) + v_amt,
+        balance = greatest(total - (coalesce(paid_amt, 0) + v_amt), 0),
+        status = case when (coalesce(paid_amt, 0) + v_amt) >= total - 0.009 then 'paid' else 'partial' end,
+        paid_date = case when (coalesce(paid_amt, 0) + v_amt) >= total - 0.009 then public.slc_today_my() else paid_date end
+    where id = o.invoice_id and tenant_id = tid;
+
+  update public.slc_payment_proofs
+    set status = 'accepted', reviewed_at = now()
+    where order_id = o.id and status = 'pending';
+
+  update public.slc_orders
+    set paid = true, payment_id = v_pay, payment_review = 'accepted', status = 'payment_confirmed'
+    where id = o.id;
+
+  update public.bookings
+    set status = 'confirmed', updated_at = now()
+    where id = any(o.booking_ids) and tenant_id = tid;
+
+  insert into public.slc_order_events (tenant_id, order_id, status, note)
+  values (tid, o.id, 'payment_confirmed', 'payment ' || v_ref);
+
+  return jsonb_build_object('ok', true, 'payment_id', v_pay, 'payment_ref', v_ref, 'status', 'payment_confirmed');
 end;
 $function$;
 
