@@ -34,9 +34,12 @@ function slcApplyPublicMenu(payload) {
   const st = payload.settings;
   const merge = {};
   ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
-    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "slots", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations"].forEach((k) => {
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations"].forEach((k) => {
     if (st[k] != null) merge[k] = st[k];
   });
+  /* Do not merge stale remote hourly slots; the cafe uses a fixed 10:00 am – 1:00 pm window. */
+  if (typeof CONFIG !== "undefined" && CONFIG.slots && CONFIG.slots.length) merge.slots = CONFIG.slots;
+  else if (st.slots != null) merge.slots = st.slots;
   if (Array.isArray(st.menu) && st.menu.length) merge.menu = st.menu;
   if (typeof saveSettings === "function") {
     /* write through local cache so S() sees remote prices, but avoid re-entrant remote sync loops */
@@ -310,7 +313,7 @@ const DataAPI = {
       address: order.address || "",
       room: order.room || "",
       mode: order.mode || "set",
-      slot: order.slot || "",
+      slot: (typeof canonicalOrderSlot === "function" ? canonicalOrderSlot(order.slot) : (order.slot || "1013")),
       date: order.date || "",
       notes: order.notes || "",
       lat: order.lat,
@@ -465,7 +468,8 @@ const DataAPI = {
       cutoffHour: (typeof cutoffHour === "function") ? cutoffHour() : (s.cutoffHour != null ? s.cutoffHour : 18),
       fulfilment: s.fulfilment || "delivery",
       categories: s.categories,
-      slots: s.slots, options: s.options, packageProteins: s.packageProteins,
+      slots: (typeof bookableSlots === "function" && bookableSlots().length) ? bookableSlots() : (s.slots || ((typeof CONFIG !== "undefined") ? CONFIG.slots : [])),
+      options: s.options, packageProteins: s.packageProteins,
       menu: (s.menu || []).map((m) => Object.assign({}, m))
     };
     const { error } = await DataAPI._sb.from("slc_settings").update({ payload: payload, updated_at: new Date().toISOString() }).eq("tenant_id", CONFIG.mcoreTenantId);

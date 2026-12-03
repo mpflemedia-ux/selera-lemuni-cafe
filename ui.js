@@ -108,8 +108,6 @@ const I18N = {
     delete: "Padam",
     cancel: "Batal",
     track: "Jejak pesanan",
-    copyAccount: "Salin no. akaun",
-    copied: "Disalin",
     downloadQr: "Muat turun QR",
     paySection: "Bayaran",
     sendPayInfo: "Hantar info bayaran",
@@ -155,7 +153,7 @@ const I18N = {
     errItemUnavailable: "Item ini tidak tersedia lagi.",
     errLocationRequired: "Lokasi hantar diperlukan.",
     errDateUnavailable: "Tarikh ini tidak tersedia. Pilih tarikh lain.",
-    errSlotUnavailable: "Waktu hantar tidak tersedia. Pilih waktu lain.",
+    errSlotUnavailable: "Tarikh ini tidak tersedia, pilih tarikh lain.",
     errCartEmpty: "Sila pilih sekurang-kurangnya satu item.",
     errNameInvalid: "Sila isi nama (2–80 huruf).",
     errPhoneInvalid: "Nombor telefon tidak sah.",
@@ -198,7 +196,7 @@ const I18N = {
     errPhone: "Sila masukkan no. telefon yang sah.",
     errAddress: "Sila masukkan alamat penghantaran.",
     errPin: "Sila pin lokasi rumah pada peta.",
-    errSlot: "Sila pilih waktu.",
+    errSlot: "Tarikh ini tidak tersedia, pilih tarikh lain.",
     errCart: "Troli masih kosong.",
     errDates: "Sila pilih sekurang-kurangnya satu tarikh.",
     submitFail: "Gagal hantar pesanan",
@@ -545,8 +543,6 @@ const I18N = {
     delete: "Delete",
     cancel: "Cancel",
     track: "Track order",
-    copyAccount: "Copy account no.",
-    copied: "Copied",
     downloadQr: "Download QR",
     paySection: "Payment",
     sendPayInfo: "Send payment details",
@@ -592,7 +588,7 @@ const I18N = {
     errItemUnavailable: "This item is no longer available.",
     errLocationRequired: "A delivery location is required.",
     errDateUnavailable: "This date is not available. Pick another date.",
-    errSlotUnavailable: "This delivery time is not available. Pick another time.",
+    errSlotUnavailable: "This date is not available. Please pick another date.",
     errCartEmpty: "Please pick at least one item.",
     errNameInvalid: "Please enter a name (2–80 characters).",
     errPhoneInvalid: "Invalid phone number.",
@@ -635,7 +631,7 @@ const I18N = {
     errPhone: "Please enter a valid phone number.",
     errAddress: "Please enter a delivery address.",
     errPin: "Please pin your house on the map.",
-    errSlot: "Please pick a time.",
+    errSlot: "This date is not available. Please pick another date.",
     errCart: "Cart is empty.",
     errDates: "Pick at least one date.",
     submitFail: "Could not submit the order",
@@ -1196,8 +1192,7 @@ function paymentDisplayHtml(opts) {
         '<a class="btn-ghost pay-dl" href="' + p.qrImage + '" download="selera-lemuni-duitnow-qr.png">' + t("downloadQr") + "</a>" +
       "</div>" +
     "</div>" +
-    (showMeta ? '<div class="pay-meta">' + esc(p.bank) + "<br><strong>" + esc(acc) + "</strong><br>" + esc(p.accountName) + " (" + esc(p.regNo) + ")</div>" +
-      '<button type="button" class="btn-ghost pay-copy" data-copy-account="' + esc(acc) + '">' + t("copyAccount") + " " + esc(acc) + "</button>" : "") +
+    (showMeta ? '<div class="pay-meta">' + esc(p.bank) + "<br><strong>" + esc(acc) + "</strong><br>" + esc(p.accountName) + " (" + esc(p.regNo) + ")</div>" : "") +
     (hint ? '<p class="hint">' + hint + "</p>" : "") +
   "</div>";
 }
@@ -1223,41 +1218,6 @@ function paymentInfoMessage(order) {
   lines.push("", contact);
   return lines.join("\n");
 }
-
-function copyAccountNumber(text, btn) {
-  const val = String(text || "").trim();
-  const done = () => {
-    if (btn) {
-      const prev = btn.getAttribute("data-copy-label") || btn.textContent;
-      btn.setAttribute("data-copy-label", prev);
-      btn.textContent = t("copied") + " " + val;
-      setTimeout(() => { btn.textContent = prev; }, 1600);
-    }
-  };
-  const fallback = () => {
-    const ta = document.createElement("textarea");
-    ta.value = val;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.left = "-9999px";
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand("copy"); } catch (e) {}
-    document.body.removeChild(ta);
-    done();
-  };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(val).then(done).catch(fallback);
-  } else fallback();
-}
-
-document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-copy-account]");
-  if (!b) return;
-  e.preventDefault();
-  copyAccountNumber(b.getAttribute("data-copy-account"), b);
-});
-
 
 /* ---- error text helpers (server messages are English; show BM/EN) ---- */
 function slcErrMsg(err) { return String((err && err.message) || err || ""); }

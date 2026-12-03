@@ -258,6 +258,16 @@ function defaultOrderSlotId() {
   return "1013";
 }
 
+function canonicalOrderSlot(id) {
+  const sid = String(id || "").trim();
+  const fallback = (typeof defaultOrderSlotId === "function") ? defaultOrderSlotId() : "1013";
+  const retired = (typeof retiredSlotIds === "function") ? retiredSlotIds() : {};
+  if (!sid || retired[sid]) return fallback;
+  const allowed = (typeof bookableSlots === "function") ? bookableSlots() : [];
+  if (allowed.some((s) => s.id === sid)) return sid;
+  return fallback;
+}
+
 function bookableSlots() {
   const retired = retiredSlotIds();
   const seen = {};
@@ -910,7 +920,9 @@ function getSettings() {
   const s = deepMerge(CONFIG, saved);
   if (saved.menu) s.menu = saved.menu;
   if (saved.categories) s.categories = saved.categories;
-  if (saved.slots) s.slots = saved.slots;
+  /* Fixed 10:00 am – 1:00 pm window. Ignore stale cached/remote hourly slots. */
+  if (CONFIG.slots && CONFIG.slots.length) s.slots = CONFIG.slots;
+  else if (saved.slots) s.slots = saved.slots;
   if (saved.options) s.options = deepMerge(CONFIG.options, saved.options);
   if (saved.packageProteins) s.packageProteins = saved.packageProteins;
   return s;
