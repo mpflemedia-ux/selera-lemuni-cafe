@@ -226,10 +226,10 @@ function money(n) {
 
 function escapeHtml(s) {
   return String(s)
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, """);
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function menuById(id) {
@@ -349,3 +349,901 @@ function optsText(opts, item, lang) {
   if (extra) parts.push(extra);
   return parts.join(", ");
 }
+
+function catalogItemForLine(line) {
+  if (!line) return null;
+  if (line.category && (line.nameEn != null || line.hasNB != null || line.hasSayur != null) && !line.qty) return line;
+  let item = null;
+  if (typeof menuById === "function" && line.id != null) item = menuById(line.id);
+  if (!item && line.code && typeof slcMenuIdFromCode === "function" && typeof menuById === "function") {
+    item = menuById(slcMenuIdFromCode(line.code));
+  }
+  if (!item && line.code) {
+    const menu = (typeof S === "function" ? S().menu : null) || (typeof CONFIG !== "undefined" ? CONFIG.menu : []) || [];
+    item = menu.find((m) => m.code === line.code) || null;
+  }
+  return item || null;
+}
+
+function itemNameBm(line) {
+  const item = catalogItemForLine(line);
+  if (item && item.name) return item.name;
+  if (line && line.nameBm) return line.nameBm;
+  if (line && line.name) return line.name;
+  return "Menu";
+}
+
+function itemNoteText(line) {
+  return String((line && line.note) || "").trim();
+}
+
+function itemOptsAndNoteText(line) {
+  const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(line) : ((typeof menuById === "function") ? menuById(line && line.id) : null);
+  const opts = (typeof optsText === "function") ? optsText(line && line.opts, item) : "";
+  const note = itemNoteText(line);
+  const bits = [];
+  if (opts) bits.push(opts);
+  if (note) bits.push((typeof t === "function" ? t("noteShort") : "Nota") + ": " + note);
+  return bits.join(" · ");
+}
+
+function itemSubHtml(line) {
+  const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(line) : ((typeof menuById === "function") ? menuById(line && line.id) : null);
+  const opts = (typeof optsText === "function") ? optsText(line && line.opts, item) : "";
+  const note = itemNoteText(line);
+  let html = "";
+  if (opts) html += '<div class="sub">' + escapeHtml(opts) + "</div>";
+  if (note) html += '<div class="sub item-note">' + escapeHtml((typeof t === "function" ? t("noteShort") : "Nota") + ": " + note) + "</div>";
+  return html;
+}
+
+function lineTotal(line) {
+  const item = menuById(line.id);
+  const price = line.price != null ? line.price : (item ? item.price : 0);
+  return price * (line.qty || 0);
+}
+
+function cartTotal(lines) {
+  return (lines || []).reduce((s, l) => s + lineTotal(l), 0);
+}
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+function toISODate(d) {
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+
+const KL_TZ = "Asia/Kuala_Lumpur";
+
+function klParts(date) {
+  const d = (date instanceof Date) ? date : new Date(date || Date.now());
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: KL_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  });
+  const out = {};
+  fmt.formatToParts(d).forEach((x) => { if (x.type !== "literal") out[x.type] = x.value; });
+  return {
+    year: Number(out.year),
+    month: Number(out.month),
+    day: Number(out.day),
+    hour: Number(out.hour),
+    minute: Number(out.minute),
+    second: Number(out.second)
+  };
+}
+
+function klTodayDate(now) {
+  const p = klParts(now || new Date());
+  return new Date(p.year, p.month - 1, p.day);
+}
+
+function parseISODate(iso) {
+  const [y, m, d] = (iso || "").split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function formatDateMy(iso) {
+  if (!iso) return "";
+  const dt = parseISODate(iso);
+  const en = typeof getLang === "function" && getLang() === "en";
+  const days = en
+    ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    : ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+  return days[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
+}
+
+function todayISO(now) {
+  const p = klParts(now || new Date());
+  return p.year + "-" + pad2(p.month) + "-" + pad2(p.day);
+}
+function isoFromYmd(y, m, d) {
+  return y + "-" + pad2(m) + "-" + pad2(d);
+}
+function addDaysISO(iso, n) {
+  const d = parseISODate(iso);
+  d.setDate(d.getDate() + Number(n) || 0);
+  return isoFromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+function startOfWeekISO(iso) {
+  const d = parseISODate(iso || todayISO());
+  const dow = d.getDay();
+  d.setDate(d.getDate() - (dow === 0 ? 6 : dow - 1));
+  return isoFromYmd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+function endOfWeekISO(iso) {
+  return addDaysISO(startOfWeekISO(iso), 6);
+}
+function startOfMonthISO(iso) {
+  const p = String(iso || todayISO()).slice(0, 7);
+  return p + "-01";
+}
+function endOfMonthISO(iso) {
+  return addDaysISO(startOfMonthISO(addDaysISO(startOfMonthISO(iso), 32)), -1);
+}
+function dashPeriodRange(kind, from, to, now) {
+  const today = todayISO(now);
+  kind = kind || "month";
+  if (kind === "today") return { kind: kind, from: today, to: today };
+  if (kind === "week") {
+    const start = startOfWeekISO(today);
+    return { kind: kind, from: start, to: endOfWeekISO(today) };
+  }
+  if (kind === "last_month") {
+    const last = addDaysISO(startOfMonthISO(today), -1);
+    return { kind: kind, from: startOfMonthISO(last), to: last };
+  }
+  if (kind === "custom") {
+    let a = from || today;
+    let b = to || today;
+    if (a > b) { const x = a; a = b; b = x; }
+    return { kind: kind, from: a, to: b };
+  }
+  return { kind: "month", from: startOfMonthISO(today), to: endOfMonthISO(today) };
+}
+function previousEquivalentRange(range) {
+  if (!range || !range.from || !range.to) return null;
+  if (range.kind === "today") {
+    const y = addDaysISO(range.from, -1);
+    return { kind: "today", from: y, to: y };
+  }
+  if (range.kind === "week") {
+    return { kind: "week", from: addDaysISO(range.from, -7), to: addDaysISO(range.to, -7) };
+  }
+  if (range.kind === "month" || range.kind === "last_month") {
+    const last = addDaysISO(range.from, -1);
+    return { kind: "last_month", from: startOfMonthISO(last), to: last };
+  }
+  const days = Math.round((parseISODate(range.to) - parseISODate(range.from)) / 86400000) + 1;
+  const to = addDaysISO(range.from, -1);
+  return { kind: "custom", from: addDaysISO(to, 1 - days), to: to };
+}
+function dateInRange(iso, from, to) {
+  const d = String(iso || "").slice(0, 10);
+  return !!d && d >= from && d <= to;
+}
+function paymentKlDate(p) {
+  if (!p) return "";
+  if (p.payment_date) return String(p.payment_date).slice(0, 10);
+  const raw = p.at || p.created_at || p.createdAt || "";
+  if (!raw) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(raw))) return String(raw);
+  try {
+    const parts = klParts(raw);
+    return isoFromYmd(parts.year, parts.month, parts.day);
+  } catch (e) {
+    return String(raw).slice(0, 10);
+  }
+}
+function normalizePayMethod(p) {
+  const m = String((p && (p.method || p.payment_method || p.pay_channel)) || "").toLowerCase();
+  if (m === "cash" || m === "tunai") return "cash";
+  return "duitnow";
+}
+function payMethodLabel(p) {
+  return normalizePayMethod(p) === "cash" ? t("payCash") : t("payDuitNowTransfer");
+}
+function collectOrderPayments(order) {
+  const rows = (order && order.payments) ? order.payments.slice() : [];
+  if (rows.length) return rows;
+  if (order && order.paid) {
+    return [{
+      method: "duitnow",
+      amount: (typeof orderTotal === "function") ? orderTotal(order) : 0,
+      at: order.createdAt || order.created_at || "",
+      payment_date: String(order.createdAt || order.created_at || order.date || "").slice(0, 10)
+    }];
+  }
+  return [];
+}
+
+/* Split dashboard "Duit masuk" into food sales vs delivery fee (the fee is paid
+   onward to the Lalamove rider, not cafe revenue).
+
+   Approach:
+   - received = sum of payments in the current period + payment-method filter.
+   - On each order, every payment (any date or method) is applied in time order,
+     food first, then the delivery fee, capped at that order's fee. So a later
+     cash payment is not treated as food if DuitNow already covered the food,
+     and a December rider-fee payment is not treated as food if November already
+     paid the food.
+   - The delivery-fee portion is how much of the *filtered* payments was applied
+     to the rider fee.
+   - Food sales portion = max(0, received - delivery-fee portion). Never negative.
+     When a rider fee was collected in the filter, Jualan + Caj rider = Diterima. */
+function moneyInParts(payRows) {
+  function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+  function allocKey(p, amount) {
+    const raw = (p && (p.at || p.created_at || p.createdAt || p.payment_date)) || "";
+    const amt = amount != null ? amount : (p && p.amount);
+    const method = (typeof normalizePayMethod === "function") ? normalizePayMethod(p) : "";
+    return String(raw) + "|" + String(round2(amt)) + "|" + method;
+  }
+  function sameOrder(x, o) {
+    return x.order === o || (x.order && o && (x.order.id === o.id || (o.mcoreOrderId && x.order.mcoreOrderId === o.mcoreOrderId)));
+  }
+  const rows = payRows || [];
+  const received = round2(rows.reduce(function (n, r) { return n + (Number(r.amount) || 0); }, 0));
+  let fee = 0;
+  const seen = {};
+  rows.forEach(function (r) {
+    const o = r.order;
+    if (!o) return;
+    const id = String(o.id || o.mcoreOrderId || "");
+    if (!id || seen[id]) return;
+    seen[id] = 1;
+    const filterCounts = {};
+    rows.forEach(function (x) {
+      if (!sameOrder(x, o)) return;
+      const k = allocKey(x.payment || x, x.amount);
+      filterCounts[k] = (filterCounts[k] || 0) + 1;
+    });
+    const foodCap = round2((typeof foodTotal === "function") ? foodTotal(o) : 0);
+    const feeCap = round2((typeof lalamoveTotal === "function") ? lalamoveTotal(o) : 0);
+    let foodLeft = foodCap, feeLeft = feeCap;
+    const all = ((typeof collectOrderPayments === "function") ? collectOrderPayments(o) : (o.payments || [])).slice();
+    all.sort(function (a, b) {
+      return String(a.at || a.created_at || a.payment_date || "").localeCompare(String(b.at || b.created_at || b.payment_date || ""));
+    });
+    all.forEach(function (p) {
+      const amt = round2(p.amount);
+      const foodTake = Math.min(foodLeft, amt);
+      const feeTake = Math.min(feeLeft, Math.max(0, round2(amt - foodTake)));
+      foodLeft = round2(foodLeft - foodTake);
+      feeLeft = round2(feeLeft - feeTake);
+      const k = allocKey(p, p.amount);
+      if (filterCounts[k]) {
+        filterCounts[k] -= 1;
+        fee = round2(fee + feeTake);
+      }
+    });
+  });
+  const food = Math.max(0, round2(received - fee));
+  return { food: food, fee: fee, received: received };
+}
+
+/* Tutup Sabtu & Ahad. Order sehari awal. Selepas 6.00 malam, esok juga ditutup. */
+function cutoffHour() {
+  const s = typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {});
+  const raw = (s && s.cutoffHour != null) ? s.cutoffHour : (typeof CONFIG !== "undefined" ? CONFIG.cutoffHour : 18);
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 18;
+  return Math.min(23, Math.max(0, Math.floor(n)));
+}
+
+function lunchCutoff(iso) {
+  const [y, m, d] = (iso || "").split("-").map(Number);
+  if (!y || !m || !d) return new Date(NaN);
+  /* cutoffHour (default 18) Asia/Kuala_Lumpur on the calendar day before the order date (KL is UTC+8, no DST). */
+  const prev = new Date(Date.UTC(y, m - 1, d));
+  prev.setUTCDate(prev.getUTCDate() - 1);
+  return new Date(Date.UTC(prev.getUTCFullYear(), prev.getUTCMonth(), prev.getUTCDate(), cutoffHour(), 0, 0, 0) - 8 * 3600 * 1000);
+}
+
+function isSunday(iso) {
+  return parseISODate(iso).getDay() === 0;
+}
+
+function isClosedDay(iso) {
+  const day = parseISODate(iso).getDay();
+  return day === 0 || day === 6;
+}
+
+function parseBlockedDates(raw) {
+  if (Array.isArray(raw)) return raw.map(String).map((s) => s.trim()).filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s));
+  return String(raw || "").split(/[,\s]+/).map((s) => s.trim()).filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s));
+}
+
+function blockedDatesList() {
+  const s = typeof S === "function" ? S() : CONFIG;
+  return parseBlockedDates(s.blockedDates || CONFIG.blockedDates || []);
+}
+
+function maxAdvanceDays() {
+  const s = typeof S === "function" ? S() : CONFIG;
+  const n = Number(s.maxAdvanceDays != null ? s.maxAdvanceDays : CONFIG.maxAdvanceDays);
+  return n > 0 ? n : 28;
+}
+
+function isBlockedDate(iso) {
+  return blockedDatesList().indexOf(iso) >= 0;
+}
+
+function isDateOrderable(iso, now) {
+  now = now || new Date();
+  if (!iso) return false;
+  if (isClosedDay(iso)) return false;
+  if (isBlockedDate(iso)) return false;
+  if (iso <= todayISO(now)) return false;
+  if (now >= lunchCutoff(iso)) return false;
+  const today = klTodayDate(now);
+  const last = toISODate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + maxAdvanceDays()));
+  if (iso > last) return false;
+  return true;
+}
+
+function firstOrderableDate(now) {
+  now = now || new Date();
+  const d = klTodayDate(now);
+  for (let i = 0; i < 21; i++) {
+    const iso = toISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i));
+    if (isDateOrderable(iso, now)) return iso;
+  }
+  return "";
+}
+
+function upcomingOrderableDates(count, now) {
+  now = now || new Date();
+  const out = [];
+  const d = klTodayDate(now);
+  for (let i = 0; i < 42 && out.length < (count || 14); i++) {
+    const iso = toISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i));
+    if (isDateOrderable(iso, now)) out.push(iso);
+  }
+  return out;
+}
+
+
+function compactAddr(s) {
+  return String(s || "").toLowerCase().replace(/[\s,.;:]+/g, " ").trim();
+}
+
+function normalizeRoomValue(raw) {
+  let s = String(raw || "").trim();
+  s = s.replace(/^(no\.?\s*)?(bilik|room)\s*[:.\-–]?\s*/i, "").trim();
+  return s.replace(/\s+/g, " ").slice(0, 40);
+}
+
+function parseRoomFromAddress(addr) {
+  const raw = String(addr || "").trim();
+  const m = raw.match(/,?\s*(Bilik|Room)\s*:\s*(.+)\s*$/i);
+  if (!m) return { address: raw, room: "" };
+  const room = normalizeRoomValue(m[2]);
+  const base = raw.slice(0, m.index).trim().replace(/[\s,]+$/, "");
+  return { address: base, room: room };
+}
+
+function addressWithRoom(addr, room) {
+  const base = parseRoomFromAddress(addr).address;
+  const r = normalizeRoomValue(room);
+  return r ? (base + ", Bilik: " + r) : base;
+}
+
+function formatRoomLabel(room) {
+  const r = normalizeRoomValue(room);
+  if (!r) return "";
+  const prefix = (typeof t === "function") ? t("roomShort") : "Bilik";
+  return prefix + ": " + r;
+}
+
+function orderRoomValue(order) {
+  if (!order) return "";
+  const fromField = normalizeRoomValue(order.room || order.roomNo || "");
+  if (fromField) return fromField;
+  return parseRoomFromAddress(order.address || "").room;
+}
+
+function buildOrderMessage(order) {
+  const slot = slotById(order.slot);
+  const lines = [];
+  lines.push("*Pesanan baru*");
+  lines.push(CONFIG.title);
+  lines.push("");
+  lines.push("Nama: " + (order.name || ""));
+  lines.push("Telefon: " + (order.phone || ""));
+  lines.push("Jenis: " + (order.type === "delivery" ? "Hantar ke alamat" : order.type === "pickup" ? "Ambil sendiri" : (order.type || "")));
+  if (order.type === "delivery") {
+    const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+    const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+    lines.push("Alamat: " + (split.address || order.address || ""));
+    if (room) lines.push("Bilik: " + room);
+  }
+  if (order.date) {
+      const dt = parseISODate(order.date);
+      const daysMs = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+      const tarikh = daysMs[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
+      lines.push("Tarikh: " + tarikh + " (" + order.date + ")");
+    }
+  if (slot) lines.push("Waktu: " + ((typeof slotLabel === "function") ? slotLabel(slot) : slot.label));
+  lines.push("");
+  lines.push("----------------");
+  (order.items || []).forEach((l) => {
+    const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : menuById(l.id);
+    const name = (typeof itemNameBm === "function") ? itemNameBm(l) : ((item && item.name) || l.name || "Menu");
+    lines.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
+    const ot = optsText(l.opts, item || { hasSayur: false }, "ms");
+    if (ot) lines.push("  " + ot);
+    const note = (l.note || "").trim();
+    if (note) lines.push("  Nota: " + note);
+  });
+  lines.push("----------------");
+  lines.push("");
+  lines.push("*Jumlah: " + money(cartTotal(order.items)) + "*");
+  lines.push("");
+  lines.push("Bayaran: pindahan Maybank / DuitNow");
+  lines.push(CONFIG.payment.bank + " " + CONFIG.payment.accountNo);
+  lines.push(CONFIG.payment.accountName + " (" + CONFIG.payment.regNo + ")");
+  lines.push("");
+  const proofs = order.proofs || [];
+  const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
+  if (nPending || proofs.length) {
+    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar).");
+  } else {
+    lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
+  }
+  return lines.join("\n");
+}
+
+function buildWhatsAppUrl(phoneOrText, textMaybe) {
+  let number, text;
+  if (textMaybe === undefined) {
+    number = CONFIG.whatsappNumber;
+    text = phoneOrText;
+  } else {
+    number = String(phoneOrText).replace(/\D/g, "");
+    if (number.startsWith("0")) number = "6" + number;
+    if (!number.startsWith("60") && number.length >= 8) number = "60" + number;
+    text = textMaybe;
+  }
+  return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
+}
+
+function parseOrderMessage(raw) {
+  const text = (raw || "").replace(/\r/g, "").trim();
+  if (!text) return null;
+  const grab = (label) => {
+    const re = new RegExp("^" + label + ":\\s*(.+)$", "im");
+    const m = text.match(re);
+    return m ? m[1].trim() : "";
+  };
+  const name = grab("Nama");
+  const phone = grab("Telefon");
+  if (!name && !phone && !/Pesanan baru/i.test(text)) return null;
+
+  let type = defaultOrderType();
+  const jenis = grab("Jenis").toLowerCase();
+  if (jenis.includes("delivery") || jenis.includes("lalamove") || jenis.includes("hantar")) type = "delivery";
+  else if (!isDeliveryOnly() && (jenis.includes("ambil") || jenis.includes("bungkus") || jenis.includes("pickup"))) type = "pickup";
+  if (isDeliveryOnly()) type = "delivery";
+
+  let date = "";
+  const dateLine = grab("Tarikh");
+  const iso = dateLine.match(/(\d{4}-\d{2}-\d{2})/);
+  if (iso) date = iso[1];
+
+  let slot = "";
+  const waktu = grab("Waktu") || grab("Sesi");
+  const knownSlots = (typeof allKnownSlots === "function") ? allKnownSlots() : (CONFIG.slots || []);
+  const foundSlot = knownSlots.find((s) => waktu.indexOf(s.label.split("–")[0].trim()) !== -1 || waktu === s.label);
+  if (foundSlot) slot = foundSlot.id;
+  else {
+    const sm = waktu.match(/(\d{1,2})\s*[:.]\s*00/);
+    if (sm) {
+      const h = pad2(sm[1]);
+      const s2 = knownSlots.find((s) => s.id.indexOf(h) === 0);
+      if (s2) slot = s2.id;
+    }
+  }
+
+  const items = [];
+  const itemBlock = text.split("----------------")[1] || "";
+  const itemLines = itemBlock.split("\n").map((l) => l.trim()).filter(Boolean);
+  let current = null;
+  itemLines.forEach((line) => {
+    const m = line.match(/^[•\-\*]\s*(.+?)\s+×\s+(\d+)\s+—\s+RM\s*([\d.]+)/i) ||
+              line.match(/^[•\-\*]\s*(.+?)\s+x\s+(\d+)\s+[-—]\s+RM\s*([\d.]+)/i);
+    if (m) {
+      if (current) items.push(current);
+      const wanted = m[1].trim().toLowerCase();
+      const menuList = (typeof S === "function" && S().menu) ? S().menu : CONFIG.menu;
+      const menuItem = menuList.find((it) => String(it.name).trim().toLowerCase() === wanted);
+      current = {
+        id: menuItem ? menuItem.id : m[1].trim(),
+        code: menuItem ? (menuItem.code || "") : "",
+        name: m[1].trim(),
+        qty: parseInt(m[2], 10),
+        price: menuItem ? menuItem.price : (parseFloat(m[3]) / parseInt(m[2], 10)),
+        opts: "",
+        note: ""
+      };
+    } else if (current && /^Nota:/i.test(line)) {
+      current.note = line.replace(/^Nota:\s*/i, "");
+    } else if (current && line && !/^\*/.test(line)) {
+      current.opts = line;
+    }
+  });
+  if (current) items.push(current);
+
+  return { name, phone, type, address: grab("Alamat"), date, slot, items };
+}
+
+function loadOrders() {
+  try {
+    const raw = localStorage.getItem(CONFIG.storage.orders);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveOrders(orders) {
+  localStorage.setItem(CONFIG.storage.orders, JSON.stringify(orders));
+}
+
+function customerWaTemplates(order, kind, extra) {
+  extra = extra || {};
+  const name = order.name || "pelanggan";
+  const slot = slotById(order.slot);
+  const when = [order.date ? formatDateMy(order.date) : "", slot ? slot.label : ""].filter(Boolean).join(", ");
+  if (kind === "payment") {
+    return "Assalamualaikum, " + name + ".\n\nBayaran untuk pesanan di " + CONFIG.cafeName + " telah diterima. Pesanan dimasukkan ke kalendar" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "proof_rejected") {
+    const reason = extra.reason || order.proofRejectReason || "—";
+    return "Assalamualaikum, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link jejak, atau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "ready") {
+    if (isDeliveryOnly() || order.type === "delivery") {
+      return "Assalamualaikum, " + name + ".\n\nMakanan dah siap. Rider Lalamove akan diatur sebentar lagi.\n\nTerima kasih.\nKak Nur";
+    }
+    return "Assalamualaikum, " + name + ".\n\nMakanan dah siap dan boleh diambil" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "rider") {
+    return "Assalamualaikum, " + name + ".\n\nRider Lalamove sudah dalam perjalanan menghantar pesanan.\n\nTerima kasih.\nKak Nur";
+  }
+  return "";
+}
+
+
+/* ---------- Tetapan tersimpan (owner) menggantikan nilai lalai ---------- */
+function deepMerge(base, over) {
+  if (!over || typeof over !== "object" || Array.isArray(over)) return over != null ? over : base;
+  const out = Array.isArray(base) ? base.slice() : Object.assign({}, base || {});
+  Object.keys(over).forEach((k) => {
+    if (over[k] && typeof over[k] === "object" && !Array.isArray(over[k]) && typeof out[k] === "object" && !Array.isArray(out[k])) {
+      out[k] = deepMerge(out[k], over[k]);
+    } else {
+      out[k] = over[k];
+    }
+  });
+  return out;
+}
+
+function getSettings() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {};
+  } catch (e) { saved = {}; }
+  const s = deepMerge(CONFIG, saved);
+  if (saved.menu) s.menu = saved.menu;
+  if (saved.categories) s.categories = saved.categories;
+  /* Fixed 10:00 am – 1:00 pm window. Ignore stale cached/remote hourly slots. */
+  if (CONFIG.slots && CONFIG.slots.length) s.slots = CONFIG.slots;
+  else if (saved.slots) s.slots = saved.slots;
+  if (saved.options) s.options = deepMerge(CONFIG.options, saved.options);
+  if (saved.packageProteins) s.packageProteins = saved.packageProteins;
+  return s;
+}
+
+function saveSettings(partial) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { saved = {}; }
+  const next = deepMerge(saved, partial || {});
+  localStorage.setItem(CONFIG.storage.settings, JSON.stringify(next));
+  return getSettings();
+}
+
+function S() { return getSettings(); }
+
+function menuById(id) {
+  return S().menu.find((m) => String(m.id) === String(id));
+}
+
+function cookOptionsFor(item) {
+  if (!item || !item.hasCook) return null;
+  const opt = S().options;
+  const name = (item.name || "").toLowerCase();
+  if (name.indexOf("salmon") >= 0) return opt.cookSalmon || opt.cookIkan;
+  return item.protein === "ayam" ? opt.cookAyam : opt.cookIkan;
+}
+
+function slotById(id) {
+  if (!id) return null;
+  return allKnownSlots().find((s) => s.id === id) || null;
+}
+
+function orderTypeLabel(id) {
+  if (id === "delivery") return (typeof t === "function") ? t("deliveryFull") : "Delivery (Lalamove)";
+  if (id === "pickup") return (typeof t === "function") ? t("pickupFull") : "Ambil sendiri";
+  const row = (S().orderTypes || CONFIG.orderTypes).find((x) => x.id === id);
+  return row ? row.label : id;
+}
+
+function activeMenu() {
+  return (S().menu || []).filter((m) => m.active !== false);
+}
+
+function proteinById(id) {
+  return (S().packageProteins || []).find((p) => p.id === id);
+}
+
+function shortProtein(idOrName) {
+  const p = proteinById(idOrName);
+  const n = (p ? p.name : String(idOrName || "")).toUpperCase();
+  return n.replace(/^IKAN\s+/, "");
+}
+
+function shortCook(s) {
+  s = String(s || "");
+  if (/lada hitam/i.test(s)) return "LADA HITAM";
+  return s.toUpperCase();
+}
+
+function packageDayLabel(day) {
+  if (!day || !day.date) return "";
+  const d = parseISODate(day.date);
+  const days = ["AHAD", "ISNIN", "SELASA", "RABU", "KHAMIS", "JUMAAT", "SABTU"];
+  const dishes = (day.dishes || []).map((x) => shortProtein(x.protein || x.id || x.name) + " " + shortCook(x.cook)).join(", ");
+  return days[d.getDay()] + " (" + d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear() + ") - " + dishes;
+}
+
+function dayCount(order) {
+  if (order.mode === "package") return (order.days || []).length;
+  return order.date ? 1 : 0;
+}
+
+function foodTotal(order) {
+  const s = S();
+  if (order.mode === "package") return dayCount(order) * Number(s.packagePrice || 0);
+  return cartTotal(order.items);
+}
+
+function lalamoveTotal(order) {
+  if (!order || order.type !== "delivery") return 0;
+  if (order.deliveryFee != null && order.deliveryFee !== "") return Number(order.deliveryFee) || 0;
+  return 0;
+}
+
+function orderTotal(order) {
+  return foodTotal(order) + lalamoveTotal(order);
+}
+
+function receiptNoFor(dateISO, existing) {
+  const d = dateISO ? parseISODate(dateISO) : new Date();
+  const base = String(d.getFullYear()).slice(-2) + pad2(d.getMonth() + 1) + pad2(d.getDate());
+  const used = (existing || []).map((o) => o.receiptNo).filter(Boolean);
+  if (!used.includes(base)) return base;
+  let n = 2;
+  while (used.includes(base + "-" + n)) n++;
+  return base + "-" + n;
+}
+
+function shortDateMy(iso) {
+  if (!iso) return "";
+  const d = parseISODate(iso);
+  const days = ["AHD", "ISN", "SEL", "RAB", "KHA", "JUM", "SAB"];
+  return days[d.getDay()] + " - " + pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(-2);
+}
+
+function formatDateTimeMy(iso) {
+  if (!iso) return "";
+  const p = klParts(new Date(iso));
+  return pad2(p.day) + "/" + pad2(p.month) + "/" + p.year + ", " + pad2(p.hour) + ":" + pad2(p.minute);
+}
+
+function newOrderId() {
+  const a = new Uint8Array(8);
+  try {
+    if (crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+    else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  } catch (e) {
+    for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  }
+  return "sl_" + Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function trackUrl(orderOrId) {
+  const s = S();
+  let base = (s.publicBaseUrl || "").replace(/\/+$/, "");
+  if (!base && typeof location !== "undefined") {
+    base = location.origin + location.pathname.replace(/[^/]+$/, "");
+    base = base.replace(/\/+$/, "");
+  }
+  const id = orderOrId && typeof orderOrId === "object"
+    ? (orderOrId.trackingToken || orderOrId.id)
+    : orderOrId;
+  return base + "/track.html?id=" + encodeURIComponent(id || "");
+}
+
+/* redefine buildOrderMessage to support package */
+function buildOrderMessage(order) {
+  const s = S();
+  const slot = slotById(order.slot);
+  const lines = [];
+  lines.push("*Pesanan baru*");
+  lines.push(s.title || s.cafeName);
+  lines.push("");
+  lines.push("Nama: " + (order.name || ""));
+  lines.push("Telefon: " + (order.phone || ""));
+  lines.push("Jenis: " + (order.type === "delivery" ? "Hantar ke alamat" : order.type === "pickup" ? "Ambil sendiri" : (order.type || "")));
+  if (order.type === "delivery") {
+    const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+    const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+    lines.push("Alamat: " + (split.address || order.address || ""));
+    if (room) lines.push("Bilik: " + room);
+  }
+  if (order.mode === "package") {
+    lines.push("Mod: Pesanan berhari (" + dayCount(order) + " hari × " + money(s.packagePrice) + ")");
+    (order.days || []).forEach((day) => lines.push("• " + packageDayLabel(day)));
+  } else {
+    if (order.date) {
+      const dt = parseISODate(order.date);
+      const daysMs = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+      const tarikh = daysMs[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
+      lines.push("Tarikh: " + tarikh + " (" + order.date + ")");
+    }
+    if (slot) lines.push("Waktu: " + ((typeof slotLabel === "function") ? slotLabel(slot) : slot.label));
+  }
+  lines.push("");
+  lines.push("----------------");
+  if (order.mode === "package") {
+    const n = dayCount(order);
+    lines.push("• Pesanan berhari × " + n + " — " + money(foodTotal(order)));
+  } else {
+    (order.items || []).forEach((l) => {
+      const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : menuById(l.id);
+      const name = (typeof itemNameBm === "function") ? itemNameBm(l) : ((item && item.name) || l.name || "Menu");
+      lines.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
+      const ot = optsText(l.opts, item || { hasSayur: false }, "ms");
+      if (ot) lines.push("  " + ot);
+      const note = (l.note || "").trim();
+      if (note) lines.push("  Nota: " + note);
+    });
+  }
+  lines.push("• Makanan — " + money(foodTotal(order)));
+  if (order.type === "delivery") {
+    const lala = lalamoveTotal(order);
+    if (lala > 0 || (order.distanceKm != null && order.distanceKm !== "")) {
+      const src = order.distanceSource === "osrm" ? "Jarak jalan" : (order.distanceSource === "haversine" ? "anggaran jarak" : "");
+      const km = formatDistanceKm(order.distanceKm != null ? order.distanceKm : order.distance_km);
+      const feeLbl = km ? ("Caj hantar (" + km + ")") : "Caj hantar";
+      lines.push("• " + feeLbl + " — " + money(lala) + (src ? " (" + src + ")" : ""));
+    } else {
+      lines.push("• Caj hantar — pin lokasi untuk kira");
+    }
+  }
+  lines.push("----------------");
+  lines.push("");
+  lines.push("*Jumlah: " + money(orderTotal(order)) + "*");
+  lines.push("");
+  lines.push("Bayaran: pindahan Maybank / DuitNow");
+  lines.push(s.payment.bank + " " + s.payment.accountNo);
+  lines.push(s.payment.accountName + " (" + s.payment.regNo + ")");
+  lines.push("");
+  const proofs = order.proofs || [];
+  const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
+  if (nPending || proofs.length) {
+    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar).");
+  } else {
+    lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
+  }
+  return lines.join("\n");
+}
+
+
+
+function quickLocations() {
+  const s = (typeof S === "function" ? S() : null) || (typeof CONFIG !== "undefined" ? CONFIG : {});
+  const raw = (s && Array.isArray(s.quickLocations) && s.quickLocations.length)
+    ? s.quickLocations
+    : ((typeof CONFIG !== "undefined" && CONFIG.quickLocations) || []);
+  return raw.filter((loc) => loc && loc.address && isFinite(Number(loc.lat)) && isFinite(Number(loc.lng))).map((loc) => ({
+    id: String(loc.id || loc.name || "").trim(),
+    name: loc.name || loc.nameEn || "",
+    nameEn: loc.nameEn || loc.name || "",
+    address: String(loc.address || "").trim(),
+    lat: Number(loc.lat),
+    lng: Number(loc.lng),
+    askRoom: loc.askRoom === true || loc.askRoom === "true" || loc.askRoom === 1,
+    roomLabel: loc.roomLabel || loc.room_label || ""
+  })).filter((loc) => loc.id);
+}
+
+function deliveryFeeSettings() {
+  let s = CONFIG;
+  try { if (typeof S === "function") s = S() || CONFIG; } catch (e) { /* ignore */ }
+  const d = (s && s.deliveryFee) || {};
+  const num = (v, fallback) => {
+    const n = Number(v);
+    return (v == null || v === "" || !isFinite(n)) ? fallback : n;
+  };
+  let base = num(d.base != null ? d.base : s.deliveryFeeBase, 7);
+  return {
+    base: base,
+    baseKm: num(d.baseKm != null ? d.baseKm : s.deliveryFeeBaseKm, 5),
+    perKm: num(d.perKm != null ? d.perKm : s.deliveryFeePerKm, 0.5),
+    maxKm: num(d.maxKm != null ? d.maxKm : s.deliveryMaxKm, 0),
+    cafeLat: num(s.cafeLat, 5.603254),
+    cafeLng: num(s.cafeLng, 100.484691),
+    cafeAddress: (s && s.cafeAddress) || CONFIG.cafeAddress || ""
+  };
+}
+
+function feeFromDistanceKm(km, settings) {
+  const st = settings || deliveryFeeSettings();
+  const d = Math.max(0, Number(km) || 0);
+  if (d <= st.baseKm) return Math.round(st.base * 100) / 100;
+  const extra = Math.ceil(d - st.baseKm);
+  return Math.round((st.base + extra * st.perKm) * 100) / 100;
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (x) => Number(x) * Math.PI / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/* Official fallback / detour cap: straight-line × 1.3. Trust OSRM only when it
+   sits between 0.85× straight and this cap. Longer OSRM routes are treated as
+   OSM detours (e.g. the old 6 km Bakar Arang loop to Puteri Ayu). */
+const ROUTE_DETOUR_FACTOR = 1.3;
+const ROUTE_MIN_FACTOR = 0.85;
+
+function routeDistanceKm(origin, dest, osrmKm) {
+  const straight = haversineKm(origin.lat, origin.lng, dest.lat, dest.lng);
+  const cap = Math.max(0, straight * (typeof ROUTE_DETOUR_FACTOR === 'number' ? ROUTE_DETOUR_FACTOR : 1.3));
+  const osrm = (osrmKm == null ? NaN : Number(osrmKm));
+  if (isFinite(osrm) && osrm >= 0 && osrm <= cap + 0.0005 && osrm + 0.0005 >= straight * (typeof ROUTE_MIN_FACTOR === 'number' ? ROUTE_MIN_FACTOR : 0.85)) {
+    return { distanceKm: Math.round(osrm * 1000) / 1000, source: "osrm", straightKm: straight, capKm: cap };
+  }
+  return { distanceKm: Math.round(cap * 1000) / 1000, source: "haversine", straightKm: straight, capKm: cap };
+}
+
+function formatDistanceKm(km) {
+  if (km == null || !isFinite(Number(km))) return "";
+  return Number(km).toFixed(1) + " km";
+}
+
+function deliveryChargeLabel(order) {
+  const km = order && (order.distanceKm != null ? order.distanceKm : order.distance_km);
+  const txt = formatDistanceKm(km);
+  const base = (typeof t === "function") ? t("deliveryFee") : "Caj hantar";
+  return txt ? (base + " (" + txt + ")") : base;
+}
+
+function deliveryDistanceSourceLabel(source) {
+  if (source === "osrm") return (typeof t === "function") ? t("roadDistance") : "Jarak jalan";
+  if (source === "haversine") return (typeof t === "function") ? t("estimateDistance") : "Anggaran (lurus × 1.3)";
+  return "";
+}
+
