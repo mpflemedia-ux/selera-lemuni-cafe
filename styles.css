@@ -1542,3 +1542,15 @@ img.exp-thumb { object-fit: cover; }
   .btn-row { flex-direction: column; }
   .btn-row .btn-primary, .btn-row .btn-ghost { width: 100%; }
 }
+
+/* Customer menu: title → search → chips → list */
+.sec-h { margin: 16px 16px 8px; }
+.search-wrap { margin: 0 16px 8px; }
+.cat-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 8px; }
+.cat-chip { white-space: nowrap; }
+.cat-chip .chip-x { margin-left: 4px; font-weight: 800; }
+.menu .group-h { margin-top: 16px; }
+.menu .menu-card { margin-bottom: 10px; }
+@media (max-width: 400px) {
+  .cat-row { flex-wrap: wrap; }
+}
