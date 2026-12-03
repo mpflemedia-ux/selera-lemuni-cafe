@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=51" />
+  <link rel="stylesheet" href="styles.css?v=52" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
 </head>
 <body>
@@ -110,16 +110,16 @@
             <div class="quick-locs-label" id="quickLocLabel"></div>
             <div class="quick-locs-row" id="quickLocRow"></div>
           </div>
+          <div class="map-actions">
+            <button type="button" class="btn btn-ghost" id="useMyLoc">Guna lokasi saya</button>
+          </div>
           <div class="addr-search">
-            <textarea class="field" id="address" rows="3" autocomplete="street-address"></textarea>
+            <textarea class="field" id="address" rows="5" autocomplete="street-address" placeholder="Sila tekan butang Guna lokasi saya, selepas pin alamat terpapar di peta, sila betulkan alamat mengikut alamat sebenar, No Unit, Jalan @ Lorong, Taman @ Kampung, poskod dan negeri"></textarea>
             <div id="addrSuggest" class="addr-suggest hidden" role="listbox"></div>
           </div>
           <div id="addrRoomWrap" class="addr-room" hidden>
             <label for="addrRoom" id="lblAddrRoom"></label>
             <input class="field" id="addrRoom" type="text" inputmode="text" autocomplete="off" maxlength="40" />
-          </div>
-          <div class="map-actions">
-            <button type="button" class="btn btn-ghost" id="useMyLoc">Guna lokasi saya</button>
           </div>
           <p class="hint" id="mapHint">Taip alamat atau pin lokasi rumah pada peta.</p>
           <div id="deliveryMap" class="delivery-map" role="application" aria-label="" id="deliveryMapAria"></div>
@@ -158,14 +158,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=51"></script>
+  <script src="config.js?v=52"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=51"></script>
-  <script src="ui.js?v=51"></script>
-  <script src="calendar.js?v=51"></script>
-  <script src="proofs.js?v=51"></script>
+  <script src="data.js?v=52"></script>
+  <script src="ui.js?v=52"></script>
+  <script src="calendar.js?v=52"></script>
+  <script src="proofs.js?v=52"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=51"></script>
+  <script src="delivery.js?v=52"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -516,6 +516,8 @@
       const roomInp = document.getElementById("addrRoom");
       if (lblRoom) lblRoom.textContent = t("roomLabel");
       if (roomInp) roomInp.placeholder = t("roomPlaceholder");
+      const addrInp = document.getElementById("address");
+      if (addrInp) addrInp.placeholder = t("addrPlaceholder");
       if (typeof DeliveryPin !== "undefined" && DeliveryPin.syncRoomUi) DeliveryPin.syncRoomUi();
       loadCustomerDetails();
       if (typeof renderLastOrderChrome === "function") renderLastOrderChrome();
@@ -737,7 +739,10 @@
       const d = currentDraft();
       d.name = document.getElementById("custName").value.trim();
       d.phone = document.getElementById("custPhone").value.trim();
-      const rawAddr = document.getElementById("address").value.trim();
+      const addrEl = document.getElementById("address");
+      let rawAddr = (addrEl && addrEl.value || "").trim();
+      const ph = (addrEl && addrEl.placeholder || "").trim();
+      if (ph && rawAddr === ph) rawAddr = "";
       const roomLoc = (typeof DeliveryPin !== "undefined" && DeliveryPin.activeRoomLocation)
         ? DeliveryPin.activeRoomLocation()
         : null;

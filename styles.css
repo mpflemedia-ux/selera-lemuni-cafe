@@ -1102,8 +1102,13 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .addr-room label { font-weight: 800; color: var(--maroon, #5C3340); }
 .addr-room .field { margin: 6px 0 0; background: #fff; }
 .addr-room-line { font-weight: 800; color: var(--maroon, #5C3340); margin-top: 4px; }
-.map-actions { margin: 8px 0 4px; }
+.map-actions { margin: 4px 0 8px; }
 .map-actions .btn { width: 100%; min-height: 44px; }
+#address.field {
+  min-height: 8.6rem;
+  resize: vertical;
+  line-height: 1.4;
+}
 .delivery-map {
   height: 230px; width: 100%; border-radius: 16px; overflow: hidden;
   border: 1.5px solid var(--line); margin: 8px 0 4px; background: #f4e9ed; z-index: 1;
