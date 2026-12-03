@@ -1091,7 +1091,14 @@ function buildOrderMessage(order) {
   lines.push(s.title || s.cafeName);
   lines.push("");
   lines.push("Nama: " + (order.name || ""));
-  lines.push("Telefon: " + (order.phone || ""));
+  let phoneVal = order.phone || "";
+  if (!phoneVal) {
+    try {
+      const phoneEl = document.getElementById("custPhone");
+      if (phoneEl) phoneVal = (phoneEl.value || "").trim();
+    } catch (e) {}
+  }
+  lines.push("Telefon: " + phoneVal);
   lines.push("Jenis: " + (order.type === "delivery" ? "Hantar ke alamat" : order.type === "pickup" ? "Ambil sendiri" : (order.type || "")));
   if (order.type === "delivery") {
     const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
