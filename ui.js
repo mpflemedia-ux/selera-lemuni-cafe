@@ -403,7 +403,7 @@ const I18N = {
     colUnit: "Unit",
     colTotal: "Jumlah",
     roadDistance: "Jarak jalan",
-    estimateDistance: "Anggaran (lurus × 1.3)",
+    estimateDistance: "Anggaran jarak",
     now: "Sekarang",
     loadingOrder: "Membaca pesanan…",
     enterTrackCode: "Sila buka link jejak yang dihantar oleh kafe, atau masukkan kod pesanan.",
@@ -947,11 +947,12 @@ function hoursHeroHtml(s) {
   if (loc) parts.push('<p class="hh-loc">' + esc(loc) + "</p>");
   return parts.join("");
 }
-function itemDisplayName(item) {
-  if (!item) return "";
+function itemDisplayName(itemOrLine) {
+  if (!itemOrLine) return "";
+  const item = (typeof catalogItemForLine === "function") ? (catalogItemForLine(itemOrLine) || itemOrLine) : itemOrLine;
   const en = typeof getLang === "function" && getLang() === "en";
   if (en && item.nameEn) return item.nameEn;
-  return item.name || "";
+  return item.name || itemOrLine.name || "";
 }
 function itemDisplayDesc(item) {
   if (!item) return "";
@@ -1458,7 +1459,7 @@ function receiptPaperHtml(order) {
           : ((typeof optsText === "function") ? optsText(l.opts, typeof menuById === "function" ? menuById(l.id) : null) : "");
         const unit = l.price != null ? l.price : l.unit_price;
         const tot = typeof lineTotal === "function" ? lineTotal(l) : (Number(unit) || 0) * (Number(l.qty) || 1);
-        return { menu: l.name || "", sub: extra, qty: l.qty, unit: unit, total: tot };
+        return { menu: (typeof itemDisplayName === "function" ? itemDisplayName(l) : (l.name || "")), sub: extra, qty: l.qty, unit: unit, total: tot };
       });
   const rows = foodLines.map((l) =>
     "<tr><td>" + escapeHtml(String(l.menu)) + (l.sub ? '<div class="r-opt">' + escapeHtml(l.sub) + "</div>" : "") +
@@ -1523,7 +1524,7 @@ function deliveryOrderHtml(order) {
         const extra = (typeof itemOptsAndNoteText === "function")
           ? itemOptsAndNoteText(l)
           : ((typeof optsText === "function") ? optsText(l.opts, typeof menuById === "function" ? menuById(l.id) : null) : "");
-        return { menu: l.name || "", sub: extra, qty: l.qty };
+        return { menu: (typeof itemDisplayName === "function" ? itemDisplayName(l) : (l.name || "")), sub: extra, qty: l.qty };
       });
   const rows = foodLines.map((l) =>
     "<tr><td>" + escapeHtml(String(l.menu)) + (l.sub ? '<div class="do-opt">' + escapeHtml(l.sub) + "</div>" : "") +

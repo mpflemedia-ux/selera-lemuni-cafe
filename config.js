@@ -323,29 +323,54 @@ function statusMeta(id) {
   return { id: row.id, emoji: row.emoji, label: (label && label !== ("st_" + canon)) ? label : row.label };
 }
 
-function includedSides(item) {
+function includedSides(item, lang) {
   if (!item) return "";
   if (item.category === "lauk") return "";
   /* Sets already list the chosen vegetable in opts.sayur, so only append the fruit. */
   if (item.hasSayur || item.category === "grill" || item.category === "set") {
-    return (typeof t === "function") ? t("includedFruit") : "Buah oren";
+    const useEn = lang === "en" || (lang == null && typeof getLang === "function" && getLang() === "en");
+    if (useEn) return (typeof t === "function") ? t("includedFruit") : "Orange";
+    return "Buah oren";
   }
   return "";
 }
 
-function optsText(opts, item) {
-  if (!opts) return item ? includedSides(item) : "";
+function optsText(opts, item, lang) {
+  if (!opts) return item ? includedSides(item, lang) : "";
   if (typeof opts === "string") {
     const base = opts.trim();
-    const extra = item ? includedSides(item) : "";
+    const extra = item ? includedSides(item, lang) : "";
     if (!base) return extra;
-    if (extra && base.toLowerCase().indexOf("buah") === -1) return base + ", " + extra;
+    if (extra && base.toLowerCase().indexOf("buah") === -1 && base.toLowerCase().indexOf("orange") === -1) return base + ", " + extra;
     return base;
   }
   const parts = [opts.nb, opts.cook, opts.sayur].filter(Boolean);
-  const extra = item ? includedSides(item) : "";
+  const extra = item ? includedSides(item, lang) : "";
   if (extra) parts.push(extra);
   return parts.join(", ");
+}
+
+function catalogItemForLine(line) {
+  if (!line) return null;
+  if (line.category && (line.nameEn != null || line.hasNB != null || line.hasSayur != null) && !line.qty) return line;
+  let item = null;
+  if (typeof menuById === "function" && line.id != null) item = menuById(line.id);
+  if (!item && line.code && typeof slcMenuIdFromCode === "function" && typeof menuById === "function") {
+    item = menuById(slcMenuIdFromCode(line.code));
+  }
+  if (!item && line.code) {
+    const menu = (typeof S === "function" ? S().menu : null) || (typeof CONFIG !== "undefined" ? CONFIG.menu : []) || [];
+    item = menu.find((m) => m.code === line.code) || null;
+  }
+  return item || null;
+}
+
+function itemNameBm(line) {
+  const item = catalogItemForLine(line);
+  if (item && item.name) return item.name;
+  if (line && line.nameBm) return line.nameBm;
+  if (line && line.name) return line.name;
+  return "Menu";
 }
 
 function itemNoteText(line) {
@@ -353,7 +378,7 @@ function itemNoteText(line) {
 }
 
 function itemOptsAndNoteText(line) {
-  const item = (typeof menuById === "function") ? menuById(line && line.id) : null;
+  const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(line) : ((typeof menuById === "function") ? menuById(line && line.id) : null);
   const opts = (typeof optsText === "function") ? optsText(line && line.opts, item) : "";
   const note = itemNoteText(line);
   const bits = [];
@@ -363,7 +388,7 @@ function itemOptsAndNoteText(line) {
 }
 
 function itemSubHtml(line) {
-  const item = (typeof menuById === "function") ? menuById(line && line.id) : null;
+  const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(line) : ((typeof menuById === "function") ? menuById(line && line.id) : null);
   const opts = (typeof optsText === "function") ? optsText(line && line.opts, item) : "";
   const note = itemNoteText(line);
   let html = "";
@@ -749,10 +774,10 @@ function buildOrderMessage(order) {
   lines.push("");
   lines.push("----------------");
   (order.items || []).forEach((l) => {
-    const item = menuById(l.id);
-    const name = l.name || (item ? item.name : "Item");
+    const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : menuById(l.id);
+    const name = (typeof itemNameBm === "function") ? itemNameBm(l) : ((item && item.name) || l.name || "Menu");
     lines.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
-    const ot = optsText(l.opts, item || { hasSayur: false });
+    const ot = optsText(l.opts, item || { hasSayur: false }, "ms");
     if (ot) lines.push("  " + ot);
     const note = (l.note || "").trim();
     if (note) lines.push("  Nota: " + note);
@@ -769,7 +794,6 @@ function buildOrderMessage(order) {
   const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
   if (nPending || proofs.length) {
     lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar).");
-    lines.push("Fail tidak boleh dilampirkan melalui pautan WhatsApp ini. Sila hantar gambar slip dalam chat ini juga, sebagai sandaran.");
   } else {
     lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
   }
@@ -1094,10 +1118,10 @@ function buildOrderMessage(order) {
     lines.push("• Pesanan berhari × " + n + " — " + money(foodTotal(order)));
   } else {
     (order.items || []).forEach((l) => {
-      const item = menuById(l.id);
-      const name = l.name || (item ? item.name : "Item");
+      const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : menuById(l.id);
+      const name = (typeof itemNameBm === "function") ? itemNameBm(l) : ((item && item.name) || l.name || "Menu");
       lines.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
-      const ot = optsText(l.opts, item || { hasSayur: false });
+      const ot = optsText(l.opts, item || { hasSayur: false }, "ms");
       if (ot) lines.push("  " + ot);
       const note = (l.note || "").trim();
       if (note) lines.push("  Nota: " + note);
@@ -1107,7 +1131,7 @@ function buildOrderMessage(order) {
   if (order.type === "delivery") {
     const lala = lalamoveTotal(order);
     if (lala > 0 || (order.distanceKm != null && order.distanceKm !== "")) {
-      const src = order.distanceSource === "osrm" ? "Jarak jalan" : (order.distanceSource === "haversine" ? "Anggaran (lurus × 1.3)" : "");
+      const src = order.distanceSource === "osrm" ? "Jarak jalan" : (order.distanceSource === "haversine" ? "anggaran jarak" : "");
       const km = formatDistanceKm(order.distanceKm != null ? order.distanceKm : order.distance_km);
       const feeLbl = km ? ("Caj hantar (" + km + ")") : "Caj hantar";
       lines.push("• " + feeLbl + " — " + money(lala) + (src ? " (" + src + ")" : ""));
@@ -1127,7 +1151,6 @@ function buildOrderMessage(order) {
   const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
   if (nPending || proofs.length) {
     lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar).");
-    lines.push("Fail tidak boleh dilampirkan melalui pautan WhatsApp ini. Sila hantar gambar slip dalam chat ini juga, sebagai sandaran.");
   } else {
     lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
   }
