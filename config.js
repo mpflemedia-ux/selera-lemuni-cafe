@@ -98,15 +98,16 @@ const CONFIG = {
     customers: "selera-lemuni-customers"
   },
 
-  /* Perkhidmatan makan tengahari sahaja (9:00–1:00). Operating hours text is separate. */
+  /* One lunch window (10:00 am – 1:00 pm). Customers see a note, not a picker. */
   slots: [
+    { id: "1013", label: "10:00 am – 1:00 pm" }
+  ],
+  /* Retired bookable slots kept so existing orders still render a label. */
+  retiredSlots: [
+    { id: "0910", label: "9:00 – 10:00 pagi" },
     { id: "1011", label: "10:00 – 11:00 pagi" },
     { id: "1112", label: "11:00 pagi – 12:00 tengahari" },
     { id: "1213", label: "12:00 – 1:00 petang" }
-  ],
-  /* Retired bookable slots kept so existing orders (e.g. 9:00–10:00) still render a label. */
-  retiredSlots: [
-    { id: "0910", label: "9:00 – 10:00 pagi" }
   ],
 
   orderTypes: [
@@ -245,14 +246,28 @@ function retiredSlotIds() {
   return ids;
 }
 
+function defaultOrderSlotId() {
+  const slots = (typeof bookableSlots === "function") ? bookableSlots() : [];
+  if (slots.length && slots[0].id) return slots[0].id;
+  return "1013";
+}
+
 function bookableSlots() {
   const retired = retiredSlotIds();
-  let list = [];
-  try {
-    if (typeof S === "function" && S() && Array.isArray(S().slots) && S().slots.length) list = S().slots;
-  } catch (e) {}
-  if (!list.length && typeof CONFIG !== "undefined") list = CONFIG.slots || [];
-  return (list || []).filter((s) => s && s.id && !retired[s.id]);
+  const seen = {};
+  const out = [];
+  const push = (arr) => {
+    (arr || []).forEach((s) => {
+      if (!s || !s.id || retired[s.id] || seen[s.id]) return;
+      seen[s.id] = true;
+      out.push(s);
+    });
+  };
+  /* Prefer the current CONFIG window so stale slc_settings.slots (old hourly
+     picks) cannot hide the fixed 10:00 am – 1:00 pm slot. */
+  if (typeof CONFIG !== "undefined") push(CONFIG.slots);
+  try { if (typeof S === "function") push(S().slots); } catch (e) {}
+  return out;
 }
 
 function allKnownSlots() {
@@ -712,7 +727,7 @@ function buildOrderMessage(order) {
       const tarikh = daysMs[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
       lines.push("Tarikh: " + tarikh + " (" + order.date + ")");
     }
-  if (slot) lines.push("Waktu: " + slot.label);
+  if (slot) lines.push("Waktu: " + ((typeof slotLabel === "function") ? slotLabel(slot) : slot.label));
   lines.push("");
   lines.push("----------------");
   (order.items || []).forEach((l) => {
@@ -1050,7 +1065,7 @@ function buildOrderMessage(order) {
       const tarikh = daysMs[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
       lines.push("Tarikh: " + tarikh + " (" + order.date + ")");
     }
-    if (slot) lines.push("Waktu: " + slot.label);
+    if (slot) lines.push("Waktu: " + ((typeof slotLabel === "function") ? slotLabel(slot) : slot.label));
   }
   lines.push("");
   lines.push("----------------");

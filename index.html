@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=50" />
+  <link rel="stylesheet" href="styles.css?v=51" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
 </head>
 <body>
@@ -126,8 +126,9 @@
           <p class="hint" id="mapStatus"></p>
         </div>
         <div id="slotWrap">
-          <label for="orderSlot" id="lblSlot"></label>
-          <select class="field" id="orderSlot"></select>
+          <div id="lblSlot" class="slot-label"></div>
+          <input type="hidden" id="orderSlot" value="1013" />
+          <p class="slot-note" id="slotNote"></p>
         </div>
       </form>
       <div id="payBox"></div>
@@ -157,14 +158,14 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=50"></script>
+  <script src="config.js?v=51"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=50"></script>
-  <script src="ui.js?v=50"></script>
-  <script src="calendar.js?v=50"></script>
-  <script src="proofs.js?v=50"></script>
+  <script src="data.js?v=51"></script>
+  <script src="ui.js?v=51"></script>
+  <script src="calendar.js?v=51"></script>
+  <script src="proofs.js?v=51"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=50"></script>
+  <script src="delivery.js?v=51"></script>
   <script>
     const proofState = { items: [], onChange: function () { updateWa(); } };
     const state = {
@@ -402,7 +403,7 @@
     function currentDraft() {
       const s = S();
       const date = document.getElementById("orderDate").value;
-      const slot = (document.getElementById("orderSlot") || {}).value || "";
+      const slot = (document.getElementById("orderSlot") || {}).value || ((typeof defaultOrderSlotId === "function") ? defaultOrderSlotId() : "1013");
       if (isPackage()) {
         const days = state.pkgDates.map((d) => {
           const day = Object.assign({}, state.pkgDays[d] || { date: d, dishes: [] });
@@ -446,14 +447,7 @@
     function fillDates() {
       syncDateField();
       const slot = document.getElementById("orderSlot");
-      if (slot) {
-        const curS = slot.value;
-        const slots = (typeof bookableSlots === "function") ? bookableSlots() : (S().slots || []);
-        slot.innerHTML = slots.map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("");
-        const ids = slots.map((sl) => sl.id);
-        if (curS && ids.indexOf(curS) >= 0) slot.value = curS;
-        else if (ids.length) slot.value = ids[0];
-      }
+      if (slot) slot.value = (typeof defaultOrderSlotId === "function") ? defaultOrderSlotId() : "1013";
     }
     function openOrderCalendar() {
       const multi = isPackage();
@@ -531,6 +525,8 @@
       if (mapHint) mapHint.textContent = t("mapHint");
       if (typeof DeliveryPin !== "undefined" && DeliveryPin.renderQuickLocs) DeliveryPin.renderQuickLocs();
       document.getElementById("lblSlot").textContent = t("slot");
+      const slotNote = document.getElementById("slotNote");
+      if (slotNote) slotNote.textContent = t("slotNote");
       document.getElementById("waBtn").textContent = t("sendWa");
       document.getElementById("backMenu").textContent = t("backMenu");
       document.getElementById("cartBarGo").textContent = t("continue");
@@ -749,7 +745,7 @@
       const room = (typeof normalizeRoomValue === "function") ? normalizeRoomValue(roomRaw) : String(roomRaw).trim();
       d.room = room;
       d.address = (typeof addressWithRoom === "function") ? addressWithRoom(rawAddr, room) : rawAddr;
-      d.slot = document.getElementById("orderSlot").value;
+      d.slot = (document.getElementById("orderSlot") || {}).value || ((typeof defaultOrderSlotId === "function") ? defaultOrderSlotId() : "1013");
       const pin = (typeof DeliveryPin !== "undefined" && DeliveryPin.get()) || null;
       if (pin) {
         d.lat = pin.lat;
@@ -775,9 +771,11 @@
       }
       if (order.mode === "set") {
         if (!order.date || !isDateOrderable(order.date)) return t("pickDateFirst");
-        if (!order.slot) return t("errSlot");
+        if (!order.slot) order.slot = (typeof defaultOrderSlotId === "function") ? defaultOrderSlotId() : "1013";
         const allowed = (typeof bookableSlots === "function") ? bookableSlots() : (S().slots || []);
-        if (allowed.length && !allowed.some((s) => s.id === order.slot)) return t("errSlot");
+        const fallback = (typeof defaultOrderSlotId === "function") ? defaultOrderSlotId() : "1013";
+        const ok = (allowed.length && allowed.some((s) => s.id === order.slot)) || order.slot === fallback;
+        if (!ok) return t("errSlot");
       }
       return "";
     }
