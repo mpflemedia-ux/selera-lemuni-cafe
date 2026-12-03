@@ -747,6 +747,223 @@ function orderRoomValue(order) {
   return parseRoomFromAddress(order.address || "").room;
 }
 
+
+function buildWhatsAppUrl(phoneOrText, textMaybe) {
+  let number, text;
+  if (textMaybe === undefined) {
+    number = CONFIG.whatsappNumber;
+    text = phoneOrText;
+  } else {
+    number = String(phoneOrText).replace(/\D/g, "");
+    if (number.startsWith("0")) number = "6" + number;
+    if (!number.startsWith("60") && number.length >= 8) number = "60" + number;
+    text = textMaybe;
+  }
+  return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
+}
+
+
+
+function loadOrders() {
+  try {
+    const raw = localStorage.getItem(CONFIG.storage.orders);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveOrders(orders) {
+  localStorage.setItem(CONFIG.storage.orders, JSON.stringify(orders));
+}
+
+function customerWaTemplates(order, kind, extra) {
+  extra = extra || {};
+  const name = order.name || "pelanggan";
+  const slot = slotById(order.slot);
+  const when = [order.date ? formatDateMy(order.date) : "", slot ? slot.label : ""].filter(Boolean).join(", ");
+  if (kind === "payment") {
+    return "Assalamualaikum, " + name + ".\n\nBayaran untuk pesanan di " + CONFIG.cafeName + " telah diterima. Pesanan dimasukkan ke kalendar" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "proof_rejected") {
+    const reason = extra.reason || order.proofRejectReason || "—";
+    return "Assalamualaikum, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link jejak, atau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "ready") {
+    if (isDeliveryOnly() || order.type === "delivery") {
+      return "Assalamualaikum, " + name + ".\n\nMakanan dah siap. Rider Lalamove akan diatur sebentar lagi.\n\nTerima kasih.\nKak Nur";
+    }
+    return "Assalamualaikum, " + name + ".\n\nMakanan dah siap dan boleh diambil" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
+  }
+  if (kind === "rider") {
+    return "Assalamualaikum, " + name + ".\n\nRider Lalamove sudah dalam perjalanan menghantar pesanan.\n\nTerima kasih.\nKak Nur";
+  }
+  return "";
+}
+
+
+/* ---------- Tetapan tersimpan (owner) menggantikan nilai lalai ---------- */
+function deepMerge(base, over) {
+  if (!over || typeof over !== "object" || Array.isArray(over)) return over != null ? over : base;
+  const out = Array.isArray(base) ? base.slice() : Object.assign({}, base || {});
+  Object.keys(over).forEach((k) => {
+    if (over[k] && typeof over[k] === "object" && !Array.isArray(over[k]) && typeof out[k] === "object" && !Array.isArray(out[k])) {
+      out[k] = deepMerge(out[k], over[k]);
+    } else {
+      out[k] = over[k];
+    }
+  });
+  return out;
+}
+
+function getSettings() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {};
+  } catch (e) { saved = {}; }
+  const s = deepMerge(CONFIG, saved);
+  if (saved.menu) s.menu = saved.menu;
+  if (saved.categories) s.categories = saved.categories;
+  /* Fixed 10:00 am – 1:00 pm window. Ignore stale cached/remote hourly slots. */
+  if (CONFIG.slots && CONFIG.slots.length) s.slots = CONFIG.slots;
+  else if (saved.slots) s.slots = saved.slots;
+  if (saved.options) s.options = deepMerge(CONFIG.options, saved.options);
+  if (saved.packageProteins) s.packageProteins = saved.packageProteins;
+  return s;
+}
+
+function saveSettings(partial) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { saved = {}; }
+  const next = deepMerge(saved, partial || {});
+  localStorage.setItem(CONFIG.storage.settings, JSON.stringify(next));
+  return getSettings();
+}
+
+function S() { return getSettings(); }
+
+function menuById(id) {
+  return S().menu.find((m) => String(m.id) === String(id));
+}
+
+function cookOptionsFor(item) {
+  if (!item || !item.hasCook) return null;
+  const opt = S().options;
+  const name = (item.name || "").toLowerCase();
+  if (name.indexOf("salmon") >= 0) return opt.cookSalmon || opt.cookIkan;
+  return item.protein === "ayam" ? opt.cookAyam : opt.cookIkan;
+}
+
+function slotById(id) {
+  if (!id) return null;
+  return allKnownSlots().find((s) => s.id === id) || null;
+}
+
+function orderTypeLabel(id) {
+  if (id === "delivery") return (typeof t === "function") ? t("deliveryFull") : "Delivery (Lalamove)";
+  if (id === "pickup") return (typeof t === "function") ? t("pickupFull") : "Ambil sendiri";
+  const row = (S().orderTypes || CONFIG.orderTypes).find((x) => x.id === id);
+  return row ? row.label : id;
+}
+
+function activeMenu() {
+  return (S().menu || []).filter((m) => m.active !== false);
+}
+
+function proteinById(id) {
+  return (S().packageProteins || []).find((p) => p.id === id);
+}
+
+function shortProtein(idOrName) {
+  const p = proteinById(idOrName);
+  const n = (p ? p.name : String(idOrName || "")).toUpperCase();
+  return n.replace(/^IKAN\s+/, "");
+}
+
+function shortCook(s) {
+  s = String(s || "");
+  if (/lada hitam/i.test(s)) return "LADA HITAM";
+  return s.toUpperCase();
+}
+
+function packageDayLabel(day) {
+  if (!day || !day.date) return "";
+  const d = parseISODate(day.date);
+  const days = ["AHAD", "ISNIN", "SELASA", "RABU", "KHAMIS", "JUMAAT", "SABTU"];
+  const dishes = (day.dishes || []).map((x) => shortProtein(x.protein || x.id || x.name) + " " + shortCook(x.cook)).join(", ");
+  return days[d.getDay()] + " (" + d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear() + ") - " + dishes;
+}
+
+function dayCount(order) {
+  if (order.mode === "package") return (order.days || []).length;
+  return order.date ? 1 : 0;
+}
+
+function foodTotal(order) {
+  const s = S();
+  if (order.mode === "package") return dayCount(order) * Number(s.packagePrice || 0);
+  return cartTotal(order.items);
+}
+
+function lalamoveTotal(order) {
+  if (!order || order.type !== "delivery") return 0;
+  if (order.deliveryFee != null && order.deliveryFee !== "") return Number(order.deliveryFee) || 0;
+  return 0;
+}
+
+function orderTotal(order) {
+  return foodTotal(order) + lalamoveTotal(order);
+}
+
+function receiptNoFor(dateISO, existing) {
+  const d = dateISO ? parseISODate(dateISO) : new Date();
+  const base = String(d.getFullYear()).slice(-2) + pad2(d.getMonth() + 1) + pad2(d.getDate());
+  const used = (existing || []).map((o) => o.receiptNo).filter(Boolean);
+  if (!used.includes(base)) return base;
+  let n = 2;
+  while (used.includes(base + "-" + n)) n++;
+  return base + "-" + n;
+}
+
+function shortDateMy(iso) {
+  if (!iso) return "";
+  const d = parseISODate(iso);
+  const days = ["AHD", "ISN", "SEL", "RAB", "KHA", "JUM", "SAB"];
+  return days[d.getDay()] + " - " + pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(-2);
+}
+
+function formatDateTimeMy(iso) {
+  if (!iso) return "";
+  const p = klParts(new Date(iso));
+  return pad2(p.day) + "/" + pad2(p.month) + "/" + p.year + ", " + pad2(p.hour) + ":" + pad2(p.minute);
+}
+
+function newOrderId() {
+  const a = new Uint8Array(8);
+  try {
+    if (crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+    else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  } catch (e) {
+    for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  }
+  return "sl_" + Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function trackUrl(orderOrId) {
+  const s = S();
+  let base = (s.publicBaseUrl || "").replace(/\/+$/, "");
+  if (!base && typeof location !== "undefined") {
+    base = location.origin + location.pathname.replace(/[^/]+$/, "");
+    base = base.replace(/\/+$/, "");
+  }
+  const id = orderOrId && typeof orderOrId === "object"
+    ? (orderOrId.trackingToken || orderOrId.id)
+    : orderOrId;
+  return base + "/track.html?id=" + encodeURIComponent(id || "");
+}
+
+/* redefine buildOrderMessage to support package */
 function buildOrderMessage(order) {
   const s = S();
   const slot = slotById(order.slot);
