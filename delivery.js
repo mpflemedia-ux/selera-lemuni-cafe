@@ -369,10 +369,8 @@
   function renderQuickLocs() {
     const wrap = $("quickLocWrap");
     const row = $("quickLocRow");
-    const lab = $("quickLocLabel");
     const hint = $("addrWardHint");
     const list = (typeof quickLocations === "function") ? quickLocations() : [];
-    if (lab) lab.textContent = (typeof t === "function") ? t("quickLocLabel") : "Lokasi pantas";
     if (hint) { hint.textContent = ""; hint.hidden = true; }
     if (!wrap || !row) { syncRoomUi(); return; }
     if (!list.length) { wrap.hidden = true; row.innerHTML = ""; syncRoomUi(); return; }
