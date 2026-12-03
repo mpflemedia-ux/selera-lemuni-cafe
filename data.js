@@ -316,6 +316,7 @@ const DataAPI = {
       slot: (typeof canonicalOrderSlot === "function" ? canonicalOrderSlot(order.slot) : (order.slot || "1013")),
       date: order.date || "",
       notes: order.notes || "",
+      owner_manual: !!order.owner_manual,
       lat: order.lat,
       lng: order.lng,
       distance_km: order.distanceKm,
