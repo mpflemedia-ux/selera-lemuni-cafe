@@ -81,7 +81,12 @@ const I18N = {
     today: "Hari ini",
     tomorrow: "Esok",
     later: "Akan datang",
-    completedPast: "Selesai / Lepas",
+    completedPast: "Selesai (7 Hari Lepas)",
+    grpOverdue: "Lewat — Tandakan Siap Atau Selesai",
+    grpToday: "Hari Ini",
+    grpTomorrow: "Esok",
+    grpLater: "Akan Datang",
+    grpCompleted: "Selesai (7 Hari Lepas)",
     unpaid: "Belum bayar",
     needPaidBeforeShip: "Bayaran belum disahkan. Tidak boleh tandakan Dalam Perjalanan atau Selesai.",
     paid: "Lunas",
@@ -517,7 +522,12 @@ const I18N = {
     today: "Today",
     tomorrow: "Tomorrow",
     later: "Upcoming",
-    completedPast: "Completed / Past",
+    completedPast: "Completed (Last 7 Days)",
+    grpOverdue: "Overdue — Mark Ready Or Done",
+    grpToday: "Today",
+    grpTomorrow: "Tomorrow",
+    grpLater: "Upcoming",
+    grpCompleted: "Completed (Last 7 Days)",
     unpaid: "Unpaid",
     needPaidBeforeShip: "Payment is not confirmed. You cannot mark this order as On the way or Done.",
     paid: "Paid",
@@ -883,7 +893,13 @@ function setLang(lang) {
 }
 function t(key, vars) {
   const lang = getLang();
-  let s = (I18N[lang] && I18N[lang][key]) || I18N.ms[key] || key;
+  let s = (I18N[lang] && I18N[lang][key]);
+  if (s == null) {
+    s = (I18N.ms && I18N.ms[key]);
+    if (s == null && lang !== "ms") s = (I18N.en && I18N.en[key]);
+    if (s == null) { console.warn("i18n missing key:", key, "lang:", lang); s = ""; }
+  }
+  s = String(s);
   if (vars && typeof vars === "object") {
     s = String(s).replace(/\{(\w+)\}/g, function (_, k) {
       return vars[k] != null ? String(vars[k]) : "";
