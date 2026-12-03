@@ -465,11 +465,14 @@
       const tdy = todayISO();
       const ds = orderDates(o);
       const done = o.status === "done";
-      if (!done && ds.some((d) => d < tdy)) return "overdue";
+      const past = ds.some((d) => d < tdy);
+      if (done && past) return "completed";
+      if (!done && past) return "overdue";
       if (ds.indexOf(tdy) >= 0) return "today";
       const tom = addDaysISO(tdy, 1);
       if (ds.indexOf(tom) >= 0) return "tomorrow";
-      return "later";
+      if (!done) return "later";
+      return "completed";
     }
     function dateBadge(iso, kind) {
       if (!iso) return '<div class="date-badge">—</div>';
@@ -681,12 +684,17 @@
         { id: "overdue", title: t("overdue") + " — " + t("ordersMarkReady"), kind: "overdue" },
         { id: "today", title: t("today") + " · " + formatDateMy(todayISO()), kind: "today" },
         { id: "tomorrow", title: t("tomorrow"), kind: "" },
-        { id: "later", title: t("later"), kind: "" }
+        { id: "later", title: t("later"), kind: "" },
+        { id: "completed", title: t("completedPast"), kind: "" }
       ];
       let html = "";
       groups.forEach((g) => {
-        const rows = list.filter((o) => bucket(o) === g.id);
-        if (!rows.length && g.id === "later") return;
+        let rows = list.filter((o) => bucket(o) === g.id);
+        if (g.id === "completed") {
+          const cutoff = addDaysISO(todayISO(), -7);
+          rows = rows.filter((o) => orderDates(o).some((d) => d >= cutoff)).slice(0, 20);
+        }
+        if (!rows.length && (g.id === "later" || g.id === "completed")) return;
         html += '<div class="group-h">' + g.title + (rows.length ? '<span class="count">' + rows.length + "</span>" : "") + "</div>";
         html += rows.length ? rows.map((o) => orderCard(o, g.kind)).join("") : '<p class="hint" style="padding:0 16px">—</p>';
       });
