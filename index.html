@@ -69,6 +69,7 @@
               <span class="date-field-text" id="orderDateText">Pilih tarikh</span>
             </button>
             <input type="hidden" id="orderDate" value="" />
+            <p class="hint cutoff-hint" id="cutoffHint" hidden></p>
           </div>
           <div class="seg hidden" id="typeSeg">
             <button type="button" data-type="pickup" id="btnPickup"></button>
@@ -101,7 +102,8 @@
       <div class="sec-h" id="sumLabel" style="padding-left:0"></div>
       <div class="card" id="confirmSummary"></div>
       <form class="card" id="confirmForm" novalidate style="margin-top:12px">
-        <h3 id="custInfoLabel" style="margin-bottom:4px"></h3>
+        <div class="cust-head"><h3 id="custInfoLabel" style="margin-bottom:4px"></h3>
+          <button type="button" class="btn-ghost cust-clear" id="clearCust" hidden></button></div>
         <label for="custName" id="lblName"></label>
         <input class="field" id="custName" required placeholder="" autocomplete="name" />
         <label for="custPhone" id="lblPhone"></label>
@@ -202,25 +204,55 @@
       const name = document.getElementById("custName");
       const phone = document.getElementById("custPhone");
       if (name && !name.value && c.name) name.value = c.name;
-      if (phone && !phone.value && c.phone) phone.value = c.phone;
+      if (phone && !phone.value && c.phone) phone.value = (typeof displayMyPhone === "function") ? displayMyPhone(c.phone) : c.phone;
       /* Older saves only hold the free-text address; those customers fill the new fields once. */
       if (c.addressParts && typeof AddrForm !== "undefined" && document.getElementById("cAddrForm")) {
         const cur = AddrForm.read("c").parts;
         if (!cur.no && !cur.jalan && !cur.taman && !cur.poskod) {
           AddrForm.fill("c", c.addressParts);
+          /* Same as tapping the quick-location button: marks it, shows room/ward, fixed fee applies. */
           AddrForm.syncQuick("c");
+          const wrap = document.getElementById("cAddrRoomWrap");
+          if (c.room && wrap && !wrap.hidden) AddrForm.fill("c", {}, c.room);
+          if (document.getElementById("confirmSummary") && !document.getElementById("view-confirm").classList.contains("hidden")) {
+            try { renderConfirm(); } catch (e) {}
+          }
         }
       }
+      syncClearCust(c);
       return c;
+    }
+    function syncClearCust(c) {
+      const b = document.getElementById("clearCust");
+      if (!b) return;
+      c = c || readJsonKey(CUSTOMER_KEY) || {};
+      b.textContent = t("clearDetails");
+      b.hidden = !(c.name || c.phone || c.addressParts);
+    }
+    document.addEventListener("click", (e) => {
+      if (e.target.closest && e.target.closest("#clearCust")) clearCustomerDetails();
+    });
+    function clearCustomerDetails() {
+      try { localStorage.removeItem(CUSTOMER_KEY); } catch (e) {}
+      ["custName", "custPhone"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
+      if (typeof AddrForm !== "undefined" && document.getElementById("cAddrForm")) {
+        AddrForm.fill("c", { no: "", jalan: "", taman: "", poskod: "", bandar: "Sungai Petani", negeri: "Kedah", nota: "" }, "");
+        AddrForm.syncQuick("c");
+      }
+      syncClearCust({});
+      try { renderConfirm(); } catch (e) {}
     }
     function saveCustomerDetails(order) {
       const addr = cleanAddressForSave(order && order.address);
       const prev = readJsonKey(CUSTOMER_KEY) || {};
+      /* Saved on this device only (never sent to the server). */
       writeJsonKey(CUSTOMER_KEY, {
         name: (order && order.name) || prev.name || "",
         phone: (order && order.phone) || prev.phone || "",
         address: addr || prev.address || "",
-        addressParts: (order && order.addressParts) || prev.addressParts || null
+        addressParts: (order && order.addressParts) || prev.addressParts || null,
+        room: (order && order.room) || "",
+        quickLocId: (order && order.quickLocId) || ""
       });
     }
     function orderFingerprint(order) {
@@ -416,6 +448,13 @@
         const v = hidden.value;
         text.textContent = v && isDateOrderable(v) ? formatDateMy(v) : datePlaceholder();
         if (v && !isDateOrderable(v)) hidden.value = "";
+      }
+      /* B8: after the cut-off, tomorrow is closed (isDateOrderable) — say so under the date field. */
+      const cutHint = document.getElementById("cutoffHint");
+      if (cutHint) {
+        const closed = (typeof tomorrowClosedByCutoff === "function") && tomorrowClosedByCutoff();
+        cutHint.hidden = !closed;
+        cutHint.textContent = closed ? t("cutoffClosedHint", { time: cutoffTimeLabel() }) : "";
       }
       if (btn && typeof icon === "function") {
         const label = text.textContent;
@@ -700,7 +739,8 @@
     function gatherOrder() {
       const d = currentDraft();
       d.name = document.getElementById("custName").value.trim();
-      d.phone = document.getElementById("custPhone").value.trim();
+      const phoneRaw = document.getElementById("custPhone").value.trim();
+      d.phone = (typeof normalizeMyPhone === "function" && normalizeMyPhone(phoneRaw)) || phoneRaw;
       const addr = (document.getElementById("cAddrForm") && typeof AddrForm !== "undefined") ? AddrForm.read("c") : null;
       d.room = addr ? addr.room : "";
       d.address = addr ? addr.address : "";
@@ -723,7 +763,7 @@
       } else if (!order.items.length) return t("errCart");
       if (!skipCust) {
         if (!order.name) return t("errName");
-        if (order.phone.replace(/\D/g, "").length < 8) return t("errPhone");
+        if (!normalizeMyPhone(order.phone)) return t("errPhoneMy");
         if (order.type === "delivery" && order.addressError) return order.addressError;
         if (order.type === "delivery" && !order.address) return t("errAddress");
       }

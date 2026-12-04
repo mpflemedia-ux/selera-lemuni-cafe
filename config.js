@@ -78,8 +78,10 @@ const CONFIG = {
   blockedDates: [],
   /* How far ahead a customer may book, in days from today. */
   maxAdvanceDays: 28,
-  /* Order cutoff hour in Asia/Kuala_Lumpur on the day before delivery. Overridable via slc_settings. */
-  cutoffHour: 18,
+  /* Order cutoff (Asia/Kuala_Lumpur) on the day before delivery. Overridable in Tetapan:
+     cutoffTime "HH:MM"; cutoffHour is kept as the whole hour for older readers. */
+  cutoffTime: "20:00",
+  cutoffHour: 20,
   /* 'delivery' = Lalamove only. Set to 'pickup_and_delivery' to show Ambil again. */
   fulfilment: "delivery",
   logo: "logo.png",
@@ -655,13 +657,48 @@ function moneyInParts(payRows) {
   return { food: food, fee: fee, received: received };
 }
 
-/* Tutup Sabtu & Ahad. Order sehari awal. Selepas 6.00 malam, esok juga ditutup. */
+/* Tutup Sabtu & Ahad. Order sehari awal. Selepas waktu tutup (default 8.00 malam), esok juga ditutup. */
+function parseCutoffTime(v) {
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(v == null ? "" : v).trim());
+  if (!m) return null;
+  const h = Number(m[1]), mi = Number(m[2]);
+  if (h > 23 || mi > 59) return null;
+  return h * 60 + mi;
+}
+/* Minutes after midnight. Saved cutoffTime wins, then a saved cutoffHour, then CONFIG (20:00). */
+function cutoffMinutes() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { saved = {}; }
+  const t1 = parseCutoffTime(saved.cutoffTime);
+  if (t1 != null) return t1;
+  if (saved.cutoffHour != null && saved.cutoffHour !== "" && isFinite(Number(saved.cutoffHour))) {
+    return Math.min(23, Math.max(0, Math.floor(Number(saved.cutoffHour)))) * 60;
+  }
+  const t2 = parseCutoffTime(CONFIG.cutoffTime);
+  return t2 != null ? t2 : 20 * 60;
+}
+function cutoffTimeValue() {
+  const m = cutoffMinutes();
+  return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+}
+/* "8.00 malam" / "8.00 pm" */
+function cutoffTimeLabel(lang) {
+  const m = cutoffMinutes(), h = Math.floor(m / 60), mm = String(m % 60).padStart(2, "0");
+  const h12 = (h % 12) || 12;
+  if ((lang || ((typeof getLang === "function") ? getLang() : "ms")) === "en") return h12 + "." + mm + " " + (h < 12 ? "am" : "pm");
+  const part = h < 12 ? "pagi" : (h < 14 ? "tengah hari" : (h < 19 ? "petang" : "malam"));
+  return h12 + "." + mm + " " + part;
+}
+/* True when tomorrow would be orderable except that today's cut-off has passed. */
+function tomorrowClosedByCutoff(now) {
+  now = now || new Date();
+  const tom = addDaysISO(todayISO(now), 1);
+  if (isClosedDay(tom) || isBlockedDate(tom)) return false;
+  return now >= lunchCutoff(tom);
+}
+/* Whole hour for readers that only know cutoffHour (rounded up, so they are never stricter). */
 function cutoffHour() {
-  const s = typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {});
-  const raw = (s && s.cutoffHour != null) ? s.cutoffHour : (typeof CONFIG !== "undefined" ? CONFIG.cutoffHour : 18);
-  const n = Number(raw);
-  if (!Number.isFinite(n)) return 18;
-  return Math.min(23, Math.max(0, Math.floor(n)));
+  return Math.min(23, Math.ceil(cutoffMinutes() / 60));
 }
 
 function lunchCutoff(iso) {
@@ -670,7 +707,8 @@ function lunchCutoff(iso) {
   /* cutoffHour (default 18) Asia/Kuala_Lumpur on the calendar day before the order date (KL is UTC+8, no DST). */
   const prev = new Date(Date.UTC(y, m - 1, d));
   prev.setUTCDate(prev.getUTCDate() - 1);
-  return new Date(Date.UTC(prev.getUTCFullYear(), prev.getUTCMonth(), prev.getUTCDate(), cutoffHour(), 0, 0, 0) - 8 * 3600 * 1000);
+  const mins = cutoffMinutes();
+  return new Date(Date.UTC(prev.getUTCFullYear(), prev.getUTCMonth(), prev.getUTCDate(), Math.floor(mins / 60), mins % 60, 0, 0) - 8 * 3600 * 1000);
 }
 
 function isSunday(iso) {
@@ -1131,87 +1169,6 @@ function trackUrl(orderOrId) {
   return base + "/track.html?id=" + encodeURIComponent(id || "");
 }
 
-/* redefine buildOrderMessage to support package */
-function buildOrderMessage(order) {
-  const s = S();
-  const slot = slotById(order.slot);
-  const lines = [];
-  lines.push("*Pesanan baru*");
-  lines.push(s.title || s.cafeName);
-  lines.push("");
-  lines.push("Nama: " + (order.name || ""));
-  let phoneVal = order.phone || "";
-  if (!phoneVal) {
-    try {
-      const phoneEl = document.getElementById("custPhone");
-      if (phoneEl) phoneVal = (phoneEl.value || "").trim();
-    } catch (e) {}
-  }
-  lines.push("Telefon: " + phoneVal);
-  lines.push("Jenis: " + (order.type === "delivery" ? "Hantar ke alamat" : order.type === "pickup" ? "Ambil sendiri" : (order.type || "")));
-  if (order.type === "delivery") {
-    const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
-    const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
-    lines.push("Alamat: " + (split.address || order.address || ""));
-    if (room) lines.push("Bilik: " + room);
-  }
-  if (order.mode === "package") {
-    lines.push("Mod: Pesanan berhari (" + dayCount(order) + " hari × " + money(s.packagePrice) + ")");
-    (order.days || []).forEach((day) => lines.push("• " + packageDayLabel(day)));
-  } else {
-    if (order.date) {
-      const dt = parseISODate(order.date);
-      const daysMs = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
-      const tarikh = daysMs[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
-      lines.push("Tarikh: " + tarikh + " (" + order.date + ")");
-    }
-    if (slot) lines.push("Waktu: " + ((typeof slotLabel === "function") ? slotLabel(slot) : slot.label));
-  }
-  lines.push("");
-  lines.push("----------------");
-  if (order.mode === "package") {
-    const n = dayCount(order);
-    lines.push("• Pesanan berhari × " + n + " — " + money(foodTotal(order)));
-  } else {
-    (order.items || []).forEach((l) => {
-      const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : menuById(l.id);
-      const name = (typeof itemNameBm === "function") ? itemNameBm(l) : ((item && item.name) || l.name || "Menu");
-      lines.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
-      const ot = optsText(l.opts, item || { hasSayur: false }, "ms");
-      if (ot) lines.push("  " + ot);
-      const note = (l.note || "").trim();
-      if (note) lines.push("  Nota: " + note);
-    });
-  }
-  lines.push("• Makanan — " + money(foodTotal(order)));
-  if (order.type === "delivery") {
-    const lala = lalamoveTotal(order);
-    if (lala > 0 || (order.distanceKm != null && order.distanceKm !== "")) {
-      const src = order.distanceSource === "osrm" ? "Jarak jalan" : (order.distanceSource === "haversine" ? "anggaran jarak" : "");
-      const km = formatDistanceKm(order.distanceKm != null ? order.distanceKm : order.distance_km);
-      const feeLbl = km ? ("Caj hantar (" + km + ")") : "Caj hantar";
-      lines.push("• " + feeLbl + " — " + money(lala) + (src ? " (" + src + ")" : ""));
-    } else {
-      lines.push("• Caj hantar — pin lokasi untuk kira");
-    }
-  }
-  lines.push("----------------");
-  lines.push("");
-  lines.push("*Jumlah: " + money(orderTotal(order)) + "*");
-  lines.push("");
-  lines.push("Bayaran: pindahan Maybank / DuitNow");
-  lines.push(s.payment.bank + " " + s.payment.accountNo);
-  lines.push(s.payment.accountName + " (" + s.payment.regNo + ")");
-  lines.push("");
-  const proofs = order.proofs || [];
-  const nPending = proofs.filter((p) => !p.status || p.status === "pending").length;
-  if (nPending || proofs.length) {
-    lines.push("Bukti bayaran: " + (nPending || proofs.length) + " fail telah dimuat naik dalam app (Bukti dihantar).");
-  } else {
-    lines.push("Sila hantar slip / resit bayaran dalam chat ini, atau muat naik bukti dalam app (skrin bayaran / link jejak).");
-  }
-  return lines.join("\n");
-}
 
 
 
@@ -1304,6 +1261,24 @@ function cookListFor(iso, orders) {
     orders: list.length,
     items: Object.keys(rows).map((k) => rows[k]).sort((a, b) => b.qty - a.qty || String(a.name).localeCompare(String(b.name)))
   };
+}
+
+/* Malaysian mobile: 01X-XXXXXXX or 011-XXXXXXXX, with/without dash or space, or 60… / +60….
+   Returns 60XXXXXXXXX, or "" when invalid. */
+function normalizeMyPhone(raw) {
+  let d = String(raw == null ? "" : raw).trim().replace(/[\s\-().]/g, "");
+  if (d.charAt(0) === "+") d = d.slice(1);
+  if (!/^\d+$/.test(d)) return "";
+  if (d.indexOf("60") === 0) d = "0" + d.slice(2);
+  if (/^011\d{8}$/.test(d) || /^01[02-9]\d{7}$/.test(d)) return "6" + d;
+  return "";
+}
+/* 60123456789 -> 012-3456789 (for form refill); other input unchanged. */
+function displayMyPhone(v) {
+  const n = normalizeMyPhone(v);
+  if (!n) return String(v == null ? "" : v);
+  const d = "0" + n.slice(2);
+  return d.slice(0, 3) + "-" + d.slice(3);
 }
 
 function quickLocFixedFeeValue(v) {

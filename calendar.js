@@ -113,7 +113,10 @@
       done.hidden = false;
       done.textContent = t("done");
     } else {
-      foot.hidden = true;
+      /* B8: tell the customer why tomorrow is greyed out after the cut-off. */
+      const cutClosed = typeof tomorrowClosedByCutoff === "function" && tomorrowClosedByCutoff();
+      foot.hidden = !cutClosed;
+      foot.textContent = cutClosed ? t("cutoffClosedHint", { time: cutoffTimeLabel() }) : "";
       done.hidden = false;
       done.textContent = t("close");
     }

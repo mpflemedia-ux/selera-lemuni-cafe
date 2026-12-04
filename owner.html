@@ -932,7 +932,7 @@
         '<div class="list-head"><h2>' + t("newOrder") + "</h2></div>" +
         '<form class="card" id="manualForm">' +
         "<label>" + t("name") + '</label><input class="field" id="mName" required />' +
-        "<label>" + t("phone") + '</label><input class="field" id="mPhone" required />' +
+        "<label>" + t("phone") + '</label><input class="field" id="mPhone" type="tel" placeholder="012-3456789" required />' +
         (isDeliveryOnly()
           ? "<input type='hidden' id='mType' value='delivery' />"
           : "<label>" + t("orderType") + "</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery' selected>" + t("deliveryFull") + "</option></select>") +
@@ -977,10 +977,10 @@
       if (order.type === "delivery" && (order.deliveryFee == null || order.deliveryFee === "")) {
         order.deliveryFee = Number(S().defaultDeliveryFee || 0);
       }
-      /* Owner-entered orders have no map pin: fall back to the cafe location (distance 0). */
+      /* Owner-entered orders have no map pin: fall back to the cafe location; no real distance -> null. */
       if ((order.type === "delivery" || isDeliveryOnly()) && (order.lat == null || order.lng == null)) {
         const la = Number(S().cafeLat), ln = Number(S().cafeLng);
-        if (isFinite(la) && isFinite(ln) && (la || ln)) { order.lat = la; order.lng = ln; order.distanceKm = 0; order.distanceSource = "haversine"; }
+        if (isFinite(la) && isFinite(ln) && (la || ln)) { order.lat = la; order.lng = ln; order.distanceKm = null; order.distanceSource = ""; }
       }
       order.receiptNo = receiptNoFor(todayISO(), DataAPI.listOrders());
       let saved;
@@ -1380,12 +1380,14 @@
       const name = val("mName"), phone = val("mPhone");
       const typ = val("mType") || defaultOrderType();
       if (!name || !phone) { showAddErr(t("errNamePhone")); return; }
+      const phoneNorm = normalizeMyPhone(phone);
+      if (!phoneNorm) { showAddErr(t("errPhoneMy")); return; }
       const addr = (isDeliveryOnly() || typ === "delivery") ? AddrForm.read("m") : null;
       if (addr && addr.error) { showAddErr(addr.error); return; }
       if (!val("mDate")) { showAddErr(t("pickDateFirst")); return; }
       const feeRaw = val("mFee");
       saveNewOrder({
-        name: name, phone: phone, type: isDeliveryOnly() ? "delivery" : typ,
+        name: name, phone: phoneNorm, type: isDeliveryOnly() ? "delivery" : typ,
         address: addr ? addr.address : "", room: addr ? addr.room : "", addressParts: addr ? addr.parts : null,
         date: val("mDate"), slot: val("mSlot"), notes: val("mNote"),
         deliveryFee: (isDeliveryOnly() || typ === "delivery") ? Number(feeRaw || 0) : 0,
@@ -1532,7 +1534,7 @@
         '<label>' + t("fldMaxAdvance") + "</label>" +
         '<input class="field" id="maxAdvanceDays" type="number" min="7" max="90" value="' + escapeHtml(String(s.maxAdvanceDays != null ? s.maxAdvanceDays : 28)) + '" />' +
         '<label>' + t("fldCutoffHour") + "</label>" +
-        '<input class="field" id="cutoffHour" type="number" min="0" max="23" step="1" value="' + escapeHtml(String((typeof cutoffHour === "function") ? cutoffHour() : (s.cutoffHour != null ? s.cutoffHour : 18))) + '" />' +
+        '<input class="field" id="cutoffTime" type="time" step="60" value="' + escapeHtml((typeof cutoffTimeValue === "function") ? cutoffTimeValue() : "20:00") + '" />' +
         '<p class="hint">' + t("datesHint") + "</p>" +
         '<button type="button" class="btn-primary" data-save-dates style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">' + t("secPayment") + '</div><div class="card">' +
@@ -1638,10 +1640,11 @@
         if (!maxD) maxD = 28;
         if (maxD < 7) maxD = 7;
         if (maxD > 90) maxD = 90;
-        let cutH = Number(val("cutoffHour"));
-        if (!Number.isFinite(cutH)) cutH = 18;
-        cutH = Math.min(23, Math.max(0, Math.floor(cutH)));
-        saveSettings({ blockedDates: blocked, maxAdvanceDays: maxD, cutoffHour: cutH });
+        let cutM = parseCutoffTime(val("cutoffTime"));
+        if (cutM == null) cutM = 20 * 60;
+        const cutT = String(Math.floor(cutM / 60)).padStart(2, "0") + ":" + String(cutM % 60).padStart(2, "0");
+        /* cutoffHour rounded up for readers that only know whole hours (never stricter than cutoffTime). */
+        saveSettings({ blockedDates: blocked, maxAdvanceDays: maxD, cutoffTime: cutT, cutoffHour: Math.min(23, Math.ceil(cutM / 60)) });
         alert(t("savedDates"));
         showView("settings");
       }

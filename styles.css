@@ -1575,6 +1575,9 @@ img.exp-thumb { object-fit: cover; }
 .btn-submit-order.is-disabled { opacity: 0.55; }
 .addr-head { margin: 14px 0 0; }
 .fee-later-note { margin-top: 6px; }
+.cust-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cust-clear { min-height: 36px; padding: 6px 12px; font-size: 0.85rem; white-space: nowrap; }
+.cutoff-hint { margin: 6px 0 0; color: var(--maroon); font-weight: 600; }
 .quick-fees { padding: 4px 0 6px; }
 .quick-fees .chip { white-space: nowrap; min-height: 40px; }
 .last-fee-hint { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 2px 0 6px; color: var(--maroon); font-weight: 700; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }

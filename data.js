@@ -34,7 +34,7 @@ function slcApplyPublicMenu(payload) {
   const st = payload.settings;
   const merge = {};
   ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
-    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations", "quickFees"].forEach((k) => {
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "cutoffTime", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations", "quickFees"].forEach((k) => {
     if (st[k] != null) merge[k] = st[k];
   });
   /* Do not merge stale remote hourly slots; the cafe uses a fixed 10:00 am – 1:00 pm window. */
@@ -511,7 +511,8 @@ const DataAPI = {
       quickLocations: s.quickLocations || [],
       quickFees: (typeof quickFees === "function") ? quickFees() : (s.quickFees || []),
       blockedDates: s.blockedDates || [], maxAdvanceDays: s.maxAdvanceDays,
-      cutoffHour: (typeof cutoffHour === "function") ? cutoffHour() : (s.cutoffHour != null ? s.cutoffHour : 18),
+      cutoffHour: (typeof cutoffHour === "function") ? cutoffHour() : (s.cutoffHour != null ? s.cutoffHour : 20),
+      cutoffTime: (typeof cutoffTimeValue === "function") ? cutoffTimeValue() : (s.cutoffTime || "20:00"),
       fulfilment: s.fulfilment || "delivery",
       categories: s.categories,
       slots: (typeof bookableSlots === "function" && bookableSlots().length) ? bookableSlots() : (s.slots || ((typeof CONFIG !== "undefined") ? CONFIG.slots : [])),

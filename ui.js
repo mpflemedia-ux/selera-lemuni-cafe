@@ -379,8 +379,8 @@ const I18N = {
     feeHint: "Bawah jarak asas = caj asas. Kemudian +caj setiap km (dibundarkan ke atas). Pelanggan mesti pin lokasi. Had 0 tidak menyekat pesanan, hanya amaran jika diisi.",
     fldBlockedDates: "Tarikh tutup tambahan (YYYY-MM-DD, pisahkan dengan koma atau baris baru)",
     fldMaxAdvance: "Tempoh tempahan maksimum (hari dari hari ini)",
-    fldCutoffHour: "Waktu tutup order (jam, hari sebelumnya)",
-    datesHint: "TUTUP Sabtu & Ahad, dan order sehari awal. Selepas 6.00 malam, esok juga ditutup. Tarikh dalam senarai ini akan dikelabukan pada kalendar pelanggan.",
+    fldCutoffHour: "Waktu tutup order (hari sebelumnya)",
+    datesHint: "TUTUP Sabtu & Ahad, dan order sehari awal. Selepas waktu tutup order, esok juga ditutup. Tarikh dalam senarai ini akan dikelabukan pada kalendar pelanggan.",
     fldBank: "Bank",
     fldAccountNo: "No. akaun",
     fldAccountName: "Nama akaun",
@@ -514,7 +514,10 @@ const I18N = {
     cookEmpty: "Tiada pesanan untuk dimasak pada tarikh ini.",
     cookNotes: "Nota",
     cookOrdersOne: "{n} pesanan",
-    cookOrdersMany: "{n} pesanan"
+    cookOrdersMany: "{n} pesanan",
+    clearDetails: "Kosongkan Maklumat",
+    errPhoneMy: "Nombor telefon tidak sah. Contoh: 012-3456789 atau 011-23456789.",
+    cutoffClosedHint: "Tempahan untuk esok ditutup selepas {time}."
 
   },
   en: {
@@ -896,8 +899,8 @@ const I18N = {
     feeHint: "Under the base distance = base fee. Then +fee for each extra km (rounded up). Customers must pin their location. A cap of 0 does not block the order; it only warns if set.",
     fldBlockedDates: "Extra closed dates (YYYY-MM-DD, separated by commas or new lines)",
     fldMaxAdvance: "Maximum booking window (days from today)",
-    fldCutoffHour: "Order cutoff hour (on the day before delivery)",
-    datesHint: "CLOSED Saturday & Sunday, and order one day ahead. After 6.00 pm, tomorrow is also closed. Dates in this list will be greyed out on the customer calendar.",
+    fldCutoffHour: "Order cutoff time (on the day before delivery)",
+    datesHint: "CLOSED Saturday & Sunday, and order one day ahead. After the order cutoff time, tomorrow is also closed. Dates in this list will be greyed out on the customer calendar.",
     fldBank: "Bank",
     fldAccountNo: "Account no.",
     fldAccountName: "Account name",
@@ -1031,7 +1034,10 @@ const I18N = {
     cookEmpty: "No orders to cook on this date.",
     cookNotes: "Notes",
     cookOrdersOne: "{n} order",
-    cookOrdersMany: "{n} orders"
+    cookOrdersMany: "{n} orders",
+    clearDetails: "Clear Details",
+    errPhoneMy: "Invalid phone number. Example: 012-3456789 or 011-23456789.",
+    cutoffClosedHint: "Orders for tomorrow close after {time}."
 
   }
 };
