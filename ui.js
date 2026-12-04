@@ -471,7 +471,20 @@ const I18N = {
     cancelledTitle: "Pesanan dibatalkan",
     cancelReasonLabel: "Sebab",
     receiptSection: "Resit",
-    payRefLabel: "No. rujukan bayaran"
+    payRefLabel: "No. rujukan bayaran",
+    quoteBoxTitle: "Sebut harga",
+    quoteFeeHint: "Isi caj penghantaran (0 = percuma). Butang ini simpan caj, tukar status ke Menunggu Bayaran dan buka WhatsApp pelanggan.",
+    sendQuote: "Hantar Sebut Harga",
+    quoteSent: "Sebut harga disimpan.",
+    sendReceipt: "Hantar Resit",
+    manualFeeHint: "Kosongkan jika belum tahu; boleh tukar kemudian dalam butiran pesanan.",
+    errFeeRequired: "Sila isi caj penghantaran dahulu (0 jika percuma).",
+    errQuoteFirst: "Hantar sebut harga dahulu.",
+    errRevertQuote: "Tidak boleh kembali ke sebut harga selepas bayaran atau bukti diterima.",
+    errOrderCancelled: "Pesanan ini telah dibatalkan.",
+    errUseCancel: "Guna butang Batal untuk membatalkan pesanan.",
+    errReasonRequired: "Sila nyatakan sebab.",
+    errReasonLong: "Sebab terlalu panjang (maks 200 aksara)."
 
   },
   en: {
@@ -945,7 +958,20 @@ const I18N = {
     cancelledTitle: "Order cancelled",
     cancelReasonLabel: "Reason",
     receiptSection: "Receipt",
-    payRefLabel: "Payment reference"
+    payRefLabel: "Payment reference",
+    quoteBoxTitle: "Quote",
+    quoteFeeHint: "Enter the delivery fee (0 = free). This saves the fee, moves the order to Awaiting payment and opens the customer's WhatsApp.",
+    sendQuote: "Send Quote",
+    quoteSent: "Quote saved.",
+    sendReceipt: "Send Receipt",
+    manualFeeHint: "Leave empty if not known yet; you can change it later in the order details.",
+    errFeeRequired: "Please enter the delivery fee first (0 if free).",
+    errQuoteFirst: "Send the quote first.",
+    errRevertQuote: "Cannot go back to quote after a payment or proof.",
+    errOrderCancelled: "This order has been cancelled.",
+    errUseCancel: "Use the Cancel button to cancel an order.",
+    errReasonRequired: "Please give a reason.",
+    errReasonLong: "Reason is too long (max 200 characters)."
 
   }
 };
@@ -1192,7 +1218,9 @@ function paidStatus(order) {
   return !!paidStages[st];
 }
 function orderBalance(order) {
+  /* Nothing is billed before the quote, and a cancelled order owes nothing. */
   if (typeof isCancelled === "function" && isCancelled(order)) return 0;
+  if (typeof isQuotePending === "function" && isQuotePending(order)) return 0;
   if (order.balance != null && order.balance !== "") return Number(order.balance);
   return paidStatus(order) ? 0 : orderTotal(order);
 }
@@ -1314,12 +1342,16 @@ function slcErrMsg(err) { return String((err && err.message) || err || ""); }
 function slcIsAuthError(err) {
   const m = slcErrMsg(err);
   if (err && (err.status === 401 || err.code === "42501" || err.code === "PGRST301")) return true;
-  return /not signed in|no tenant|jwt|permission denied for (function|table)|auth session missing|invalid (refresh )?token|session expired|\b401\b/i.test(m);
+  return /not signed in|owner session required|no tenant|jwt|permission denied for (function|table)|auth session missing|invalid (refresh )?token|session expired|\b401\b/i.test(m);
 }
 function slcErrText(err) {
   const m = slcErrMsg(err);
   if (slcIsAuthError(err)) return t("errSession");
   const map = [
+    [/delivery fee required/i, "errFeeRequired"], [/send the quote first/i, "errQuoteFirst"],
+    [/cannot revert to quote/i, "errRevertQuote"], [/order is cancelled/i, "errOrderCancelled"],
+    [/use slc_owner_cancel_order/i, "errUseCancel"], [/reason required/i, "errReasonRequired"],
+    [/reason too long/i, "errReasonLong"],
     [/not allowed/i, "errNotAllowed"], [/invalid item/i, "errInvalidItem"], [/item not available/i, "errItemUnavailable"],
     [/delivery location required|invalid delivery location/i, "errLocationRequired"], [/delivery address required/i, "errAddress"],
     [/date not available|invalid date|invalid package date/i, "errDateUnavailable"], [/delivery time/i, "errSlotUnavailable"],

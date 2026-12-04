@@ -801,7 +801,7 @@ function customerWaTemplates(order, kind, extra) {
   }
   if (kind === "proof_rejected") {
     const reason = extra.reason || order.proofRejectReason || "—";
-    return "Assalamualaikum, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link jejak, atau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
+    return "Assalamualaikum, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link ini:\n" + trackUrl(order) + "\n\nAtau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
   }
   if (kind === "ready") {
     if (isDeliveryOnly() || order.type === "delivery") {

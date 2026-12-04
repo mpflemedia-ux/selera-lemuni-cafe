@@ -72,7 +72,7 @@
         h += label + '<select class="field" id="' + fid + '" data-addr-k="negeri" autocomplete="' + f.ac + '">' +
           list.map((st) => '<option value="' + esc(st) + '"' + (st === cur ? " selected" : "") + ">" + esc(st) + "</option>").join("") + "</select>";
       } else if (f.k === "poskod") {
-        h += label + '<input class="field" id="' + fid + '" data-addr-k="poskod" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="' + f.ac + '" placeholder="08000" value="' + esc(v.poskod) + '" />';
+        h += label + '<input class="field" id="' + fid + '" data-addr-k="poskod" type="text" inputmode="numeric" maxlength="5" autocomplete="' + f.ac + '" placeholder="08000" value="' + esc(v.poskod) + '" />';
       } else {
         const val = f.k === "bandar" ? (clean(v.bandar) || DEFAULT_BANDAR) : v[f.k];
         h += label + '<input class="field" id="' + fid + '" data-addr-k="' + f.k + '" type="text" autocomplete="' + f.ac + '" maxlength="120" value="' + esc(val) + '" />';

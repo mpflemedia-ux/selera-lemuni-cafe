@@ -1599,3 +1599,7 @@ img.exp-thumb { object-fit: cover; }
 .proof-sent-card p { margin: 0; }
 .track-receipt .r-toolbar { padding: 0 0 10px; }
 .track-receipt .receipt-paper { border-radius: 14px; border: 1px solid var(--line); }
+.quote-box { margin: 10px 0; padding: 12px; border-radius: 14px; background: var(--active-bg); border: 1.5px solid var(--accent-border); }
+.quote-box > .k { font-weight: 800; color: var(--maroon); }
+.quote-box label { margin-top: 8px; }
+.addr-head-sm { font-weight: 800; color: var(--maroon); margin: 14px 0 0; }
