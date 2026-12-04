@@ -1575,6 +1575,18 @@ img.exp-thumb { object-fit: cover; }
 .btn-submit-order.is-disabled { opacity: 0.55; }
 .addr-head { margin: 14px 0 0; }
 .fee-later-note { margin-top: 6px; }
+.quick-fees { padding: 4px 0 6px; }
+.quick-fees .chip { white-space: nowrap; min-height: 40px; }
+.last-fee-hint { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 2px 0 6px; color: var(--maroon); font-weight: 700; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }
+.cook-head { padding: 0 16px 8px; }
+.cook-item { margin: 0 16px 10px; }
+.cook-row, .cook-opts li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.cook-row strong { font-size: 1rem; }
+.cook-qty { font-weight: 800; white-space: nowrap; color: var(--maroon); }
+.cook-opts { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--line); font-size: 0.9rem; }
+.cook-opts li { padding: 2px 0; }
+.cook-notes { margin-top: 6px; }
+.cook-notes .k { font-weight: 800; font-size: 0.82rem; }
 .thanks-card { text-align: center; }
 .thanks-card h2 { font-family: "Playfair Display", Georgia, serif; font-size: 1.4rem; margin: 8px 0 6px; }
 .thanks-card p { margin: 0 0 8px; }

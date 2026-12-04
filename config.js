@@ -70,6 +70,8 @@ const CONFIG = {
       fixedFee: 11
     }
   ],
+  /* Quick delivery-fee buttons in the owner "Hantar Sebut Harga" box (RM). Editable in Tetapan. */
+  quickFees: [5, 7, 9, 11],
   /* Bawah baseKm km = base RM; then + perKm for each extra km (ceiled). maxKm 0 = no block. */
   deliveryFee: { base: 7, baseKm: 5, perKm: 0.5, maxKm: 0 },
   /* Extra closed dates (YYYY-MM-DD). Owner can edit in Tetapan. Weekends are always closed. */
@@ -1234,6 +1236,74 @@ function quickLocationsRaw() {
     else out.push(own);
   });
   return out;
+}
+
+/* Owner quick-fee list: numbers 0–999, unique, max 8; falls back to CONFIG.quickFees. */
+function parseQuickFees(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw == null ? "" : raw).split(/[,\s;]+/);
+  const out = [];
+  arr.forEach((v) => {
+    const s = String(v == null ? "" : v).replace(/^rm/i, "").trim();
+    if (s === "") return;
+    const n = Math.round(Number(s) * 100) / 100;
+    if (isFinite(n) && n >= 0 && n <= 999 && out.indexOf(n) < 0) out.push(n);
+  });
+  return out.slice(0, 8);
+}
+function quickFees() {
+  let s = null;
+  try { s = (typeof S === "function") ? S() : null; } catch (e) { s = null; }
+  const own = (s && Array.isArray(s.quickFees)) ? parseQuickFees(s.quickFees) : [];
+  return own.length ? own : parseQuickFees((typeof CONFIG !== "undefined" && CONFIG.quickFees) || []);
+}
+function feeNum(n) { return (Math.round(Number(n) * 100) / 100).toString(); }
+
+/* Latest delivery fee (> 0) quoted for the same Taman + Poskod (trim, case-insensitive). */
+function lastAreaFee(order, list) {
+  const p = (order && order.addressParts) || null;
+  const key = (x) => String(x == null ? "" : x).trim().toLowerCase();
+  if (!p || !key(p.taman) || !key(p.poskod)) return null;
+  const hit = (list || []).filter((o) => o && String(o.id) !== String(order.id) && o.addressParts &&
+      key(o.addressParts.taman) === key(p.taman) && key(o.addressParts.poskod) === key(p.poskod) &&
+      Number(o.deliveryFee) > 0)
+    .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0];
+  return hit ? Number(hit.deliveryFee) : null;
+}
+
+/* Senarai Masak: statuses from payment_confirmed onward (not awaiting_*, not cancelled). */
+const COOK_STATUSES = ["payment_confirmed", "in_calendar", "cooking", "ready", "rider_booked", "rider_collect", "on_the_way", "done"];
+function isCookable(order) {
+  const st = (typeof canonicalStatus === "function") ? canonicalStatus(order && order.status) : (order && order.status);
+  return COOK_STATUSES.indexOf(st) >= 0;
+}
+/* Totals per item for one date: qty, option breakdown and item notes. */
+function cookListFor(iso, orders) {
+  const rows = {};
+  const add = (key, name, qty, opt, note, who) => {
+    const r = rows[key] || (rows[key] = { key: key, name: name, qty: 0, opts: {}, notes: [] });
+    r.qty += qty;
+    const ok = opt || "";
+    r.opts[ok] = (r.opts[ok] || 0) + qty;
+    if (note) r.notes.push({ text: note, qty: qty, who: who });
+  };
+  const datesOf = (o) => (typeof orderDates === "function") ? orderDates(o) : (o.mode === "package" ? (o.days || []).map((d) => d.date) : [o.date]);
+  const list = (orders || []).filter((o) => isCookable(o) && datesOf(o).indexOf(iso) >= 0);
+  list.forEach((o) => {
+    if (o.mode === "package") {
+      (o.days || []).filter((d) => d && d.date === iso).forEach((d) => add("pkg", (typeof t === "function" ? t("package") : "Pakej"), 1, packageDayLabel(d), "", o.name));
+      return;
+    }
+    (o.items || []).forEach((l) => {
+      const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : menuById(l.id);
+      const name = (typeof itemDisplayName === "function") ? itemDisplayName(l) : ((item && item.name) || l.name || "");
+      const opt = optsText(l.opts, item || { hasSayur: false });
+      add(String((item && (item.code || item.id)) || l.code || l.id || name), name, Number(l.qty) || 0, opt, String(l.note || "").trim(), o.name);
+    });
+  });
+  return {
+    orders: list.length,
+    items: Object.keys(rows).map((k) => rows[k]).sort((a, b) => b.qty - a.qty || String(a.name).localeCompare(String(b.name)))
+  };
 }
 
 function quickLocFixedFeeValue(v) {

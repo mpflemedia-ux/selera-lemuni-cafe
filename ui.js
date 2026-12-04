@@ -502,7 +502,19 @@ const I18N = {
     remindPay: "Ingatkan Bayaran",
     quoteSentMinsAgo: "Sebut harga dihantar {n} minit lalu",
     quoteSentHoursAgo: "Sebut harga dihantar {n} jam lalu",
-    quoteSentDaysAgo: "Sebut harga dihantar {n} hari lalu"
+    quoteSentDaysAgo: "Sebut harga dihantar {n} hari lalu",
+    quickFeesLabel: "Caj pantas",
+    quickFeeOther: "Lain-lain",
+    lastAreaFee: "Caj terakhir kawasan ini: {fee}",
+    fldQuickFees: "Butang caj pantas (RM)",
+    quickFeesHint: "Asingkan dengan koma, contoh: 5, 7, 9, 11 (maks 8).",
+    cookList: "Senarai Masak",
+    cookDate: "Tarikh hantar",
+    cookHint: "Hanya pesanan yang bayaran disahkan dan seterusnya. Tidak termasuk menunggu sebut harga / bayaran dan pesanan dibatalkan.",
+    cookEmpty: "Tiada pesanan untuk dimasak pada tarikh ini.",
+    cookNotes: "Nota",
+    cookOrdersOne: "{n} pesanan",
+    cookOrdersMany: "{n} pesanan"
 
   },
   en: {
@@ -1007,7 +1019,19 @@ const I18N = {
     remindPay: "Remind Payment",
     quoteSentMinsAgo: "Quote sent {n} min ago",
     quoteSentHoursAgo: "Quote sent {n} hours ago",
-    quoteSentDaysAgo: "Quote sent {n} days ago"
+    quoteSentDaysAgo: "Quote sent {n} days ago",
+    quickFeesLabel: "Quick fees",
+    quickFeeOther: "Other",
+    lastAreaFee: "Last fee for this area: {fee}",
+    fldQuickFees: "Quick fee buttons (RM)",
+    quickFeesHint: "Separate with commas, e.g. 5, 7, 9, 11 (max 8).",
+    cookList: "Cooking List",
+    cookDate: "Delivery date",
+    cookHint: "Only orders with payment confirmed onwards. Excludes awaiting quote / payment and cancelled orders.",
+    cookEmpty: "No orders to cook on this date.",
+    cookNotes: "Notes",
+    cookOrdersOne: "{n} order",
+    cookOrdersMany: "{n} orders"
 
   }
 };

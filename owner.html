@@ -60,6 +60,7 @@
       <section id="view-add" class="view hidden" style="padding:0 16px 16px"></section>
       <section id="view-menu" class="view hidden"></section>
       <section id="view-receipts" class="view hidden"></section>
+      <section id="view-cook" class="view hidden"></section>
       <section id="view-customers" class="view hidden" style="padding:0 16px 16px"></section>
       <section id="view-settings" class="view hidden" style="padding:0 16px 16px"></section>
       <section id="view-belanja" class="view hidden"></section>
@@ -414,6 +415,7 @@
         { sec: null, id: "dash", label: t("dash"), icon: "home", tone: "pink" },
         { sec: t("secOrders"), id: "orders", label: t("orders"), icon: "clipboard", tone: "yellow" },
         { sec: null, id: "calendar", label: t("calendar"), icon: "calendar", tone: "green" },
+        { sec: null, id: "cook", label: t("cookList"), icon: "rice", tone: "yellow" },
         { sec: null, id: "add", label: t("newOrder"), icon: "plus", tone: "peach" },
         { sec: t("secCustomers"), id: "customers", label: t("customers"), icon: "users", tone: "lavender" },
         { sec: t("secFinance"), id: "belanja", label: t("expenses"), icon: "bag", tone: "peach" },
@@ -456,7 +458,7 @@
     const drawerFootBind = document.getElementById("drawerFoot");
     if (drawerFootBind) drawerFootBind.addEventListener("click", onDrawerNavClick);
 
-    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", menu: "menuPrices", receipts: "receipts", customers: "customers", settings: "settings", receipt: "receipts", do: "printDo", belanja: "expenses", pnl: "pnl", expform: "expenses" };
+    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", menu: "menuPrices", receipts: "receipts", cook: "cookList", customers: "customers", settings: "settings", receipt: "receipts", do: "printDo", belanja: "expenses", pnl: "pnl", expform: "expenses" };
 
     const paperViews = { receipt: 1, do: 1 };
     function showView(name, extra) {
@@ -487,6 +489,7 @@
       if (name === "add") { if (prevView !== "add") manualLines = []; renderAdd(); }
       if (name === "menu") renderMenuPage();
       if (name === "receipts") renderReceipts();
+      if (name === "cook") renderCook();
       if (name === "customers") renderCustomers();
       if (name === "settings") renderSettings();
       if (name === "receipt") renderReceipt(extra);
@@ -744,7 +747,8 @@
         '<div class="greet-card"><h2>' + greetingWord() + ", " + escapeHtml(s.contactName || "Kak Nur") + "!</h2><p>" + summary + "</p></div>" +
         '<div class="btn-row">' +
         '<button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button>" +
-        '<button type="button" class="btn-ghost" data-go="calendar" style="white-space:nowrap">' + icon("calendar", 16) + " " + t("calendar") + "</button></div>" +
+        '<button type="button" class="btn-ghost" data-go="calendar" style="white-space:nowrap">' + icon("calendar", 16) + " " + t("calendar") + "</button>" +
+        '<button type="button" class="btn-ghost" data-go="cook" style="white-space:nowrap">' + icon("rice", 16) + " " + t("cookList") + "</button></div>" +
         (quoteOrders.length ? '<button type="button" class="quote-alert" data-go="orders">' + icon("receipt", 18) + "<span>" + escapeHtml(tn(quoteOrders.length, "dashQuoteOne", "dashQuoteMany")) + '</span><span class="count">' + quoteOrders.length + "</span></button>" : "") +
         '<div class="dash-filters">' +
         '<div class="chips" role="tablist" aria-label="' + escapeHtml(t("periodMonth")) + '">' + periods.map((x) => dashChip("data-dash-period", x[0], filters.kind, x[1])).join("") + "</div>" +
@@ -1073,6 +1077,7 @@
       /* Fixed-fee quick location (e.g. HSAH): prefill the quote fee; owner can still change it. */
       const fixedFee = (isQuote && typeof orderQuickLocFixedFee === "function") ? orderQuickLocFixedFee(order) : null;
       const fixedLoc = (fixedFee != null && typeof quickLocById === "function") ? quickLocById(order.quickLocId) : null;
+      const lastFee = isQuote ? lastAreaFee(order, DataAPI.listOrders()) : null;
       const fixedLocName = fixedLoc ? ((typeof getLang === "function" && getLang() === "en") ? (fixedLoc.nameEn || fixedLoc.name) : (fixedLoc.name || fixedLoc.nameEn)) : "";
       const isDel = isDeliveryOnly() || order.type === "delivery";
       /* awaiting_quote leaves only via "Hantar Sebut Harga"; cancelled is terminal. */
@@ -1101,6 +1106,10 @@
           ? '<div class="quote-box"><div class="k">' + t("quoteBoxTitle") + "</div>" +
             "<label for='feeEdit'>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0.00' value='" + (fixedFee != null ? fixedFee : "") + "' />" +
             (fixedFee != null ? "<p class='hint fixed-fee-hint'>" + escapeHtml(t("fixedFeeHint", { name: fixedLocName }).trim()) + "</p>" : "") +
+            '<div class="chips quick-fees" role="group" aria-label="' + escapeHtml(t("quickFeesLabel")) + '">' +
+              quickFees().map((f) => '<button type="button" class="chip" data-quick-fee="' + feeNum(f) + '">' + escapeHtml(money(f).replace(".00", "")) + "</button>").join("") +
+              '<button type="button" class="chip" data-quick-fee="other">' + escapeHtml(t("quickFeeOther")) + "</button></div>" +
+            (lastFee != null ? '<button type="button" class="last-fee-hint" data-quick-fee="' + feeNum(lastFee) + '">' + escapeHtml(t("lastAreaFee", { fee: money(lastFee) })) + "</button>" : "") +
             "<p class='hint'>" + escapeHtml(t("quoteFeeHint")) + "</p><p class='err' id='quoteErr'></p>" +
             "<button type='button' class='btn-primary' id='sendQuote' style='width:100%;white-space:nowrap'>" + icon("wa", 16) + " " + t("sendQuote") + "</button></div>"
           : ((isDel && !isCancel) ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' />" + (Number(order.distanceKm) > 0 ? "<p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p>" : "") + "<button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "")) +
@@ -1331,6 +1340,17 @@
         showView("do", order.id);
         return;
       }
+      const qf = e.target.closest("[data-quick-fee]");
+      if (qf) {
+        const f = document.getElementById("feeEdit");
+        if (!f) return;
+        const v = qf.getAttribute("data-quick-fee");
+        f.value = v === "other" ? "" : v;
+        document.querySelectorAll("#detailBody .quick-fees [data-quick-fee]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-quick-fee") === v));
+        const er = document.getElementById("quoteErr"); if (er) { er.textContent = ""; er.classList.remove("show"); }
+        try { f.focus(); } catch (er2) {}
+        return;
+      }
       if (e.target.id === "cancelOrder" || e.target.closest("#cancelOrder")) { startCancel(order); return; }
       if (e.target.id === "delOrder") {
         const oid = order.id;
@@ -1421,6 +1441,27 @@
         '<button type="button" class="btn-danger" data-del-menu="' + m.id + '">' + t("delete") + "</button></div>";
     }
 
+    /* B3 Senarai Masak: totals per item for a date, payment_confirmed onward only. */
+    let cookDate = "";
+    function renderCook() {
+      if (!cookDate) cookDate = addDaysISO(todayISO(), 1);
+      const res = cookListFor(cookDate, DataAPI.listOrders());
+      const body = res.items.length ? res.items.map((it) => {
+        const opts = Object.keys(it.opts).filter((k) => k).sort((a, b) => it.opts[b] - it.opts[a]);
+        return '<div class="card cook-item"><div class="cook-row"><strong>' + escapeHtml(it.name) + '</strong><span class="cook-qty">× ' + it.qty + "</span></div>" +
+          (opts.length ? '<ul class="cook-opts">' + opts.map((k) => "<li><span>" + escapeHtml(k) + '</span><span class="cook-qty">× ' + it.opts[k] + "</span></li>").join("") + "</ul>" : "") +
+          (it.notes.length ? '<div class="cook-notes"><div class="k">' + t("cookNotes") + "</div>" + it.notes.map((n) => '<p class="hint">' + escapeHtml(n.text) + " (× " + n.qty + (n.who ? " · " + escapeHtml(n.who) : "") + ")</p>").join("") + "</div>" : "") +
+          "</div>";
+      }).join("") : '<p class="hint" style="padding:0 16px">' + t("cookEmpty") + "</p>";
+      document.getElementById("view-cook").innerHTML =
+        '<div class="list-head"><h2>' + t("cookList") + "</h2></div>" +
+        '<div class="cook-head"><label for="cookDate">' + t("cookDate") + '</label><input class="field" id="cookDate" type="date" value="' + escapeHtml(cookDate) + '" />' +
+        '<p class="hint">' + escapeHtml(formatDateMy(cookDate)) + " · " + escapeHtml(tn(res.orders, "cookOrdersOne", "cookOrdersMany")) + "</p>" +
+        '<p class="hint">' + t("cookHint") + "</p></div>" + body;
+      const inp = document.getElementById("cookDate");
+      if (inp) inp.addEventListener("change", () => { if (/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) { cookDate = inp.value; renderCook(); } });
+    }
+
     function renderReceipts() {
       const list = DataAPI.listOrders().filter((o) => o.receiptNo);
       document.getElementById("view-receipts").innerHTML =
@@ -1481,6 +1522,9 @@
         field("feePerKm", t("fldFeePerKm"), (s.deliveryFee && s.deliveryFee.perKm != null) ? s.deliveryFee.perKm : 0.5, "number") +
         field("feeMaxKm", t("fldFeeMaxKm"), (s.deliveryFee && s.deliveryFee.maxKm != null) ? s.deliveryFee.maxKm : 0, "number") +
         '<p class="hint">' + t("feeHint") + "</p>" +
+        '<label for="quickFeesField">' + t("fldQuickFees") + "</label>" +
+        '<input class="field" id="quickFeesField" type="text" inputmode="decimal" value="' + escapeHtml(quickFees().map(feeNum).join(", ")) + '" />' +
+        '<p class="hint">' + t("quickFeesHint") + "</p>" +
         '<button type="button" class="btn-primary" data-save-price style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">' + t("secClosedDates") + '</div><div class="card">' +
         '<label>' + t("fldBlockedDates") + "</label>" +
@@ -1580,6 +1624,8 @@
         if (latV !== "" && isFinite(Number(latV))) pricePatch.cafeLat = Number(latV);
         if (lngV !== "" && isFinite(Number(lngV))) pricePatch.cafeLng = Number(lngV);
         if (isPackageEnabled() && document.getElementById("packagePrice")) pricePatch.packagePrice = Number(val("packagePrice")) || 0;
+        const qfList = parseQuickFees(val("quickFeesField"));
+        if (qfList.length) pricePatch.quickFees = qfList;
         saveSettings(pricePatch);
         alert(t("savedPrices"));
         showView("settings");

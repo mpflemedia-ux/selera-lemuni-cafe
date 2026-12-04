@@ -34,7 +34,7 @@ function slcApplyPublicMenu(payload) {
   const st = payload.settings;
   const merge = {};
   ["cafeName", "title", "tagline", "location", "contactName", "tiktok", "hoursNote", "lastOrderNote", "deliveryNote",
-    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations"].forEach((k) => {
+    "whatsappNumber", "whatsappDisplay", "packagePrice", "packageEnabled", "defaultDeliveryFee", "options", "packageProteins", "blockedDates", "maxAdvanceDays", "cutoffHour", "fulfilment", "categories", "cafeAddress", "cafeLat", "cafeLng", "deliveryFee", "quickLocations", "quickFees"].forEach((k) => {
     if (st[k] != null) merge[k] = st[k];
   });
   /* Do not merge stale remote hourly slots; the cafe uses a fixed 10:00 am – 1:00 pm window. */
@@ -270,6 +270,17 @@ const DataAPI = {
       if (!payRes.error) DataAPI._attachPayments(DataAPI._cache, payRes.data);
     } catch (e) {}
     DataAPI._writeLocal(DataAPI._cache);
+    /* Owner-only settings that the public menu may not return (quickFees). Silent on failure. */
+    try {
+      const st = await DataAPI._sb.from("slc_settings").select("payload").eq("tenant_id", CONFIG.mcoreTenantId).maybeSingle();
+      const qf = st && !st.error && st.data && st.data.payload && st.data.payload.quickFees;
+      if (Array.isArray(qf)) {
+        const raw = localStorage.getItem(CONFIG.storage.settings);
+        const cur = raw ? JSON.parse(raw) : {};
+        cur.quickFees = qf;
+        localStorage.setItem(CONFIG.storage.settings, JSON.stringify(cur));
+      }
+    } catch (e) { /* ignore */ }
     return DataAPI._cache;
   },
 
@@ -498,6 +509,7 @@ const DataAPI = {
       cafeAddress: s.cafeAddress, cafeLat: s.cafeLat, cafeLng: s.cafeLng,
       deliveryFee: s.deliveryFee,
       quickLocations: s.quickLocations || [],
+      quickFees: (typeof quickFees === "function") ? quickFees() : (s.quickFees || []),
       blockedDates: s.blockedDates || [], maxAdvanceDays: s.maxAdvanceDays,
       cutoffHour: (typeof cutoffHour === "function") ? cutoffHour() : (s.cutoffHour != null ? s.cutoffHour : 18),
       fulfilment: s.fulfilment || "delivery",
