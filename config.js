@@ -162,6 +162,7 @@ const CONFIG = {
 };
 
 const STATUSES = [
+  { id: "awaiting_quote", label: "Menunggu Sebut Harga", emoji: "🧾" },
   { id: "awaiting_payment", label: "Menunggu Bayaran", emoji: "💳" },
   { id: "proof_submitted", label: "Menunggu Pengesahan", emoji: "📄" },
   { id: "payment_confirmed", label: "Bayaran Disahkan", emoji: "✅" },
@@ -171,13 +172,24 @@ const STATUSES = [
   { id: "rider_booked", label: "Rider Ditempah", emoji: "📲" },
   { id: "rider_collect", label: "Rider Ambil", emoji: "🛵" },
   { id: "on_the_way", label: "Dalam Perjalanan", emoji: "🛣️" },
-  { id: "done", label: "Selesai", emoji: "🏡" }
+  { id: "done", label: "Selesai", emoji: "🏡" },
+  { id: "cancelled", label: "Dibatalkan", emoji: "✖️" }
 ];
 
 const STATUS_FLOW = {
-  delivery: ["awaiting_payment", "payment_confirmed", "ready", "rider_collect", "on_the_way", "done"],
-  pickup: ["awaiting_payment", "payment_confirmed", "ready", "done"]
+  delivery: ["awaiting_quote", "awaiting_payment", "payment_confirmed", "ready", "rider_collect", "on_the_way", "done"],
+  pickup: ["awaiting_quote", "awaiting_payment", "payment_confirmed", "ready", "done"]
 };
+
+/* awaiting_quote (start: delivery fee not quoted yet) and cancelled (terminal)
+   are real statuses and are never aliased. Quote state is decided by status only,
+   never by delivery_fee (0 after a quote = free delivery). */
+function isQuotePending(order) {
+  return canonicalStatus(order && order.status) === "awaiting_quote";
+}
+function isCancelled(order) {
+  return canonicalStatus(order && order.status) === "cancelled";
+}
 
 /* Retired stages are no longer offered in the UI. Existing rows keep their
    stored value; display and flow position use the nearest kept status. */

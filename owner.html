@@ -331,10 +331,12 @@
         { sec: null, id: "settings", label: t("settings"), icon: "gear", tone: "pink" }
       ];
       let html = "", lastSec = "";
+      const quoteCount = DataAPI.listOrders().filter((o) => isQuotePending(o)).length;
       items.forEach((it) => {
         if (it.sec && it.sec !== lastSec) { html += '<div class="d-sec">' + it.sec + "</div>"; lastSec = it.sec; }
         html += '<button type="button" class="d-item' + ((view === it.id || (view === "expform" && it.id === "belanja")) ? " on" : "") + '" data-view="' + it.id + '">' +
-          iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span></button>";
+          iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span>" +
+          (it.id === "orders" && quoteCount ? '<span class="d-count" aria-label="' + escapeHtml(t("st_awaiting_quote")) + '">' + quoteCount + "</span>" : "") + "</button>";
       });
       html += '<a class="d-item" id="drawerCustomerMenu" href="index.html?menu=1">' +
         iconTile("rice", "pink", 20) + "<span>" + t("viewCustomerMenu") + "</span></a>";
@@ -474,6 +476,8 @@
       const tdy = todayISO();
       const ds = orderDates(o);
       const st = (typeof canonicalStatus === "function") ? canonicalStatus(o.status) : o.status;
+      if (st === "cancelled") return "completed";
+      if (st === "awaiting_quote") return "quote";
       const done = st === "done";
       const past = ds.some((d) => d < tdy);
       if (done && past) return "completed";
@@ -496,9 +500,11 @@
       const typeCls = isDel ? "hantar" : "ambil";
       const typeLab = isDel ? t("delivery") : t("pickup");
       const typeIco = isDel ? icon("truck", 12) : icon("bag", 12);
-      const pay = paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>" : '<span class="spill warn">' + t("unpaid") + "</span>";
+      const pay = paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>"
+        : ((shown === "awaiting_quote" || shown === "cancelled") ? "" : '<span class="spill warn">' + t("unpaid") + "</span>");
       let stCls = "info";
-      if (shown === "awaiting_payment") stCls = "warn";
+      if (shown === "awaiting_payment" || shown === "awaiting_quote") stCls = "warn";
+      else if (shown === "cancelled") stCls = "muted";
       else if (shown === "ready" || shown === "done") stCls = "ok";
       else if (shown === "payment_confirmed") stCls = "amber";
       const bukti = hasPendingProof(o) ? '<span class="spill new">' + (t("proofNew") || t("proofSubmitted")) + "</span>" : "";
@@ -607,7 +613,8 @@
       const overdue = list.filter((o) => bucket(o) === "overdue");
       const today = list.filter((o) => bucket(o) === "today");
       const tomorrow = list.filter((o) => bucket(o) === "tomorrow");
-      const periodOrders = list.filter((o) => orderInPeriod(o, range));
+      const quoteOrders = list.filter((o) => isQuotePending(o));
+      const periodOrders = list.filter((o) => orderInPeriod(o, range) && !isCancelled(o));
       const unpaid = periodOrders.filter((o) => orderBalance(o) > 0);
       const unpaidSum = unpaid.reduce((n, o) => n + orderBalance(o), 0);
       const payRows = paymentsInFilter(list, range, filters.method);
@@ -617,7 +624,7 @@
       const moneyFeeLine = moneyParts.fee > 0
         ? t("moneyInRiderSub", { fee: money(moneyParts.fee).replace(" ", ""), total: money(moneyParts.received).replace(" ", "") })
         : "";
-      const calOpen = periodOrders.filter((o) => o.status !== "done");
+      const calOpen = periodOrders.filter((o) => canonicalStatus(o.status) !== "done");
       const calDone = periodOrders.length - calOpen.length;
       const allUnpaid = list.filter((o) => orderBalance(o) > 0);
       let summary = "";
@@ -626,6 +633,7 @@
       if (allUnpaid.length) summary += " " + tn(allUnpaid.length, "customersUnpaidOne", "customersUnpaidMany") + ".";
       const newProofs = list.filter((o) => hasPendingProof(o)).length;
       if (newProofs) summary += " " + tn(newProofs, "dashNewProofOne", "dashNewProofMany");
+      if (quoteOrders.length) summary = '<span class="warn">' + tn(quoteOrders.length, "dashQuoteOne", "dashQuoteMany") + "</span> " + summary;
       const periods = [
         ["today", t("periodToday")],
         ["week", t("periodWeek")],
@@ -644,6 +652,7 @@
         '<div class="btn-row">' +
         '<button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button>" +
         '<button type="button" class="btn-ghost" data-go="calendar" style="white-space:nowrap">' + icon("calendar", 16) + " " + t("calendar") + "</button></div>" +
+        (quoteOrders.length ? '<button type="button" class="quote-alert" data-go="orders">' + icon("receipt", 18) + "<span>" + escapeHtml(tn(quoteOrders.length, "dashQuoteOne", "dashQuoteMany")) + '</span><span class="count">' + quoteOrders.length + "</span></button>" : "") +
         '<div class="dash-filters">' +
         '<div class="chips" role="tablist" aria-label="' + escapeHtml(t("periodMonth")) + '">' + periods.map((x) => dashChip("data-dash-period", x[0], filters.kind, x[1])).join("") + "</div>" +
         rangeBox +
@@ -692,6 +701,7 @@
       const list = DataAPI.listOrders();
       let html = '<div class="btn-row" style="padding:8px 16px 0"><button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button></div>";
       const groups = [
+        { id: "quote", title: t("grpQuote"), kind: "overdue" },
         { id: "overdue", title: t("grpOverdue"), kind: "overdue" },
         { id: "today", title: t("grpToday") + " · " + formatDateMy(todayISO()), kind: "today" },
         { id: "tomorrow", title: t("grpTomorrow"), kind: "" },
@@ -708,7 +718,8 @@
         } else if (g.id === "later") {
           rows.sort((a, b) => primaryDate(a).localeCompare(primaryDate(b)));
         }
-        if (!rows.length && (g.id === "later" || g.id === "completed")) return;
+        if (g.id === "quote") rows.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+        if (!rows.length && (g.id === "quote" || g.id === "later" || g.id === "completed")) return;
         const collapsed = g.collapsible ? " collapsed" : "";
         html += '<div class="group-h' + collapsed + '" data-group="' + g.id + '">' + g.title + (rows.length ? '<span class="count">' + rows.length + "</span>" : "") + "</div>";
         const bodyCls = g.collapsible ? ' class="group-body" style="display:none"' : "";
@@ -723,7 +734,7 @@
       const startDow = first.getDay();
       const daysIn = new Date(y, m + 1, 0).getDate();
       const counts = {};
-      DataAPI.listOrders().forEach((o) => orderDates(o).forEach((d) => { counts[d] = (counts[d] || 0) + 1; }));
+      DataAPI.listOrders().forEach((o) => { if (!isCancelled(o)) orderDates(o).forEach((d) => { counts[d] = (counts[d] || 0) + 1; }); });
       const months = [0,1,2,3,4,5,6,7,8,9,10,11].map(monthNameFull);
       const dows = (getLang() === "en") ? "S M T W T F S".split(" ") : "A I S R K J S".split(" ");
       let cells = dows.map((d) => '<div class="dow">' + d + "</div>").join("");
@@ -955,7 +966,8 @@
       }
       const baki = orderBalance(order);
       const shown = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
-      const stages = flow.map((id) => '<button type="button" data-stage="' + id + '" class="' + (shown === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
+      /* awaiting_quote leaves only via "Hantar Sebut Harga"; cancelled is terminal. */
+      const stages = (shown === "cancelled" || shown === "awaiting_quote") ? "" : flow.filter((id) => id !== "awaiting_quote").map((id) => '<button type="button" data-stage="' + id + '" class="' + (shown === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
       const phone = order.phone || "";
       const pays = (order.payments || []).map((p) => '<div class="pay-row"><span>' + icon("camera", 16) + " " + payMethodLabel(p) + " · " + (p.at || p.payment_date ? formatDateTimeMy(p.at || p.payment_date) : "") + "</span><span>−" + money(p.amount) + "</span></div>").join("");
       document.getElementById("detailBody").innerHTML =

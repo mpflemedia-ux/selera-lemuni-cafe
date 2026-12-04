@@ -209,6 +209,8 @@ const I18N = {
     errCart: "Troli masih kosong.",
     errDates: "Sila pilih sekurang-kurangnya satu tarikh.",
     submitFail: "Gagal hantar pesanan",
+    st_awaiting_quote: "Menunggu Sebut Harga",
+    st_cancelled: "Dibatalkan",
     st_awaiting_payment: "Menunggu Bayaran",
     st_proof_submitted: "Menunggu Pengesahan",
     st_payment_confirmed: "Bayaran Disahkan",
@@ -436,7 +438,10 @@ const I18N = {
     compressFail: "Gagal mampatkan imej",
     noFile: "Tiada fail",
     proofFile: "bukti",
-    loginEmail: "Log masuk dengan emel kafe"
+    loginEmail: "Log masuk dengan emel kafe",
+    grpQuote: "Menunggu Sebut Harga",
+    dashQuoteOne: "{n} pesanan menunggu sebut harga.",
+    dashQuoteMany: "{n} pesanan menunggu sebut harga."
 
   },
   en: {
@@ -648,6 +653,8 @@ const I18N = {
     errCart: "Cart is empty.",
     errDates: "Pick at least one date.",
     submitFail: "Could not submit the order",
+    st_awaiting_quote: "Awaiting Quote",
+    st_cancelled: "Cancelled",
     st_awaiting_payment: "Awaiting payment",
     st_proof_submitted: "Awaiting review",
     st_payment_confirmed: "Payment confirmed",
@@ -875,7 +882,10 @@ const I18N = {
     compressFail: "Could not compress the image",
     noFile: "No file",
     proofFile: "proof",
-    loginEmail: "Sign in with the cafe email"
+    loginEmail: "Sign in with the cafe email",
+    grpQuote: "Awaiting Quote",
+    dashQuoteOne: "{n} order is awaiting a quote.",
+    dashQuoteMany: "{n} orders are awaiting a quote."
 
   }
 };
@@ -1122,11 +1132,14 @@ function paidStatus(order) {
   return !!paidStages[st];
 }
 function orderBalance(order) {
+  if (typeof isCancelled === "function" && isCancelled(order)) return 0;
   if (order.balance != null && order.balance !== "") return Number(order.balance);
   return paidStatus(order) ? 0 : orderTotal(order);
 }
 function customerPaymentDue(order) {
   if (!order) return 0;
+  if (typeof isCancelled === "function" && isCancelled(order)) return 0;
+  if (typeof isQuotePending === "function" && isQuotePending(order)) return 0;
   if (order.balance != null && order.balance !== "") {
     const n = Number(order.balance);
     return Number.isFinite(n) ? Math.max(0, n) : 0;
@@ -1138,6 +1151,8 @@ function customerPaymentDue(order) {
 }
 function showCustomerPayBox(order) {
   if (!order) return false;
+  if (typeof isCancelled === "function" && isCancelled(order)) return false;
+  if (typeof isQuotePending === "function" && isQuotePending(order)) return false;
   if (customerPaymentDue(order) > 0) return true;
   const st = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
   return st === "awaiting_payment" && !(typeof paidStatus === "function" && paidStatus(order));

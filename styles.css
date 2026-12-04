@@ -1547,3 +1547,21 @@ img.exp-thumb { object-fit: cover; }
 
 .menu .group-h { margin-top: 24px; margin-bottom: 8px; }
 .cat-chip .chip-x { margin-left: 4px; font-weight: 800; }
+
+/* Quote workflow (awaiting_quote / cancelled) */
+.spill.muted { background: #EEE7E9; color: var(--muted); }
+.d-count {
+  margin-left: auto; background: var(--accent); color: #fff; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 800; min-width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 7px;
+}
+.quote-alert {
+  display: flex; align-items: center; gap: 10px; width: calc(100% - 28px); margin: 4px 14px 10px;
+  padding: 12px 14px; border-radius: 14px; border: 1px solid var(--accent-border);
+  background: var(--active-bg); color: var(--maroon); font-weight: 700; text-align: left;
+}
+.quote-alert span:first-of-type { flex: 1; min-width: 0; }
+.quote-alert .count {
+  background: var(--accent); color: #fff; border-radius: 999px; font-size: 0.75rem;
+  min-width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0 7px;
+}
