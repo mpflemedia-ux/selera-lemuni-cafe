@@ -1,0 +1,34 @@
+--- a/sql/quote_workflow/2026-12-04_quote_workflow.sql:slc_submit_order
++++ b/sql/rate_limit/2026-12-04_submit_rate_limit.sql:slc_submit_order
+@@ -105,12 +105,14 @@
+   end if;
+ 
+   v_phone_hash := encode(sha256(convert_to(s.tenant_id::text || ':' || v_phone_norm, 'UTF8')), 'hex');
+-  select count(*) into v_recent from public.slc_submit_log
+-    where tenant_id = s.tenant_id and phone_hash = v_phone_hash and created_at > now() - interval '6 hours';
+-  if v_recent >= 8 then raise exception 'Too many orders from this number. Please try later.'; end if;
+-  select count(*) into v_hour_count from public.slc_submit_log
+-    where tenant_id = s.tenant_id and created_at > now() - interval '1 hour';
+-  if v_hour_count >= 40 then raise exception 'Cafe is busy. Please try later.'; end if;
++  if not v_owner_manual then
++    select count(*) into v_recent from public.slc_submit_log
++      where tenant_id = s.tenant_id and phone_hash = v_phone_hash and created_at > now() - interval '6 hours';
++    if v_recent >= 12 then raise exception 'Too many orders from this number. Please try later.'; end if;
++    select count(*) into v_hour_count from public.slc_submit_log
++      where tenant_id = s.tenant_id and created_at > now() - interval '1 hour';
++    if v_hour_count >= 60 then raise exception 'Cafe is busy. Please try later.'; end if;
++  end if;
+ 
+   if v_mode = 'package' then
+     if jsonb_typeof(v_days) <> 'array' or jsonb_array_length(v_days) < 1 then
+@@ -338,7 +340,9 @@
+   insert into public.slc_order_events (tenant_id, order_id, status, note)
+   values (s.tenant_id, v_order, case when v_type = 'delivery' and not v_owner_manual then 'awaiting_quote' else 'awaiting_payment' end, 'submitted');
+ 
+-  insert into public.slc_submit_log (tenant_id, phone_hash) values (s.tenant_id, v_phone_hash);
++  if not v_owner_manual then
++    insert into public.slc_submit_log (tenant_id, phone_hash) values (s.tenant_id, v_phone_hash);
++  end if;
+ 
+   return jsonb_build_object(
+     'order_id', v_order,
