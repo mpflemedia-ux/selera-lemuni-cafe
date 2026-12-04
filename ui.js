@@ -441,7 +441,19 @@ const I18N = {
     loginEmail: "Log masuk dengan emel kafe",
     grpQuote: "Menunggu Sebut Harga",
     dashQuoteOne: "{n} pesanan menunggu sebut harga.",
-    dashQuoteMany: "{n} pesanan menunggu sebut harga."
+    dashQuoteMany: "{n} pesanan menunggu sebut harga.",
+    addrNo: "No. Rumah / Unit",
+    addrJalan: "Nama Jalan / Lorong",
+    addrTaman: "Taman / Kampung",
+    addrPoskod: "Poskod",
+    addrBandar: "Bandar",
+    addrNegeri: "Negeri",
+    addrNota: "Nota Lokasi",
+    addrNotaPh: "cth: rumah pagar hijau, sebelah surau",
+    optionalShort: "(pilihan)",
+    quickLocLabel: "Lokasi pantas",
+    errAddrMissing: "Sila isi {field}.",
+    errPoskod: "Poskod mesti 5 digit."
 
   },
   en: {
@@ -885,7 +897,19 @@ const I18N = {
     loginEmail: "Sign in with the cafe email",
     grpQuote: "Awaiting Quote",
     dashQuoteOne: "{n} order is awaiting a quote.",
-    dashQuoteMany: "{n} orders are awaiting a quote."
+    dashQuoteMany: "{n} orders are awaiting a quote.",
+    addrNo: "House / Unit No.",
+    addrJalan: "Street / Lane",
+    addrTaman: "Taman / Kampung",
+    addrPoskod: "Postcode",
+    addrBandar: "Town",
+    addrNegeri: "State",
+    addrNota: "Location Note",
+    addrNotaPh: "e.g. green gate, next to the surau",
+    optionalShort: "(optional)",
+    quickLocLabel: "Quick location",
+    errAddrMissing: "Please fill in {field}.",
+    errPoskod: "Postcode must be 5 digits."
 
   }
 };
