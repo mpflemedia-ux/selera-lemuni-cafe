@@ -11,6 +11,13 @@ select 'base: live slc_submit_order has old limits (8 / 40)',
        d like '%v_recent >= 8 then%' and d like '%v_hour_count >= 40 then%' and d not like '%if not v_owner_manual then%',
        md5(d)
   from (select pg_get_functiondef('public.slc_submit_order(text,jsonb)'::regprocedure) d) x;
+-- 0b) dependency: the 20-second double-tap guard trigger exists and is enabled (left unchanged by this migration)
+insert into _t(step, ok, detail)
+select 'base: trigger slc_orders_prevent_dup_submit exists + enabled',
+       count(*) = 1 and bool_and(tg.tgenabled::text <> 'D'),
+       coalesce(string_agg(tg.tgname::text || ' tgenabled=' || tg.tgenabled::text, ', '), '(missing)')
+  from pg_trigger tg
+ where tg.tgrelid = 'public.slc_orders'::regclass and tg.tgname = 'slc_orders_prevent_dup_submit' and not tg.tgisinternal;
 
 CREATE OR REPLACE FUNCTION public.slc_submit_order(p_token text, p_payload jsonb)
  RETURNS jsonb
@@ -412,7 +419,8 @@ begin
   v_ok := 0; v_err := null;
   for i in 1..15 loop
     begin
-      r := public.slc_submit_order(v_token, v_payload || jsonb_build_object('owner_manual', true));
+      -- unique item note per call so the 20s dup guard (same phone/date/items) never fires
+      r := public.slc_submit_order(v_token, jsonb_set(v_payload, '{items,0,note}', to_jsonb('rl-owner-' || i)) || jsonb_build_object('owner_manual', true));
       if r->>'status' = 'awaiting_payment' then v_ok := v_ok + 1; end if;
     exception when others then v_err := coalesce(v_err, '#' || i || ': ' || sqlerrm);
     end;
@@ -429,14 +437,14 @@ begin
   v_ok := 0; v_bad := null;
   for i in 1..12 loop
     begin
-      r := public.slc_submit_order(v_token, v_payload);
+      r := public.slc_submit_order(v_token, jsonb_set(v_payload, '{items,0,note}', to_jsonb('rl-cust-' || i)));
       if r->>'status' = 'awaiting_quote' then v_ok := v_ok + 1; end if;
     exception when others then v_bad := coalesce(v_bad, '#' || i || ': ' || sqlerrm);
     end;
   end loop;
   v_err := null;
   begin
-    perform public.slc_submit_order(v_token, v_payload);
+    perform public.slc_submit_order(v_token, jsonb_set(v_payload, '{items,0,note}', to_jsonb('rl-cust-13'::text)));
   exception when others then v_err := sqlerrm;
   end;
   execute 'reset role';
@@ -451,11 +459,27 @@ begin
   execute 'set local role authenticated';
   v_err := null;
   begin
-    r := public.slc_submit_order(v_token, v_payload || jsonb_build_object('owner_manual', true));
+    r := public.slc_submit_order(v_token, jsonb_set(v_payload, '{items,0,note}', to_jsonb('rl-owner-after'::text)) || jsonb_build_object('owner_manual', true));
   exception when others then v_err := sqlerrm;
   end;
   execute 'reset role';
   insert into _t(step, ok, detail) values ('owner_manual after customer quota full -> still allowed', v_err is null and r->>'status' = 'awaiting_payment', coalesce(v_err, r->>'status'));
+
+  -- 3b) dup guard still active: same payload twice in a row (owner session) -> 2nd rejected
+  execute 'set local role authenticated';
+  v_bad := null; v_err := null;
+  begin
+    r := public.slc_submit_order(v_token, jsonb_set(v_payload, '{items,0,note}', to_jsonb('rl-dup'::text)) || jsonb_build_object('owner_manual', true));
+  exception when others then v_bad := sqlerrm;
+  end;
+  begin
+    perform public.slc_submit_order(v_token, jsonb_set(v_payload, '{items,0,note}', to_jsonb('rl-dup'::text)) || jsonb_build_object('owner_manual', true));
+  exception when others then v_err := sqlerrm;
+  end;
+  execute 'reset role';
+  insert into _t(step, ok, detail) values ('dup guard: same payload twice -> 1st ok, 2nd Order already submitted',
+    v_bad is null and v_err = 'Order already submitted. Please wait a moment.',
+    '1st: ' || coalesce(v_bad, 'ok') || ' | 2nd: ' || coalesce(v_err, '(no error!)'));
 
   -- 4) anon with owner_manual=true -> Owner session required
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
