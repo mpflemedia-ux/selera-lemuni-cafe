@@ -831,6 +831,7 @@ declare
   v_token text := 'f64a25a2c0f998b22c9e973e9d22d06c51bc5ccfeed1800e';
   v_owner uuid; v_owner_email text; v_c1 text; v_set jsonb; v_date date;
   v_payload jsonb; r jsonb; v_m uuid; v_o public.slc_orders; v_ok boolean; v_err text;
+  v_j jsonb; v_col record; v_cols text;
 begin
   select up.id, au.email into v_owner, v_owner_email
     from public.user_profiles up left join auth.users au on au.id = up.id
@@ -880,7 +881,39 @@ begin
   execute 'reset role';
 
   -- revert blocked with a pending proof
-  insert into public.slc_payment_proofs (order_id, filename, mime, size_bytes, status) values (v_m, 'test.jpg', 'image/jpeg', 1, 'pending');
+  -- Fill the known proof columns, then any other NOT NULL column without a default (by type),
+  -- read from the live table definition so this works whatever extra columns production has.
+  v_j := jsonb_build_object(
+    'tenant_id', v_tid, 'order_id', v_m, 'filename', 'test.jpg', 'mime', 'image/jpeg',
+    'size_bytes', 1024, 'status', 'pending',
+    'storage_path', v_tid::text || '/' || v_m::text || '/test.jpg');
+  for v_col in
+    select c.column_name, c.data_type, c.udt_name from information_schema.columns c
+    where c.table_schema = 'public' and c.table_name = 'slc_payment_proofs'
+      and c.is_nullable = 'NO' and c.column_default is null and c.is_identity = 'NO'
+      and c.is_generated = 'NEVER'
+  loop
+    if not (v_j ? v_col.column_name) then
+      v_j := v_j || jsonb_build_object(v_col.column_name, case
+        when v_col.udt_name = 'uuid' then to_jsonb(v_owner)
+        when v_col.data_type in ('integer','bigint','smallint','numeric','real','double precision') then to_jsonb(0)
+        when v_col.data_type = 'boolean' then to_jsonb(false)
+        when v_col.data_type like 'timestamp%' or v_col.data_type = 'date' then to_jsonb(now())
+        when v_col.data_type in ('json','jsonb') then '{}'::jsonb
+        when v_col.data_type = 'ARRAY' then '[]'::jsonb
+        else to_jsonb('test'::text) end);
+    end if;
+  end loop;
+  select string_agg(quote_ident(k), ', ') into v_cols from jsonb_object_keys(v_j) k
+    where exists (select 1 from information_schema.columns c
+                  where c.table_schema = 'public' and c.table_name = 'slc_payment_proofs' and c.column_name = k);
+  begin
+    execute format('insert into public.slc_payment_proofs (%s) select %s from jsonb_populate_record(null::public.slc_payment_proofs, $1)', v_cols, v_cols)
+      using v_j;
+    insert into _t(step, ok, detail) values ('fixture: pending proof inserted', true, v_cols);
+  exception when others then
+    insert into _t(step, ok, detail) values ('fixture: pending proof inserted', false, sqlstate || ' ' || sqlerrm || ' | cols: ' || v_cols);
+  end;
   execute 'set local role authenticated';
   v_ok := false; v_err := null;
   begin perform public.slc_owner_set_status(v_m, 'awaiting_quote', null);
