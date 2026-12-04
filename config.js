@@ -797,20 +797,20 @@ function customerWaTemplates(order, kind, extra) {
   const slot = slotById(order.slot);
   const when = [order.date ? formatDateMy(order.date) : "", slot ? slot.label : ""].filter(Boolean).join(", ");
   if (kind === "payment") {
-    return "Assalamualaikum, " + name + ".\n\nBayaran untuk pesanan di " + CONFIG.cafeName + " telah diterima. Pesanan dimasukkan ke kalendar" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
+    return "Salam, " + name + ".\n\nBayaran untuk pesanan di " + CONFIG.cafeName + " telah diterima. Pesanan dimasukkan ke kalendar" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
   }
   if (kind === "proof_rejected") {
     const reason = extra.reason || order.proofRejectReason || "—";
-    return "Assalamualaikum, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link ini:\n" + trackUrl(order) + "\n\nAtau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
+    return "Salam, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link ini:\n" + trackUrl(order) + "\n\nAtau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
   }
   if (kind === "ready") {
     if (isDeliveryOnly() || order.type === "delivery") {
-      return "Assalamualaikum, " + name + ".\n\nMakanan dah siap. Rider Lalamove akan diatur sebentar lagi.\n\nTerima kasih.\nKak Nur";
+      return "Salam, " + name + ".\n\nMakanan dah siap. Rider Lalamove akan diatur sebentar lagi.\n\nTerima kasih.\nKak Nur";
     }
-    return "Assalamualaikum, " + name + ".\n\nMakanan dah siap dan boleh diambil" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
+    return "Salam, " + name + ".\n\nMakanan dah siap dan boleh diambil" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
   }
   if (kind === "rider") {
-    return "Assalamualaikum, " + name + ".\n\nRider Lalamove sudah dalam perjalanan menghantar pesanan.\n\nTerima kasih.\nKak Nur";
+    return "Salam, " + name + ".\n\nRider Lalamove sudah dalam perjalanan menghantar pesanan.\n\nTerima kasih.\nKak Nur";
   }
   return "";
 }
@@ -859,7 +859,7 @@ function waOrderToCafe(order, link) {
   const s = S();
   const isDel = isDeliveryOnly() || order.type === "delivery";
   const L = [];
-  L.push("Assalamualaikum Kak Nur, saya nak buat pesanan.");
+  L.push("Salam Kak Nur, saya nak buat pesanan.");
   L.push("");
   L.push("*Pesanan " + waOrderNo(order) + "*");
   L.push("Nama: " + (order.name || ""));
@@ -897,7 +897,7 @@ function waOrderToCafe(order, link) {
 }
 function waQuoteText(order) {
   const food = foodTotal(order), fee = lalamoveTotal(order);
-  return "Assalamualaikum " + (order.name || "") + ",\n\n" +
+  return "Salam " + (order.name || "") + ",\n\n" +
     "Terima kasih atas pesanan anda. Berikut sebut harga untuk pesanan " + waOrderNo(order) + ":\n\n" +
     "Jumlah makanan: " + money(food) + "\n" +
     "Caj penghantaran: " + money(fee) + "\n" +
@@ -907,10 +907,10 @@ function waQuoteText(order) {
     "Terima kasih.\nKak Nur";
 }
 function waProofNotifyText(order) {
-  return "Assalamualaikum Kak Nur, saya dah buat pembayaran untuk pesanan " + waOrderNo(order) + " dan muat naik bukti bayaran.\n" + trackUrl(order);
+  return "Salam Kak Nur, saya dah buat pembayaran untuk pesanan " + waOrderNo(order) + " dan muat naik bukti bayaran.\n" + trackUrl(order);
 }
 function waReceiptText(order) {
-  return "Assalamualaikum " + (order.name || "") + ",\n\n" +
+  return "Salam " + (order.name || "") + ",\n\n" +
     "Bayaran untuk pesanan " + waOrderNo(order) + " telah disahkan. Terima kasih!\n" +
     "Resit boleh dilihat dan dimuat turun di sini:\n" + trackUrl(order) + "\n\n" +
     "Pesanan anda akan dihantar pada " + waOrderDayText(order) + " (" + WA_SLOT_TEXT + ").\n\n" +

@@ -188,7 +188,7 @@ const I18N = {
     pinDefaultMsg: "PIN lalai 1234 masih digunakan dan semua orang tahu. Tukar PIN sekarang?",
     pinDefaultYes: "Tukar PIN",
     pinDefaultWarn: "PIN lalai 1234 masih digunakan. Sila tukar PIN di bawah.",
-    trackMsg: "Assalamualaikum, {name}.\n\nLink jejak: {url}\n\n{sender}",
+    trackMsg: "Salam, {name}.\n\nLink jejak: {url}\n\n{sender}",
     trackDate: "Tarikh hantar",
     trackSlot: "Waktu hantar",
     pinNotDefault: "Pilih PIN selain 1234.",
@@ -675,7 +675,7 @@ const I18N = {
     pinDefaultMsg: "The default PIN 1234 is still in use and everyone knows it. Change the PIN now?",
     pinDefaultYes: "Change PIN",
     pinDefaultWarn: "The default PIN 1234 is still in use. Please change it below.",
-    trackMsg: "Assalamualaikum, {name}.\n\nTracking link: {url}\n\n{sender}",
+    trackMsg: "Salam, {name}.\n\nTracking link: {url}\n\n{sender}",
     trackDate: "Delivery date",
     trackSlot: "Delivery time",
     pinNotDefault: "Choose a PIN other than 1234.",
@@ -1320,7 +1320,7 @@ function paymentInfoMessage(order) {
   const cafe = (typeof S === "function" && S().cafeName) || "Selera Lemuni Cafe";
   const contact = (typeof S === "function" && S().contactName) || "Kak Nur";
   const lines = [
-    "Assalamualaikum, " + ((order && order.name) || "") + ".",
+    "Salam, " + ((order && order.name) || "") + ".",
     "",
     "Maklumat bayaran " + cafe + ":",
     p.bank,
