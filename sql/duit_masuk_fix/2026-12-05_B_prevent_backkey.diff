@@ -1,0 +1,81 @@
+--- a/slc_owner_confirm_payment
++++ b/slc_owner_confirm_payment
+@@ -1,4 +1,4 @@
+-CREATE OR REPLACE FUNCTION public.slc_owner_confirm_payment(p_order_id uuid, p_amount numeric DEFAULT NULL::numeric, p_method text DEFAULT 'duitnow'::text)
++CREATE FUNCTION public.slc_owner_confirm_payment(p_order_id uuid, p_amount numeric DEFAULT NULL::numeric, p_method text DEFAULT 'duitnow'::text, p_payment_date date DEFAULT NULL::date)
+  RETURNS jsonb
+  LANGUAGE plpgsql
+  SECURITY DEFINER
+@@ -13,10 +13,23 @@
+   v_method text;
+   v_inv public.invoices;
+   v_status text;
++  v_pay_date date;
+ begin
+   tid := public.slc_require_owner_tenant();
+   select * into o from public.slc_orders where id = p_order_id and tenant_id = tid and deleted_at is null;
+   if not found then raise exception 'Order not found'; end if;
++  -- payment date (2026-12-05): explicit date must be within the last 120 days;
++  -- otherwise a back-keyed order (created after its order date) is paid on its order date, else today
++  if p_payment_date is not null then
++    if p_payment_date > public.slc_today_my() or p_payment_date < public.slc_today_my() - 120 then
++      raise exception 'Invalid payment date';
++    end if;
++    v_pay_date := p_payment_date;
++  elsif o.primary_date is not null and (o.created_at at time zone 'Asia/Kuala_Lumpur')::date > o.primary_date then
++    v_pay_date := o.primary_date;
++  else
++    v_pay_date := public.slc_today_my();
++  end if;
+   if o.status = 'awaiting_quote' then raise exception 'Send the quote first'; end if;
+   if o.invoice_id is null then raise exception 'Invoice missing'; end if;
+   select * into v_inv from public.invoices where id = o.invoice_id and tenant_id = tid;
+@@ -57,7 +70,7 @@
+     payment_date, payment_method, amount, notes, status, created_by, pay_channel
+   ) values (
+     tid, v_inv.branch_id, v_ref, 'receipt', o.customer_id, o.customer_name,
+-    public.slc_today_my(),
++    v_pay_date,
+     case when v_method = 'cash' then 'cash' when v_method = 'ewallet' then 'ewallet' else 'bank_transfer' end,
+     v_amt, 'Online order ' || coalesce(o.receipt_no, ''), 'completed', auth.uid(),
+     case when v_method in ('duitnow','ewallet') then v_method else 'duitnow' end
+@@ -70,7 +83,7 @@
+     set paid_amt = coalesce(paid_amt, 0) + v_amt,
+         balance = greatest(total - (coalesce(paid_amt, 0) + v_amt), 0),
+         status = case when (coalesce(paid_amt, 0) + v_amt) >= total - 0.009 then 'paid' else 'partial' end,
+-        paid_date = case when (coalesce(paid_amt, 0) + v_amt) >= total - 0.009 then public.slc_today_my() else paid_date end
++        paid_date = case when (coalesce(paid_amt, 0) + v_amt) >= total - 0.009 then v_pay_date else paid_date end
+     where id = o.invoice_id and tenant_id = tid;
+ 
+   update public.slc_payment_proofs
+--- a/slc_submit_order
++++ b/slc_submit_order
+@@ -60,6 +60,7 @@
+   v_origin_lng numeric;
+   v_bound numeric;
+   v_owner_manual boolean := false;
++  v_inv_date date;
+ begin
+   s := public.slc_settings_for_token(p_token);
+   select * into tn from public.tenants where id = s.tenant_id and deleted_at is null and is_active is distinct from false;
+@@ -245,6 +246,11 @@
+   v_track := encode(gen_random_bytes(24), 'hex');
+   v_receipt := public.generate_ref_no(s.tenant_id, 'SLC', v_yymm);
+   v_inv_ref := public.generate_ref_no(s.tenant_id, 'INV', v_yymm);
++  -- owner_manual back-keyed order (date before today): invoice dated on the order date, not today
++  v_inv_date := public.slc_today_my();
++  if v_owner_manual and v_date is not null and v_date < v_inv_date then
++    v_inv_date := v_date;
++  end if;
+ 
+   insert into public.invoices (
+     tenant_id, branch_id, customer_id, customer_name, customer_addr,
+@@ -253,7 +259,7 @@
+     notes, currency, terms
+   ) values (
+     s.tenant_id, v_branch, v_cust, v_name, coalesce(v_addr, tn.city),
+-    v_inv_ref, 'unpaid', 'invoice', public.slc_today_my(), public.slc_today_my(),
++    v_inv_ref, 'unpaid', 'invoice', v_inv_date, v_inv_date,
+     v_food_total, 0, 0, 0, v_total, 0, v_total,
+     'Online order ' || v_receipt, coalesce(tn.currency, 'MYR'), tn.invoice_terms
+   ) returning id into v_inv;
