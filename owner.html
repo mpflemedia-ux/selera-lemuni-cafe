@@ -502,7 +502,8 @@
       const typeCls = isDel ? "hantar" : "ambil";
       const typeLab = isDel ? t("delivery") : t("pickup");
       const typeIco = isDel ? icon("truck", 12) : icon("bag", 12);
-      const pay = paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>"
+      /* payment_confirmed already shows "Bayaran Disahkan" as the status pill; skip the duplicate pay pill. */
+      const pay = paidStatus(o) ? (shown === "payment_confirmed" ? "" : '<span class="spill ok">' + t("paid") + "</span>")
         : ((shown === "awaiting_quote" || shown === "cancelled") ? "" : '<span class="spill warn">' + t("unpaid") + "</span>");
       let stCls = "info";
       if (shown === "awaiting_payment" || shown === "awaiting_quote") stCls = "warn";
