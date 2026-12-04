@@ -118,7 +118,8 @@
           : (quote ? '<span class="spill info">' + t("st_awaiting_quote") + "</span>"
           : (proofSent ? '<span class="spill amber">' + t("proofSubmitted") + "</span>"
           : '<span class="spill warn">' + t("unpaid") + "</span>")));
-        const canUpload = !paid && !quote && !cancelled;
+        /* While a proof waits for review only the saved proof + Maklumkan Kak Nur show; a reject brings upload back. */
+        const canUpload = !paid && !quote && !cancelled && !proofSent;
         const due = (typeof customerPaymentDue === "function") ? customerPaymentDue(order) : orderBalance(order);
         const showPayBox = (typeof showCustomerPayBox === "function") ? showCustomerPayBox(order) : (due > 0);
         const savedProofs = (order.proofs || []);
@@ -181,7 +182,7 @@
               (payRefs.length ? '<p class="hint" style="padding:0 2px 6px">' + escapeHtml(t("payRefLabel") + ": " + payRefs.join(", ")) + "</p>" : "") +
               '<div id="trackReceipt" class="track-receipt"></div>'
             : "") +
-          '<a class="btn-wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp ' + escapeHtml(s.contactName || "kafe") + " · " + escapeHtml(s.whatsappDisplay) + "</a>";
+          (proofSent ? "" : '<a class="btn-wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp ' + escapeHtml(s.contactName || "kafe") + " · " + escapeHtml(s.whatsappDisplay) + "</a>");
         if (paid && !cancelled && typeof ReceiptView !== "undefined") {
           ReceiptView.mount(document.getElementById("trackReceipt"), order, { share: false });
         }
