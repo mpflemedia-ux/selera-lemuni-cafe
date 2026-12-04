@@ -1600,7 +1600,7 @@
         '<label>' + t("fldMaxAdvance") + "</label>" +
         '<input class="field" id="maxAdvanceDays" type="number" min="7" max="90" value="' + escapeHtml(String(s.maxAdvanceDays != null ? s.maxAdvanceDays : 28)) + '" />' +
         '<label>' + t("fldCutoffHour") + "</label>" +
-        '<input class="field" id="cutoffTime" type="time" step="60" value="' + escapeHtml((typeof cutoffTimeValue === "function") ? cutoffTimeValue() : "20:00") + '" />' +
+        '<input class="field" id="cutoffTime" type="time" step="60" value="' + escapeHtml((typeof cutoffTimeValue === "function") ? cutoffTimeValue() : "18:00") + '" />' +
         '<p class="hint">' + t("datesHint") + "</p>" +
         '<button type="button" class="btn-primary" data-save-dates style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">' + t("secPayment") + '</div><div class="card">' +
@@ -1707,7 +1707,7 @@
         if (maxD < 7) maxD = 7;
         if (maxD > 90) maxD = 90;
         let cutM = parseCutoffTime(val("cutoffTime"));
-        if (cutM == null) cutM = 20 * 60;
+        if (cutM == null) cutM = 18 * 60;
         const cutT = String(Math.floor(cutM / 60)).padStart(2, "0") + ":" + String(cutM % 60).padStart(2, "0");
         /* cutoffHour rounded up for readers that only know whole hours (never stricter than cutoffTime). */
         saveSettings({ blockedDates: blocked, maxAdvanceDays: maxD, cutoffTime: cutT, cutoffHour: Math.min(23, Math.ceil(cutM / 60)) });

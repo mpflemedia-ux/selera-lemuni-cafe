@@ -80,8 +80,8 @@ const CONFIG = {
   maxAdvanceDays: 28,
   /* Order cutoff (Asia/Kuala_Lumpur) on the day before delivery. Overridable in Tetapan:
      cutoffTime "HH:MM"; cutoffHour is kept as the whole hour for older readers. */
-  cutoffTime: "20:00",
-  cutoffHour: 20,
+  cutoffTime: "18:00",
+  cutoffHour: 18,
   /* 'delivery' = Lalamove only. Set to 'pickup_and_delivery' to show Ambil again. */
   fulfilment: "delivery",
   logo: "logo.png",
@@ -657,7 +657,7 @@ function moneyInParts(payRows) {
   return { food: food, fee: fee, received: received };
 }
 
-/* Tutup Sabtu & Ahad. Order sehari awal. Selepas waktu tutup (default 8.00 malam), esok juga ditutup. */
+/* Tutup Sabtu & Ahad. Order sehari awal. Selepas waktu tutup (default 6.00 petang), esok juga ditutup. */
 function parseCutoffTime(v) {
   const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(v == null ? "" : v).trim());
   if (!m) return null;
@@ -665,7 +665,7 @@ function parseCutoffTime(v) {
   if (h > 23 || mi > 59) return null;
   return h * 60 + mi;
 }
-/* Minutes after midnight. Saved cutoffTime wins, then a saved cutoffHour, then CONFIG (20:00). */
+/* Minutes after midnight. Saved cutoffTime wins, then a saved cutoffHour, then CONFIG (18:00). */
 function cutoffMinutes() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { saved = {}; }
@@ -675,13 +675,13 @@ function cutoffMinutes() {
     return Math.min(23, Math.max(0, Math.floor(Number(saved.cutoffHour)))) * 60;
   }
   const t2 = parseCutoffTime(CONFIG.cutoffTime);
-  return t2 != null ? t2 : 20 * 60;
+  return t2 != null ? t2 : 18 * 60;
 }
 function cutoffTimeValue() {
   const m = cutoffMinutes();
   return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 }
-/* "8.00 malam" / "8.00 pm" */
+/* "6.00 petang" / "6.00 pm" */
 function cutoffTimeLabel(lang) {
   const m = cutoffMinutes(), h = Math.floor(m / 60), mm = String(m % 60).padStart(2, "0");
   const h12 = (h % 12) || 12;
