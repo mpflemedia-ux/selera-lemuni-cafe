@@ -433,6 +433,25 @@ const DataAPI = {
     return DataAPI._putCache(order);
   },
 
+  /* B6: owner edits items while the order is awaiting_quote (server recalculates invoice). */
+  updateItems: async function (order, items) {
+    const lines = (items || []).map((it) => ({ code: slcMenuCode(it), qty: Number(it.qty) || 0, opts: it.opts || {}, note: it.note || "" }));
+    if (DataAPI.live() && order.mcoreOrderId) {
+      const { error } = await DataAPI._sb.rpc("slc_owner_update_items", {
+        p_order_id: order.mcoreOrderId,
+        p_items: lines
+      });
+      if (error) throw new Error(error.message || "Gagal kemaskini item");
+      await DataAPI.refreshOrders();
+      return DataAPI.getOrder(order.id);
+    }
+    if (order.status !== "awaiting_quote") throw new Error("Items can only be edited while awaiting quote");
+    order.items = (items || []).map((it) => ({ id: it.id, code: it.code || slcMenuCode(it), name: it.name, qty: Number(it.qty) || 1, price: Number(it.price) || 0, opts: it.opts || {}, note: it.note || "" }));
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({ status: order.status, at: new Date().toISOString(), note: "items_edited" });
+    return DataAPI._putCache(order);
+  },
+
   setStatus: async function (order, status, deliveryFee) {
     if (DataAPI.live() && order.mcoreOrderId) {
       const { error } = await DataAPI._sb.rpc("slc_owner_set_status", {

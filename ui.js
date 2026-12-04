@@ -517,7 +517,18 @@ const I18N = {
     cookOrdersMany: "{n} pesanan",
     clearDetails: "Kosongkan Maklumat",
     errPhoneMy: "Nombor telefon tidak sah. Contoh: 012-3456789 atau 011-23456789.",
-    cutoffClosedHint: "Tempahan untuk esok ditutup selepas {time}."
+    cutoffClosedHint: "Tempahan untuk esok ditutup selepas {time}.",
+    editItemsBtn: "Edit Item",
+    editItemsTitle: "Edit Item",
+    editItemsFor: "Pesanan {name}",
+    itemsLockHint: "Item boleh diubah sebelum sebut harga dihantar. Selepas itu item dikunci.",
+    itemsUpdated: "Item dikemas kini",
+    saveItems: "Simpan Item",
+    errItemsLocked: "Item dikunci kerana sebut harga sudah dihantar.",
+    errItemsSetOnly: "Hanya pesanan set boleh diubah.",
+    errAlreadyPaid: "Pesanan ini sudah dibayar.",
+    errTooManyItems: "Terlalu banyak item (maksimum 30 baris).",
+    errOrderNotFound: "Pesanan tidak dijumpai."
 
   },
   en: {
@@ -1037,7 +1048,18 @@ const I18N = {
     cookOrdersMany: "{n} orders",
     clearDetails: "Clear Details",
     errPhoneMy: "Invalid phone number. Example: 012-3456789 or 011-23456789.",
-    cutoffClosedHint: "Orders for tomorrow close after {time}."
+    cutoffClosedHint: "Orders for tomorrow close after {time}.",
+    editItemsBtn: "Edit Items",
+    editItemsTitle: "Edit Items",
+    editItemsFor: "Order for {name}",
+    itemsLockHint: "Items can be changed before the quote is sent. After that they are locked.",
+    itemsUpdated: "Items updated",
+    saveItems: "Save Items",
+    errItemsLocked: "Items are locked because the quote has been sent.",
+    errItemsSetOnly: "Only set orders can be edited.",
+    errAlreadyPaid: "This order is already paid.",
+    errTooManyItems: "Too many items (max 30 lines).",
+    errOrderNotFound: "Order not found."
 
   }
 };
@@ -1396,6 +1418,8 @@ function slcErrText(err) {
     [/cannot revert to quote/i, "errRevertQuote"], [/order is cancelled/i, "errOrderCancelled"],
     [/use slc_owner_cancel_order/i, "errUseCancel"], [/reason required/i, "errReasonRequired"],
     [/reason too long/i, "errReasonLong"],
+    [/items can only be edited/i, "errItemsLocked"], [/only set orders can be edited/i, "errItemsSetOnly"],
+    [/order already paid/i, "errAlreadyPaid"], [/too many items/i, "errTooManyItems"], [/order not found/i, "errOrderNotFound"],
     [/not allowed/i, "errNotAllowed"], [/invalid item/i, "errInvalidItem"], [/item not available/i, "errItemUnavailable"],
     [/delivery location required|invalid delivery location/i, "errLocationRequired"], [/delivery address required/i, "errAddress"],
     [/date not available|invalid date|invalid package date/i, "errDateUnavailable"], [/delivery time/i, "errSlotUnavailable"],

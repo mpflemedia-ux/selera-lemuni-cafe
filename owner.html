@@ -58,6 +58,7 @@
       <section id="view-orders" class="view hidden"></section>
       <section id="view-calendar" class="view hidden"></section>
       <section id="view-add" class="view hidden" style="padding:0 16px 16px"></section>
+      <section id="view-edititems" class="view hidden" style="padding:0 16px 16px"></section>
       <section id="view-menu" class="view hidden"></section>
       <section id="view-receipts" class="view hidden"></section>
       <section id="view-cook" class="view hidden"></section>
@@ -458,7 +459,7 @@
     const drawerFootBind = document.getElementById("drawerFoot");
     if (drawerFootBind) drawerFootBind.addEventListener("click", onDrawerNavClick);
 
-    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", menu: "menuPrices", receipts: "receipts", cook: "cookList", customers: "customers", settings: "settings", receipt: "receipts", do: "printDo", belanja: "expenses", pnl: "pnl", expform: "expenses" };
+    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", edititems: "editItemsTitle", menu: "menuPrices", receipts: "receipts", cook: "cookList", customers: "customers", settings: "settings", receipt: "receipts", do: "printDo", belanja: "expenses", pnl: "pnl", expform: "expenses" };
 
     const paperViews = { receipt: 1, do: 1 };
     function showView(name, extra) {
@@ -487,6 +488,7 @@
       if (name === "orders") renderOrders();
       if (name === "calendar") renderCalendar();
       if (name === "add") { if (prevView !== "add") manualLines = []; renderAdd(); }
+      if (name === "edititems") renderEditItems(extra);
       if (name === "menu") renderMenuPage();
       if (name === "receipts") renderReceipts();
       if (name === "cook") renderCook();
@@ -855,7 +857,7 @@
 
     function manualMenuItems() {
       const live = DataAPI.live && DataAPI.live();
-      return (S().menu || []).filter((m) => m.active !== false && (!live || m.code));
+      return (S().menu || []).filter((m) => (m.active !== false || manualLines.some((l) => String(l.id) === String(m.id))) && (!live || m.code));
     }
     let manualLines = [];
     function manualItemsHtml() {
@@ -1001,6 +1003,65 @@
       showView("orders"); openDetail((saved && saved.id) || order.id);
     }
 
+    /* B6: edit items while awaiting_quote — reuses the Tempahan Baru picker + option sheet. */
+    let editOrderId = null;
+    let savingItems = false;
+    function renderEditItems(id) {
+      editOrderId = id || editOrderId;
+      const order = editOrderId ? DataAPI.getOrder(editOrderId) : null;
+      const shown = order ? ((typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status) : "";
+      if (!order || shown !== "awaiting_quote" || order.mode === "package") {
+        if (order) showAppToast(t("errItemsLocked"), 3500);
+        showView("orders");
+        return;
+      }
+      manualLines = (order.items || []).map((l) => {
+        const m = menuById(l.id);
+        return { id: m ? m.id : l.id, code: l.code || (m && m.code) || "", name: (m && m.name) || l.name, price: (m && m.price != null) ? m.price : l.price, qty: Number(l.qty) || 1, opts: l.opts || {}, note: l.note || "" };
+      });
+      document.getElementById("view-edititems").innerHTML =
+        '<div class="list-head"><h2>' + t("editItemsTitle") + '</h2><button type="button" class="btn-ghost" id="editItemsBack" style="white-space:nowrap">' + t("cancel") + "</button></div>" +
+        '<p class="hint" style="margin:0 0 8px">' + escapeHtml(t("editItemsFor", { name: order.name || "" }) + (order.receiptNo ? " · #" + order.receiptNo : "")) + "</p>" +
+        '<div class="card">' + manualItemsHtml() + '<p class="hint" style="margin:8px 0 0">' + escapeHtml(t("itemsLockHint")) + '</p><p class="err" id="editItemsErr"></p></div>' +
+        '<div class="mi-sticky" id="miSticky">' +
+        '<div class="mi-sticky-info"><span class="mi-sticky-label">' + t("foodSubtotal") + '</span><span class="mi-sticky-total" id="miStickyTotal">' + stickyTotalText() + "</span></div>" +
+        '<button type="button" class="btn-primary" id="saveItems" style="white-space:nowrap">' + t("saveItems") + "</button></div>";
+    }
+    function showEditItemsErr(msg) {
+      const el = document.getElementById("editItemsErr");
+      if (el) { el.textContent = msg; el.classList.add("show"); } else showAppToast(msg, 3500);
+    }
+    async function saveEditedItems() {
+      if (savingItems) return;
+      const order = editOrderId ? DataAPI.getOrder(editOrderId) : null;
+      if (!order) { showView("orders"); return; }
+      const items = manualPickedItems();
+      if (!items.length) { showEditItemsErr(t("manualNeedItem")); return; }
+      const live = DataAPI.live && DataAPI.live();
+      const bad = items.find((it) => live && !slcMenuCode(it));
+      if (bad) { showEditItemsErr(t("errInvalidItem") + " (" + (bad.name || "?") + ")"); return; }
+      const btn = document.getElementById("saveItems");
+      savingItems = true; if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+      let fresh;
+      try { fresh = await DataAPI.updateItems(order, items); }
+      catch (ex) {
+        if (slcIsAuthError(ex)) ownerActionError(ex); else showEditItemsErr(slcErrText(ex));
+        return;
+      } finally {
+        savingItems = false; if (btn) { btn.disabled = false; btn.setAttribute("aria-busy", "false"); }
+      }
+      showAppToast(t("itemsUpdated"));
+      manualLines = [];
+      showView("orders");
+      openDetail((fresh && fresh.id) || order.id);
+    }
+    document.getElementById("app").addEventListener("click", (e) => {
+      if (e.target.id === "saveItems" || e.target.closest("#saveItems")) { saveEditedItems(); return; }
+      if (e.target.id === "editItemsBack" || e.target.closest("#editItemsBack")) {
+        const id = editOrderId; manualLines = []; showView("orders"); if (id) openDetail(id);
+      }
+    });
+
     function nextStatus(order) {
       const flow = statusFlowFor(order);
       const cur = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
@@ -1102,6 +1163,10 @@
         })() + "</div></div>" : "") +
         "</div>" + itemsHtml +
         '<div class="total-row"><span>' + t(isQuote ? "foodTotalLabel" : "total") + '</span><span>' + money(orderTotal(order)) + "</span></div>" +
+        ((isQuote && order.mode !== "package")
+          ? '<button type="button" class="btn btn-ghost" id="editItems" style="width:100%;margin:8px 0 0;white-space:nowrap">' + icon("pen", 16) + " " + t("editItemsBtn") + "</button>" +
+            '<p class="hint items-lock-hint" style="margin:4px 0 0">' + escapeHtml(t("itemsLockHint")) + "</p>"
+          : "") +
         (isQuote
           ? '<div class="quote-box"><div class="k">' + t("quoteBoxTitle") + "</div>" +
             "<label for='feeEdit'>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0.00' value='" + (fixedFee != null ? fixedFee : "") + "' />" +
@@ -1352,6 +1417,7 @@
         return;
       }
       if (e.target.id === "cancelOrder" || e.target.closest("#cancelOrder")) { startCancel(order); return; }
+      if (e.target.id === "editItems" || e.target.closest("#editItems")) { closeUiSheets(); showView("edititems", order.id); return; }
       if (e.target.id === "delOrder") {
         const oid = order.id;
         askConfirm(t("deleteOrderQ"), t("deleteOrderMsg", { name: order.name || order.id }), t("delete"), async () => {
