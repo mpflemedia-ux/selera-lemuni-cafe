@@ -209,6 +209,8 @@ const I18N = {
     errCart: "Troli masih kosong.",
     errDates: "Sila pilih sekurang-kurangnya satu tarikh.",
     submitFail: "Gagal hantar pesanan",
+    st_awaiting_quote: "Menunggu Sebut Harga",
+    st_cancelled: "Dibatalkan",
     st_awaiting_payment: "Menunggu Bayaran",
     st_proof_submitted: "Menunggu Pengesahan",
     st_payment_confirmed: "Bayaran Disahkan",
@@ -436,7 +438,53 @@ const I18N = {
     compressFail: "Gagal mampatkan imej",
     noFile: "Tiada fail",
     proofFile: "bukti",
-    loginEmail: "Log masuk dengan emel kafe"
+    loginEmail: "Log masuk dengan emel kafe",
+    grpQuote: "Menunggu Sebut Harga",
+    dashQuoteOne: "{n} pesanan menunggu sebut harga.",
+    dashQuoteMany: "{n} pesanan menunggu sebut harga.",
+    addrNo: "No. Rumah / Unit",
+    addrJalan: "Nama Jalan / Lorong",
+    addrTaman: "Taman / Kampung",
+    addrPoskod: "Poskod",
+    addrBandar: "Bandar",
+    addrNegeri: "Negeri",
+    addrNota: "Nota Lokasi",
+    addrNotaPh: "cth: rumah pagar hijau, sebelah surau",
+    optionalShort: "(pilihan)",
+    quickLocLabel: "Lokasi pantas",
+    errAddrMissing: "Sila isi {field}.",
+    errPoskod: "Poskod mesti 5 digit.",
+    submitOrder: "Hantar Pesanan",
+    thanksPill: "Pesanan dihantar",
+    thanksTitle: "Terima kasih!",
+    thanksQuoteMsg: "Pesanan anda telah dihantar. Sila tunggu Kak Nur menghantar jumlah penuh termasuk caj penghantaran.",
+    thanksPayMsg: "Pesanan anda telah dihantar. Sila buat bayaran melalui link pesanan di bawah.",
+    trackLinkLabel: "Link pesanan",
+    sendToKakNur: "Hantar ke WhatsApp Kak Nur",
+    foodTotalLabel: "Jumlah Makanan",
+    feeLaterNote: "Caj penghantaran mengikut kawasan dan akan dimaklumkan oleh Kak Nur.",
+    quotePendingTitle: "Sebut harga sedang disediakan",
+    quotePendingHint: "Kak Nur akan menghantar jumlah penuh termasuk caj penghantaran melalui WhatsApp.",
+    grandTotalDue: "Jumlah perlu dibayar",
+    proofSentHint: "Bukti bayaran dah dihantar. Tekan butang di bawah untuk maklumkan Kak Nur.",
+    notifyKakNur: "Maklumkan Kak Nur",
+    cancelledTitle: "Pesanan dibatalkan",
+    cancelReasonLabel: "Sebab",
+    receiptSection: "Resit",
+    payRefLabel: "No. rujukan bayaran",
+    quoteBoxTitle: "Sebut harga",
+    quoteFeeHint: "Isi caj penghantaran (0 = percuma). Butang ini simpan caj, tukar status ke Menunggu Bayaran dan buka WhatsApp pelanggan.",
+    sendQuote: "Hantar Sebut Harga",
+    quoteSent: "Sebut harga disimpan.",
+    sendReceipt: "Hantar Resit",
+    manualFeeHint: "Kosongkan jika belum tahu; boleh tukar kemudian dalam butiran pesanan.",
+    errFeeRequired: "Sila isi caj penghantaran dahulu (0 jika percuma).",
+    errQuoteFirst: "Hantar sebut harga dahulu.",
+    errRevertQuote: "Tidak boleh kembali ke sebut harga selepas bayaran atau bukti diterima.",
+    errOrderCancelled: "Pesanan ini telah dibatalkan.",
+    errUseCancel: "Guna butang Batal untuk membatalkan pesanan.",
+    errReasonRequired: "Sila nyatakan sebab.",
+    errReasonLong: "Sebab terlalu panjang (maks 200 aksara)."
 
   },
   en: {
@@ -648,6 +696,8 @@ const I18N = {
     errCart: "Cart is empty.",
     errDates: "Pick at least one date.",
     submitFail: "Could not submit the order",
+    st_awaiting_quote: "Awaiting Quote",
+    st_cancelled: "Cancelled",
     st_awaiting_payment: "Awaiting payment",
     st_proof_submitted: "Awaiting review",
     st_payment_confirmed: "Payment confirmed",
@@ -875,7 +925,53 @@ const I18N = {
     compressFail: "Could not compress the image",
     noFile: "No file",
     proofFile: "proof",
-    loginEmail: "Sign in with the cafe email"
+    loginEmail: "Sign in with the cafe email",
+    grpQuote: "Awaiting Quote",
+    dashQuoteOne: "{n} order is awaiting a quote.",
+    dashQuoteMany: "{n} orders are awaiting a quote.",
+    addrNo: "House / Unit No.",
+    addrJalan: "Street / Lane",
+    addrTaman: "Taman / Kampung",
+    addrPoskod: "Postcode",
+    addrBandar: "Town",
+    addrNegeri: "State",
+    addrNota: "Location Note",
+    addrNotaPh: "e.g. green gate, next to the surau",
+    optionalShort: "(optional)",
+    quickLocLabel: "Quick location",
+    errAddrMissing: "Please fill in {field}.",
+    errPoskod: "Postcode must be 5 digits.",
+    submitOrder: "Send Order",
+    thanksPill: "Order sent",
+    thanksTitle: "Thank you!",
+    thanksQuoteMsg: "Your order has been sent. Please wait for Kak Nur to send the full amount including the delivery fee.",
+    thanksPayMsg: "Your order has been sent. Please pay through the order link below.",
+    trackLinkLabel: "Order link",
+    sendToKakNur: "Send to Kak Nur on WhatsApp",
+    foodTotalLabel: "Food Total",
+    feeLaterNote: "The delivery fee depends on your area and Kak Nur will let you know.",
+    quotePendingTitle: "Your quote is being prepared",
+    quotePendingHint: "Kak Nur will send the full amount including the delivery fee on WhatsApp.",
+    grandTotalDue: "Amount to pay",
+    proofSentHint: "Your proof of payment is sent. Tap below to let Kak Nur know.",
+    notifyKakNur: "Let Kak Nur know",
+    cancelledTitle: "Order cancelled",
+    cancelReasonLabel: "Reason",
+    receiptSection: "Receipt",
+    payRefLabel: "Payment reference",
+    quoteBoxTitle: "Quote",
+    quoteFeeHint: "Enter the delivery fee (0 = free). This saves the fee, moves the order to Awaiting payment and opens the customer's WhatsApp.",
+    sendQuote: "Send Quote",
+    quoteSent: "Quote saved.",
+    sendReceipt: "Send Receipt",
+    manualFeeHint: "Leave empty if not known yet; you can change it later in the order details.",
+    errFeeRequired: "Please enter the delivery fee first (0 if free).",
+    errQuoteFirst: "Send the quote first.",
+    errRevertQuote: "Cannot go back to quote after a payment or proof.",
+    errOrderCancelled: "This order has been cancelled.",
+    errUseCancel: "Use the Cancel button to cancel an order.",
+    errReasonRequired: "Please give a reason.",
+    errReasonLong: "Reason is too long (max 200 characters)."
 
   }
 };
@@ -1122,11 +1218,16 @@ function paidStatus(order) {
   return !!paidStages[st];
 }
 function orderBalance(order) {
+  /* Nothing is billed before the quote, and a cancelled order owes nothing. */
+  if (typeof isCancelled === "function" && isCancelled(order)) return 0;
+  if (typeof isQuotePending === "function" && isQuotePending(order)) return 0;
   if (order.balance != null && order.balance !== "") return Number(order.balance);
   return paidStatus(order) ? 0 : orderTotal(order);
 }
 function customerPaymentDue(order) {
   if (!order) return 0;
+  if (typeof isCancelled === "function" && isCancelled(order)) return 0;
+  if (typeof isQuotePending === "function" && isQuotePending(order)) return 0;
   if (order.balance != null && order.balance !== "") {
     const n = Number(order.balance);
     return Number.isFinite(n) ? Math.max(0, n) : 0;
@@ -1138,6 +1239,8 @@ function customerPaymentDue(order) {
 }
 function showCustomerPayBox(order) {
   if (!order) return false;
+  if (typeof isCancelled === "function" && isCancelled(order)) return false;
+  if (typeof isQuotePending === "function" && isQuotePending(order)) return false;
   if (customerPaymentDue(order) > 0) return true;
   const st = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
   return st === "awaiting_payment" && !(typeof paidStatus === "function" && paidStatus(order));
@@ -1239,12 +1342,16 @@ function slcErrMsg(err) { return String((err && err.message) || err || ""); }
 function slcIsAuthError(err) {
   const m = slcErrMsg(err);
   if (err && (err.status === 401 || err.code === "42501" || err.code === "PGRST301")) return true;
-  return /not signed in|no tenant|jwt|permission denied for (function|table)|auth session missing|invalid (refresh )?token|session expired|\b401\b/i.test(m);
+  return /not signed in|owner session required|no tenant|jwt|permission denied for (function|table)|auth session missing|invalid (refresh )?token|session expired|\b401\b/i.test(m);
 }
 function slcErrText(err) {
   const m = slcErrMsg(err);
   if (slcIsAuthError(err)) return t("errSession");
   const map = [
+    [/delivery fee required/i, "errFeeRequired"], [/send the quote first/i, "errQuoteFirst"],
+    [/cannot revert to quote/i, "errRevertQuote"], [/order is cancelled/i, "errOrderCancelled"],
+    [/use slc_owner_cancel_order/i, "errUseCancel"], [/reason required/i, "errReasonRequired"],
+    [/reason too long/i, "errReasonLong"],
     [/not allowed/i, "errNotAllowed"], [/invalid item/i, "errInvalidItem"], [/item not available/i, "errItemUnavailable"],
     [/delivery location required|invalid delivery location/i, "errLocationRequired"], [/delivery address required/i, "errAddress"],
     [/date not available|invalid date|invalid package date/i, "errDateUnavailable"], [/delivery time/i, "errSlotUnavailable"],

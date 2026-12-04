@@ -153,6 +153,8 @@
   <script src="expenses.js?v=72"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="delivery.js?v=72"></script>
+  <script src="receipt.js?v=72"></script>
+  <script src="address.js?v=72"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -331,10 +333,12 @@
         { sec: null, id: "settings", label: t("settings"), icon: "gear", tone: "pink" }
       ];
       let html = "", lastSec = "";
+      const quoteCount = DataAPI.listOrders().filter((o) => isQuotePending(o)).length;
       items.forEach((it) => {
         if (it.sec && it.sec !== lastSec) { html += '<div class="d-sec">' + it.sec + "</div>"; lastSec = it.sec; }
         html += '<button type="button" class="d-item' + ((view === it.id || (view === "expform" && it.id === "belanja")) ? " on" : "") + '" data-view="' + it.id + '">' +
-          iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span></button>";
+          iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span>" +
+          (it.id === "orders" && quoteCount ? '<span class="d-count" aria-label="' + escapeHtml(t("st_awaiting_quote")) + '">' + quoteCount + "</span>" : "") + "</button>";
       });
       html += '<a class="d-item" id="drawerCustomerMenu" href="index.html?menu=1">' +
         iconTile("rice", "pink", 20) + "<span>" + t("viewCustomerMenu") + "</span></a>";
@@ -474,6 +478,8 @@
       const tdy = todayISO();
       const ds = orderDates(o);
       const st = (typeof canonicalStatus === "function") ? canonicalStatus(o.status) : o.status;
+      if (st === "cancelled") return "completed";
+      if (st === "awaiting_quote") return "quote";
       const done = st === "done";
       const past = ds.some((d) => d < tdy);
       if (done && past) return "completed";
@@ -496,9 +502,11 @@
       const typeCls = isDel ? "hantar" : "ambil";
       const typeLab = isDel ? t("delivery") : t("pickup");
       const typeIco = isDel ? icon("truck", 12) : icon("bag", 12);
-      const pay = paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>" : '<span class="spill warn">' + t("unpaid") + "</span>";
+      const pay = paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>"
+        : ((shown === "awaiting_quote" || shown === "cancelled") ? "" : '<span class="spill warn">' + t("unpaid") + "</span>");
       let stCls = "info";
-      if (shown === "awaiting_payment") stCls = "warn";
+      if (shown === "awaiting_payment" || shown === "awaiting_quote") stCls = "warn";
+      else if (shown === "cancelled") stCls = "muted";
       else if (shown === "ready" || shown === "done") stCls = "ok";
       else if (shown === "payment_confirmed") stCls = "amber";
       const bukti = hasPendingProof(o) ? '<span class="spill new">' + (t("proofNew") || t("proofSubmitted")) + "</span>" : "";
@@ -607,7 +615,8 @@
       const overdue = list.filter((o) => bucket(o) === "overdue");
       const today = list.filter((o) => bucket(o) === "today");
       const tomorrow = list.filter((o) => bucket(o) === "tomorrow");
-      const periodOrders = list.filter((o) => orderInPeriod(o, range));
+      const quoteOrders = list.filter((o) => isQuotePending(o));
+      const periodOrders = list.filter((o) => orderInPeriod(o, range) && !isCancelled(o));
       const unpaid = periodOrders.filter((o) => orderBalance(o) > 0);
       const unpaidSum = unpaid.reduce((n, o) => n + orderBalance(o), 0);
       const payRows = paymentsInFilter(list, range, filters.method);
@@ -617,7 +626,7 @@
       const moneyFeeLine = moneyParts.fee > 0
         ? t("moneyInRiderSub", { fee: money(moneyParts.fee).replace(" ", ""), total: money(moneyParts.received).replace(" ", "") })
         : "";
-      const calOpen = periodOrders.filter((o) => o.status !== "done");
+      const calOpen = periodOrders.filter((o) => canonicalStatus(o.status) !== "done");
       const calDone = periodOrders.length - calOpen.length;
       const allUnpaid = list.filter((o) => orderBalance(o) > 0);
       let summary = "";
@@ -626,6 +635,7 @@
       if (allUnpaid.length) summary += " " + tn(allUnpaid.length, "customersUnpaidOne", "customersUnpaidMany") + ".";
       const newProofs = list.filter((o) => hasPendingProof(o)).length;
       if (newProofs) summary += " " + tn(newProofs, "dashNewProofOne", "dashNewProofMany");
+      if (quoteOrders.length) summary = '<span class="warn">' + tn(quoteOrders.length, "dashQuoteOne", "dashQuoteMany") + "</span> " + summary;
       const periods = [
         ["today", t("periodToday")],
         ["week", t("periodWeek")],
@@ -644,6 +654,7 @@
         '<div class="btn-row">' +
         '<button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button>" +
         '<button type="button" class="btn-ghost" data-go="calendar" style="white-space:nowrap">' + icon("calendar", 16) + " " + t("calendar") + "</button></div>" +
+        (quoteOrders.length ? '<button type="button" class="quote-alert" data-go="orders">' + icon("receipt", 18) + "<span>" + escapeHtml(tn(quoteOrders.length, "dashQuoteOne", "dashQuoteMany")) + '</span><span class="count">' + quoteOrders.length + "</span></button>" : "") +
         '<div class="dash-filters">' +
         '<div class="chips" role="tablist" aria-label="' + escapeHtml(t("periodMonth")) + '">' + periods.map((x) => dashChip("data-dash-period", x[0], filters.kind, x[1])).join("") + "</div>" +
         rangeBox +
@@ -692,6 +703,7 @@
       const list = DataAPI.listOrders();
       let html = '<div class="btn-row" style="padding:8px 16px 0"><button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button></div>";
       const groups = [
+        { id: "quote", title: t("grpQuote"), kind: "overdue" },
         { id: "overdue", title: t("grpOverdue"), kind: "overdue" },
         { id: "today", title: t("grpToday") + " · " + formatDateMy(todayISO()), kind: "today" },
         { id: "tomorrow", title: t("grpTomorrow"), kind: "" },
@@ -708,7 +720,8 @@
         } else if (g.id === "later") {
           rows.sort((a, b) => primaryDate(a).localeCompare(primaryDate(b)));
         }
-        if (!rows.length && (g.id === "later" || g.id === "completed")) return;
+        if (g.id === "quote") rows.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+        if (!rows.length && (g.id === "quote" || g.id === "later" || g.id === "completed")) return;
         const collapsed = g.collapsible ? " collapsed" : "";
         html += '<div class="group-h' + collapsed + '" data-group="' + g.id + '">' + g.title + (rows.length ? '<span class="count">' + rows.length + "</span>" : "") + "</div>";
         const bodyCls = g.collapsible ? ' class="group-body" style="display:none"' : "";
@@ -723,7 +736,7 @@
       const startDow = first.getDay();
       const daysIn = new Date(y, m + 1, 0).getDate();
       const counts = {};
-      DataAPI.listOrders().forEach((o) => orderDates(o).forEach((d) => { counts[d] = (counts[d] || 0) + 1; }));
+      DataAPI.listOrders().forEach((o) => { if (!isCancelled(o)) orderDates(o).forEach((d) => { counts[d] = (counts[d] || 0) + 1; }); });
       const months = [0,1,2,3,4,5,6,7,8,9,10,11].map(monthNameFull);
       const dows = (getLang() === "en") ? "S M T W T F S".split(" ") : "A I S R K J S".split(" ");
       let cells = dows.map((d) => '<div class="dow">' + d + "</div>").join("");
@@ -828,11 +841,11 @@
         (isDeliveryOnly()
           ? "<input type='hidden' id='mType' value='delivery' />"
           : "<label>" + t("orderType") + "</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery' selected>" + t("deliveryFull") + "</option></select>") +
-        "<label>" + t("address") + '</label><textarea class="field" id="mAddr" rows="2" required></textarea>' +
+        '<div class="k addr-head-sm">' + t("address") + "</div>" + AddrForm.html("m", {}) +
         "<label>" + t("dateLabel") + '</label><input class="field" id="mDate" type="date" />' +
         "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + ((typeof bookableSlots === "function") ? bookableSlots() : S().slots).map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("") + "</select>" +
-        '<p class="hint" id="mLocHint" style="margin:4px 0 0">' + escapeHtml(t("manualCafeLoc")) + "</p>" +
-        "<label>" + t("feeByDistance") + "</label><input class='field' id='mFee' type='number' min='0' step='0.01' placeholder='0' />" +
+        "<label for='mFee'>" + t("feeRm") + "</label><input class='field' id='mFee' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0' />" +
+        '<p class="hint" style="margin:4px 0 0">' + escapeHtml(t("manualFeeHint")) + "</p>" +
         "<label>" + t("manualItems") + "</label>" + manualItemsHtml() +
         "<label>" + t("manualNote") + "</label><textarea class='field' id='mNote' rows='2'></textarea>" +
         '<p class="err" id="addErr"></p>' +
@@ -840,6 +853,7 @@
         '<div class="mi-sticky" id="miSticky">' +
         '<div class="mi-sticky-info"><span class="mi-sticky-label">' + t("foodSubtotal") + '</span><span class="mi-sticky-total" id="miStickyTotal">' + stickyTotalText() + '</span></div>' +
         '<button type="submit" form="manualForm" class="btn-primary">' + t("save") + "</button></div>";
+      AddrForm.bind("m");
     }
 
     let savingOrder = false;
@@ -955,7 +969,11 @@
       }
       const baki = orderBalance(order);
       const shown = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
-      const stages = flow.map((id) => '<button type="button" data-stage="' + id + '" class="' + (shown === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
+      const isQuote = shown === "awaiting_quote";
+      const isCancel = shown === "cancelled";
+      const isDel = isDeliveryOnly() || order.type === "delivery";
+      /* awaiting_quote leaves only via "Hantar Sebut Harga"; cancelled is terminal. */
+      const stages = (shown === "cancelled" || shown === "awaiting_quote") ? "" : flow.filter((id) => id !== "awaiting_quote").map((id) => '<button type="button" data-stage="' + id + '" class="' + (shown === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
       const phone = order.phone || "";
       const pays = (order.payments || []).map((p) => '<div class="pay-row"><span>' + icon("camera", 16) + " " + payMethodLabel(p) + " · " + (p.at || p.payment_date ? formatDateTimeMy(p.at || p.payment_date) : "") + "</span><span>−" + money(p.amount) + "</span></div>").join("");
       document.getElementById("detailBody").innerHTML =
@@ -968,16 +986,22 @@
         (order.address || order.room ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + (function () {
           const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
           const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
-          let html = escapeHtml(split.address || order.address || "");
+          let html = escapeHtml(orderAddressText(order) || split.address || order.address || "");
           if (room) html += '<div class="addr-room-line">' + escapeHtml((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : ("Bilik: " + room)) + "</div>";
+          if (orderLocationNote(order)) html += "<div class='hint'>" + escapeHtml(t("addrNota") + ": " + orderLocationNote(order)) + "</div>";
           if (order.lat != null && order.lng != null) html += "<div class='hint'>" + Number(order.lat).toFixed(5) + ", " + Number(order.lng).toFixed(5) + "</div>";
           return html;
         })() + "</div></div>" : "") +
         "</div>" + itemsHtml +
-        '<div class="total-row"><span>' + t("total") + '</span><span>' + money(orderTotal(order)) + "</span></div>" +
-        ((isDeliveryOnly() || order.type === "delivery") ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "") +
+        '<div class="total-row"><span>' + t(isQuote ? "foodTotalLabel" : "total") + '</span><span>' + money(orderTotal(order)) + "</span></div>" +
+        (isQuote
+          ? '<div class="quote-box"><div class="k">' + t("quoteBoxTitle") + "</div>" +
+            "<label for='feeEdit'>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0.00' value='' />" +
+            "<p class='hint'>" + escapeHtml(t("quoteFeeHint")) + "</p><p class='err' id='quoteErr'></p>" +
+            "<button type='button' class='btn-primary' id='sendQuote' style='width:100%;white-space:nowrap'>" + icon("wa", 16) + " " + t("sendQuote") + "</button></div>"
+          : ((isDel && !isCancel) ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "")) +
         pays +
-        '<div class="baki-row' + (baki <= 0 ? " zero" : "") + '"><span>' + t("balanceDue") + "</span><span>" + money(baki) + "</span></div>" +
+        ((isQuote || isCancel) ? "" : '<div class="baki-row' + (baki <= 0 ? " zero" : "") + '"><span>' + t("balanceDue") + "</span><span>" + money(baki) + "</span></div>") +
         '<div id="proofSection"><div class="k" style="font-weight:800;margin:12px 0 6px">' + t("proofTitle") + "</div>" +
         ((order.proofs || []).length
           ? '<div class="proof-list">' + (order.proofs || []).map((p) => proofItemHtml(p, { canRemove: true })).join("") + "</div>"
@@ -987,10 +1011,11 @@
             '<button type="button" class="btn-danger" id="rejectProof" style="width:100%;margin-top:8px">' + t("proofReject") + "</button>"
           : "") +
         "</div>" +
-        "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" +
-        (baki > 0 ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
-        '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
-        '<a class="btn-wa" id="waCust" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, paidStatus(order) ? "ready" : "payment")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("waCustomer") + "</a>" +
+        ((paidStatus(order) && !isCancel) ? '<a class="btn-wa" id="waReceipt" href="' + buildWhatsAppUrl(phone, waReceiptText(order)) + '" target="_blank" rel="noopener">' + icon("receipt", 16) + " " + t("sendReceipt") + "</a>" : "") +
+        (stages ? "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" : "") +
+        ((baki > 0 && !isQuote) ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
+        ((isQuote || isCancel) ? "" : '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
+        '<a class="btn-wa" id="waCust" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, paidStatus(order) ? "ready" : "payment")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("waCustomer") + "</a>") +
         '<a class="btn-ghost" style="width:100%;margin-top:8px;display:flex" href="' + buildWhatsAppUrl(phone, t("trackMsg", { name: order.name || "", url: trackUrl(order.id), sender: senderName() })) + '" target="_blank" rel="noopener">' + t("sendTrackLink") + "</a>" +
         '<div class="order-print-row"><button type="button" class="btn-dark" id="openReceipt">' + t("generateReceipt") + "</button>" +
         '<button type="button" class="btn-dark" id="openDo">' + t("printDo") + "</button></div>" +
@@ -1142,6 +1167,36 @@
       }
       const st = e.target.closest("[data-stage]");
       if (st) { await setStatus(order, st.getAttribute("data-stage")); openDetail(order.id); showView(view); return; }
+      if (e.target.id === "sendQuote" || e.target.closest("#sendQuote")) {
+        const raw = String((document.getElementById("feeEdit") || {}).value || "").trim();
+        const errEl = document.getElementById("quoteErr");
+        if (raw === "" || !isFinite(Number(raw)) || Number(raw) < 0) {
+          if (errEl) { errEl.textContent = t("errFeeRequired"); errEl.classList.add("show"); }
+          const f = document.getElementById("feeEdit"); if (f) f.focus();
+          return;
+        }
+        const btn = document.getElementById("sendQuote");
+        if (btn.dataset.busy === "1") return;
+        btn.dataset.busy = "1"; btn.disabled = true;
+        const fee = Math.round(Number(raw) * 100) / 100;
+        /* Open the tab inside the tap so mobile browsers do not block it, then point it at WhatsApp once saved. */
+        let win = null;
+        try { win = window.open("about:blank", "_blank"); if (win) win.opener = null; } catch (er) { win = null; }
+        let fresh;
+        try {
+          fresh = await setStatus(order, "awaiting_payment", fee);
+        } catch (err) {
+          if (win) try { win.close(); } catch (er) {}
+          btn.dataset.busy = ""; btn.disabled = false;
+          throw err;
+        }
+        fresh = fresh || DataAPI.getOrder(order.id) || order;
+        const url = buildWhatsAppUrl(fresh.phone || order.phone, waQuoteText(fresh));
+        if (win) { try { win.location.href = url; } catch (er) { window.open(url, "_blank", "noopener"); } }
+        else window.open(url, "_blank", "noopener");
+        showAppToast(t("quoteSent"));
+        openDetail(fresh.id || order.id); showView(view); return;
+      }
       if (e.target.id === "saveFee" || e.target.closest("#saveFee")) {
         const fee = Number(document.getElementById("feeEdit").value || 0);
         await setStatus(order, order.status, fee);
@@ -1199,11 +1254,13 @@
       const name = val("mName"), phone = val("mPhone");
       const typ = val("mType") || defaultOrderType();
       if (!name || !phone) { showAddErr(t("errNamePhone")); return; }
-      if ((isDeliveryOnly() || typ === "delivery") && !val("mAddr")) { showAddErr(t("errAddress")); return; }
+      const addr = (isDeliveryOnly() || typ === "delivery") ? AddrForm.read("m") : null;
+      if (addr && addr.error) { showAddErr(addr.error); return; }
       if (!val("mDate")) { showAddErr(t("pickDateFirst")); return; }
       const feeRaw = val("mFee");
       saveNewOrder({
-        name: name, phone: phone, type: isDeliveryOnly() ? "delivery" : typ, address: val("mAddr"),
+        name: name, phone: phone, type: isDeliveryOnly() ? "delivery" : typ,
+        address: addr ? addr.address : "", room: addr ? addr.room : "", addressParts: addr ? addr.parts : null,
         date: val("mDate"), slot: val("mSlot"), notes: val("mNote"),
         deliveryFee: (isDeliveryOnly() || typ === "delivery") ? Number(feeRaw || 0) : 0,
         _ownerFee: ((isDeliveryOnly() || typ === "delivery") && feeRaw !== "") ? Number(feeRaw) : null,
@@ -1579,40 +1636,7 @@
       return lines;
     }
     function renderReceipt(id) {
-      const order = DataAPI.getOrder(id);
-      const el = document.getElementById("view-receipt");
-      if (!order) { el.innerHTML = '<p class="hint">' + t("orderNotFound") + "</p>"; return; }
-      if (typeof applyPrintPage === "function") applyPrintPage("a4");
-      const shareText = t("shareReceiptLead") + " " + (order.receiptNo || "") + " — " + S().cafeName + "\n" + (order.name || "") + "\n" + t("total") + ": " + money(orderTotal(order));
-      el.innerHTML = '<div class="no-print r-toolbar">' +
-        '<button type="button" class="btn-ghost" id="backRec">← ' + t("back") + "</button>" +
-        '<button type="button" class="btn-dark" id="dlPng">' + t("downloadPng") + '</button>' +
-        '<button type="button" class="btn-ghost" id="dlPdf">' + t("printPdf") + '</button>' +
-        '<button type="button" class="btn-wa" id="shareRec" style="width:auto;margin:0">' + t("shareWa") + "</button></div>" +
-        receiptPaperHtml(order);
-      document.getElementById("backRec").onclick = () => showView("receipts");
-      document.getElementById("dlPdf").onclick = () => {
-        if (typeof applyPrintPage === "function") applyPrintPage("a4");
-        window.print();
-      };
-      document.getElementById("dlPng").onclick = async () => {
-        const paper = document.getElementById("receiptPaper");
-        try {
-          const canvas = await receiptPaperCanvas(paper, "a4");
-          const a = document.createElement("a");
-          a.href = canvas.toDataURL("image/png");
-          a.download = "resit-selera-lemuni.png";
-          a.click();
-        } catch (err) { window.print(); }
-      };
-      document.getElementById("shareRec").onclick = async () => {
-        const paper = document.getElementById("receiptPaper");
-        try {
-          const shared = await sharePaperFile(order, paper, "a4");
-          if (shared) return;
-        } catch (err) {}
-        window.open(buildWhatsAppUrl(order.phone, shareText), "_blank", "noopener");
-      };
+      ReceiptView.mount(document.getElementById("view-receipt"), DataAPI.getOrder(id), { onBack: () => showView("receipts") });
     }
 
     function renderDo(id) {

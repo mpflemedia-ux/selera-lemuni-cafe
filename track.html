@@ -33,6 +33,7 @@
   <script src="data.js?v=72"></script>
   <script src="ui.js?v=72"></script>
   <script src="proofs.js?v=72"></script>
+  <script src="receipt.js?v=72"></script>
   <script>
     const params = new URLSearchParams(location.search);
     const id = params.get("id") || "";
@@ -82,39 +83,67 @@
           return;
         }
         if (!order) { showMissing(""); return; }
-        const flow = statusFlowFor(order);
+        const st = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+        const isDel = isDeliveryOnly() || order.type === "delivery";
+        const quote = st === "awaiting_quote";
+        const cancelled = st === "cancelled";
+        const paid = paidStatus(order);
+        /* Proof state comes from the proofs / payment_review, not from the status. */
+        const proofSent = !paid && !cancelled && (hasPendingProof(order) || order.paymentReview === "proof_submitted" || order.status === "proof_submitted");
         const hist = {};
         (order.statusHistory || []).forEach((h) => {
-          const id = (typeof canonicalStatus === "function") ? canonicalStatus(h.status) : h.status;
-          if (id && !hist[id]) hist[id] = h.at;
+          const hid = (typeof canonicalStatus === "function") ? canonicalStatus(h.status) : h.status;
+          if (hid && !hist[hid]) hist[hid] = h.at;
         });
-        const cur = flow.indexOf((typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status);
+        /* Orders created before the quote step (and owner-entered ones) never had awaiting_quote. */
+        const flow = statusFlowFor(order).filter((x) => x !== "awaiting_quote" || quote || hist.awaiting_quote);
+        const cur = flow.indexOf(st);
         const itemsHtml = order.mode === "package"
           ? (order.days || []).map((d) => "<p>" + escapeHtml(packageDayLabel(d)) + "</p>").join("")
           : (order.items || []).map((l) => {
             const extra = (typeof itemOptsAndNoteText === "function") ? itemOptsAndNoteText(l) : optsText(l.opts, menuById(l.id));
             const shown = (typeof itemDisplayName === "function") ? itemDisplayName(l) : (l.name || "");
-            return "<p>" + escapeHtml(shown) + " × " + l.qty + (extra ? "<br><span class='hint'>" + escapeHtml(extra) + "</span>" : "") + "</p>";
+            return "<p class='sum-line'><span>" + escapeHtml(shown) + " × " + l.qty + (extra ? "<br><span class='hint'>" + escapeHtml(extra) + "</span>" : "") + "</span><span>" + money(lineTotal(l)) + "</span></p>";
           }).join("");
-        const tl = flow.map((st, i) => {
-          const meta = statusMeta(st);
+        const tl = flow.map((fs, i) => {
+          const meta = statusMeta(fs);
           const cls = i < cur ? "done" : (i === cur ? "current done" : "");
-          const when = hist[st] ? formatDateTimeMy(hist[st]) : (i === cur ? t("now") : "");
+          const when = hist[fs] ? formatDateTimeMy(hist[fs]) : (i === cur ? t("now") : "");
           return '<div class="tl-item ' + cls + '"><div class="tl-dot"></div><div><strong>' + escapeHtml(meta.label) + "</strong>" +
             (when ? '<div class="hint">' + escapeHtml(when) + "</div>" : "") + "</div></div>";
         }).join("");
         const lala = lalamoveTotal(order);
-        const payLabel = paidStatus(order) ? '<span class="spill ok">' + t("paid") + '</span>'
-          : (hasPendingProof(order) || order.paymentReview === "proof_submitted" || order.status === "proof_submitted"
-            ? '<span class="spill amber">' + t("proofSubmitted") + "</span>"
-            : '<span class="spill warn">' + t("unpaid") + "</span>");
-        const canUpload = !paidStatus(order);
+        const payLabel = cancelled ? '<span class="spill muted">' + t("st_cancelled") + "</span>"
+          : (paid ? '<span class="spill ok">' + t("paid") + '</span>'
+          : (quote ? '<span class="spill info">' + t("st_awaiting_quote") + "</span>"
+          : (proofSent ? '<span class="spill amber">' + t("proofSubmitted") + "</span>"
+          : '<span class="spill warn">' + t("unpaid") + "</span>")));
+        const canUpload = !paid && !quote && !cancelled;
         const due = (typeof customerPaymentDue === "function") ? customerPaymentDue(order) : orderBalance(order);
         const showPayBox = (typeof showCustomerPayBox === "function") ? showCustomerPayBox(order) : (due > 0);
         const savedProofs = (order.proofs || []);
         const savedHtml = savedProofs.length
           ? '<div class="proof-list">' + savedProofs.map((p) => proofItemHtml(p, { canRemove: false })).join("") + "</div>"
           : "";
+        const addrHtml = (function () {
+          if (!isDel) return "";
+          const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || "");
+          const nota = orderLocationNote(order);
+          let h = "";
+          const line = orderAddressText(order);
+          if (line) h += "<p>" + escapeHtml(line) + "</p>";
+          if (room) h += "<p><strong>" + escapeHtml((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : ("Bilik: " + room)) + "</strong></p>";
+          if (nota) h += "<p class='hint'>" + escapeHtml(t("addrNota") + ": " + nota) + "</p>";
+          return h;
+        })();
+        let moneyHtml = "<p class='sum-line'><span>" + t("foodTotalLabel") + "</span><span>" + money(foodTotal(order)) + "</span></p>";
+        if (quote) {
+          moneyHtml += '<div class="quote-wait"><strong>' + escapeHtml(t("quotePendingTitle")) + "</strong><p class='hint'>" + escapeHtml(t("quotePendingHint")) + "</p></div>";
+        } else if (!cancelled) {
+          if (isDel) moneyHtml += "<p class='sum-line'><span>" + escapeHtml(deliveryChargeLabel(order)) + "</span><span>" + money(lala) + "</span></p>";
+          moneyHtml += "<p class='sum-total'><span>" + t(paid ? "total" : "grandTotalDue") + "</span><span>" + money(orderTotal(order)) + "</span></p>";
+        }
+        const payRefs = (order.payments || []).map((p) => p && p.ref_no).filter(Boolean);
         main.innerHTML = '<div class="card"><p class="hint">' + t("orderLabel", { no: order.receiptNo || order.id }) + "</p>" +
           "<h2>" + escapeHtml(statusMeta(order.status).label) + "</h2>" +
           (function () {
@@ -125,23 +154,15 @@
             if (sl) h += "<p><strong>" + escapeHtml(t("trackSlot")) + ":</strong> " + escapeHtml(sl) + "</p>";
             return h;
           })() +
-          "<p>" + escapeHtml(order.name || "") + " · " + escapeHtml(isDeliveryOnly() || order.type === "delivery" ? orderTypeLabel("delivery") : orderTypeLabel(order.type)) + "</p>" +
-          '<div class="pills" style="margin-top:8px">' + ((isDeliveryOnly() || order.type === "delivery") ? '<span class="spill hantar">' + t("delivery") + '</span>' : '<span class="spill ambil">' + t("pickup") + '</span>') +
+          "<p>" + escapeHtml(order.name || "") + " · " + escapeHtml(isDel ? orderTypeLabel("delivery") : orderTypeLabel(order.type)) + "</p>" +
+          '<div class="pills" style="margin-top:8px">' + (isDel ? '<span class="spill hantar">' + t("delivery") + '</span>' : '<span class="spill ambil">' + t("pickup") + '</span>') +
           payLabel + "</div></div>" +
-          '<div class="sec-h">' + t("receiptStatus") + '</div><div class="card"><div class="timeline">' + tl + "</div></div>" +
-          '<div class="sec-h">' + t("summary") + '</div><div class="card">' + itemsHtml +
-          "<p>" + t("food") + " — " + money(foodTotal(order)) + "</p>" +
-          ((isDeliveryOnly() || order.type === "delivery") ? (function () {
-            const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
-            const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
-            let html = "";
-            if (split.address) html += "<p>" + escapeHtml(split.address) + "</p>";
-            if (room) html += "<p><strong>" + escapeHtml((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : ("Bilik: " + room)) + "</strong></p>";
-            html += "<p>" + escapeHtml(deliveryChargeLabel(order)) + " — " + money(lala) + (deliveryDistanceSourceLabel(order.distanceSource) ? " <span class='hint'>(" + escapeHtml(deliveryDistanceSourceLabel(order.distanceSource)) + ")</span>" : "") + "</p>";
-            return html;
-          })() : "") +
-          "<p><strong>" + t("total") + ": " + money(orderTotal(order)) + "</strong></p></div>" +
-          (showPayBox
+          (cancelled
+            ? '<div class="card cancel-card"><strong>' + escapeHtml(t("cancelledTitle")) + "</strong>" +
+              (order.cancelReason ? "<p>" + escapeHtml(t("cancelReasonLabel") + ": " + order.cancelReason) + "</p>" : "") + "</div>"
+            : '<div class="sec-h">' + t("receiptStatus") + '</div><div class="card"><div class="timeline">' + tl + "</div></div>") +
+          '<div class="sec-h">' + t("summary") + '</div><div class="card">' + itemsHtml + addrHtml + moneyHtml + "</div>" +
+          (showPayBox && canUpload
             ? ((due > 0 ? '<div class="baki-row"><span>' + t("balanceDue") + "</span><span>" + money(due) + "</span></div>" : "") +
               paymentDisplayHtml({
                 title: t("paySection"),
@@ -149,9 +170,21 @@
                 payment: s.payment
               }))
             : "") +
-          (savedHtml || canUpload ? '<div class="proof-box" id="savedProofs"><strong class="pay-title">' + t("proofTitle") + "</strong>" + savedHtml + "</div>" : "") +
+          ((savedHtml && !cancelled) || canUpload ? '<div class="proof-box" id="savedProofs"><strong class="pay-title">' + t("proofTitle") + "</strong>" + savedHtml + "</div>" : "") +
           (canUpload ? proofUploaderHtml({ id: "proofBox", title: savedProofs.length ? t("proofAdd") : "", hint: t("proofHint") }) : "") +
+          (proofSent
+            ? '<div class="card proof-sent-card"><p>' + escapeHtml(t("proofSentHint")) + "</p>" +
+              '<a class="btn-wa" href="' + buildWhatsAppUrl(waProofNotifyText(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + escapeHtml(t("notifyKakNur")) + "</a></div>"
+            : "") +
+          (paid && !cancelled
+            ? '<div class="sec-h">' + t("receiptSection") + "</div>" +
+              (payRefs.length ? '<p class="hint" style="padding:0 2px 6px">' + escapeHtml(t("payRefLabel") + ": " + payRefs.join(", ")) + "</p>" : "") +
+              '<div id="trackReceipt" class="track-receipt"></div>'
+            : "") +
           '<a class="btn-wa" href="' + wa + '" target="_blank" rel="noopener">WhatsApp ' + escapeHtml(s.contactName || "kafe") + " · " + escapeHtml(s.whatsappDisplay) + "</a>";
+        if (paid && !cancelled && typeof ReceiptView !== "undefined") {
+          ReceiptView.mount(document.getElementById("trackReceipt"), order, { share: false });
+        }
         await hydrateProofThumbs(main);
         if (canUpload) {
           const box = document.getElementById("proofBox");
