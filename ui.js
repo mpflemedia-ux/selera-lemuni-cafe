@@ -97,7 +97,6 @@ const I18N = {
     paid: "Lunas",
     balanceDue: "Baki perlu dibayar",
     acceptPay: "Terima bayaran",
-    waCustomer: "WhatsApp pelanggan",
     stage: "Tukar peringkat",
     lock: "Kunci",
     thisWeek: "minggu ini",
@@ -121,7 +120,6 @@ const I18N = {
     track: "Jejak pesanan",
     downloadQr: "Muat turun QR",
     paySection: "Bayaran",
-    sendPayInfo: "Hantar info bayaran",
     proofTitle: "Bukti bayaran",
     proofHint: "Muat naik slip / resit (JPG, PNG, HEIC atau PDF, maks 5MB untuk PDF). Imej akan dimampatkan.",
     proofAdd: "Muat naik slip / resit",
@@ -188,7 +186,6 @@ const I18N = {
     pinDefaultMsg: "PIN lalai 1234 masih digunakan dan semua orang tahu. Tukar PIN sekarang?",
     pinDefaultYes: "Tukar PIN",
     pinDefaultWarn: "PIN lalai 1234 masih digunakan. Sila tukar PIN di bawah.",
-    trackMsg: "Salam, {name}.\n\nLink jejak: {url}\n\n{sender}",
     trackDate: "Tarikh hantar",
     trackSlot: "Waktu hantar",
     pinNotDefault: "Pilih PIN selain 1234.",
@@ -293,7 +290,6 @@ const I18N = {
     date: "Tarikh",
     saveFee: "Simpan caj hantar",
     feeRm: "Caj hantar (RM)",
-    sendTrackLink: "Hantar link jejak",
     generateReceipt: "Jana resit",
     printDo: "Print DO",
     deliveryOrderTitle: "DELIVERY ORDER",
@@ -439,6 +435,8 @@ const I18N = {
     noFile: "Tiada fail",
     proofFile: "bukti",
     loginEmail: "Log masuk dengan emel kafe",
+    notifyReady: "Maklumkan Makanan Siap",
+    notifyRider: "Maklumkan Rider Dalam Perjalanan",
     grpQuote: "Menunggu Sebut Harga",
     dashQuoteOne: "{n} pesanan menunggu sebut harga.",
     dashQuoteMany: "{n} pesanan menunggu sebut harga.",
@@ -584,7 +582,6 @@ const I18N = {
     paid: "Paid",
     balanceDue: "Balance due",
     acceptPay: "Record payment",
-    waCustomer: "WhatsApp customer",
     stage: "Update stage",
     lock: "Lock",
     thisWeek: "this week",
@@ -608,7 +605,6 @@ const I18N = {
     track: "Track order",
     downloadQr: "Download QR",
     paySection: "Payment",
-    sendPayInfo: "Send payment details",
     proofTitle: "Proof of payment",
     proofHint: "Upload a slip / receipt (JPG, PNG, HEIC or PDF, max 5MB for PDF). Images will be compressed.",
     proofAdd: "Upload slip / receipt",
@@ -675,7 +671,6 @@ const I18N = {
     pinDefaultMsg: "The default PIN 1234 is still in use and everyone knows it. Change the PIN now?",
     pinDefaultYes: "Change PIN",
     pinDefaultWarn: "The default PIN 1234 is still in use. Please change it below.",
-    trackMsg: "Salam, {name}.\n\nTracking link: {url}\n\n{sender}",
     trackDate: "Delivery date",
     trackSlot: "Delivery time",
     pinNotDefault: "Choose a PIN other than 1234.",
@@ -780,7 +775,6 @@ const I18N = {
     date: "Date",
     saveFee: "Save delivery fee",
     feeRm: "Delivery fee (RM)",
-    sendTrackLink: "Send tracking link",
     generateReceipt: "Generate receipt",
     printDo: "Print DO",
     deliveryOrderTitle: "DELIVERY ORDER",
@@ -926,6 +920,8 @@ const I18N = {
     noFile: "No file",
     proofFile: "proof",
     loginEmail: "Sign in with the cafe email",
+    notifyReady: "Notify Food Ready",
+    notifyRider: "Notify Rider On The Way",
     grpQuote: "Awaiting Quote",
     dashQuoteOne: "{n} order is awaiting a quote.",
     dashQuoteMany: "{n} orders are awaiting a quote.",
@@ -1313,28 +1309,6 @@ function paymentDisplayHtml(opts) {
     (showMeta ? '<div class="pay-meta">' + esc(p.bank) + "<br><strong>" + esc(acc) + "</strong><br>" + esc(p.accountName) + " (" + esc(p.regNo) + ")</div>" : "") +
     (hint ? '<p class="hint">' + hint + "</p>" : "") +
   "</div>";
-}
-
-function paymentInfoMessage(order) {
-  const p = paymentAssets();
-  const cafe = (typeof S === "function" && S().cafeName) || "Selera Lemuni Cafe";
-  const contact = (typeof S === "function" && S().contactName) || "Kak Nur";
-  const lines = [
-    "Salam, " + ((order && order.name) || "") + ".",
-    "",
-    "Maklumat bayaran " + cafe + ":",
-    p.bank,
-    "No. akaun: " + p.accountNo,
-    "Nama akaun: " + p.accountName + " (" + p.regNo + ")",
-    "",
-    "Imbas QR DuitNow atau pindahan bank. Sila hantar slip / resit dalam WhatsApp."
-  ];
-  if (order && typeof orderTotal === "function") {
-    lines.push("", "Jumlah: " + money(orderTotal(order)));
-    if (order.id && typeof trackUrl === "function") lines.push("Link jejak: " + trackUrl(order.id));
-  }
-  lines.push("", contact);
-  return lines.join("\n");
 }
 
 /* ---- error text helpers (server messages are English; show BM/EN) ---- */

@@ -906,12 +906,6 @@
       showView("orders"); openDetail((saved && saved.id) || order.id);
     }
 
-    /* Sender name for customer messages: settings contactName, else the cafe name. */
-    function senderName() {
-      const st = S();
-      return String(st.contactName || "").trim() || String(st.cafeName || st.title || CONFIG.cafeName || "").trim();
-    }
-
     function nextStatus(order) {
       const flow = statusFlowFor(order);
       const cur = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
@@ -1014,9 +1008,8 @@
         ((paidStatus(order) && !isCancel) ? '<a class="btn-wa" id="waReceipt" href="' + buildWhatsAppUrl(phone, waReceiptText(order)) + '" target="_blank" rel="noopener">' + icon("receipt", 16) + " " + t("sendReceipt") + "</a>" : "") +
         (stages ? "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" : "") +
         ((baki > 0 && !isQuote) ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
-        ((isQuote || isCancel) ? "" : '<a class="btn-wa" id="waPayInfo" href="' + buildWhatsAppUrl(phone, paymentInfoMessage(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("sendPayInfo") + "</a>" +
-        '<a class="btn-wa" id="waCust" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, paidStatus(order) ? "ready" : "payment")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("waCustomer") + "</a>") +
-        '<a class="btn-ghost" style="width:100%;margin-top:8px;display:flex" href="' + buildWhatsAppUrl(phone, t("trackMsg", { name: order.name || "", url: trackUrl(order.id), sender: senderName() })) + '" target="_blank" rel="noopener">' + t("sendTrackLink") + "</a>" +
+        ((shown === "ready") ? '<a class="btn-wa" id="waReady" style="white-space:nowrap" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, "ready")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("notifyReady") + "</a>" : "") +
+        ((shown === "on_the_way") ? '<a class="btn-wa" id="waRider" style="white-space:nowrap" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, "rider")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("notifyRider") + "</a>" : "") +
         '<div class="order-print-row"><button type="button" class="btn-dark" id="openReceipt">' + t("generateReceipt") + "</button>" +
         '<button type="button" class="btn-dark" id="openDo">' + t("printDo") + "</button></div>" +
         '<button type="button" class="btn btn-danger" id="delOrder" style="width:100%;margin-top:8px">' + t("delete") + "</button>";
