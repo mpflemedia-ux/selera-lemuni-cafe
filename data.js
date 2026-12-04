@@ -147,6 +147,14 @@ const DataAPI = {
       date: row.primary_date || row.date,
       deliveryFee: Number(row.delivery_fee != null ? row.delivery_fee : row.deliveryFee) || 0,
       address: row.delivery_address || row.address || "",
+      addressParts: (function () {
+        const ap = (row.address_parts && typeof row.address_parts === "object") ? row.address_parts
+          : ((row.payload && typeof row.payload.address_parts === "object") ? row.payload.address_parts : null);
+        return ap || null;
+      })(),
+      cancelReason: row.cancel_reason || (row.payload && row.payload.cancel_reason) || "",
+      invoiceRef: row.invoice_ref || "",
+      paidDate: row.paid_date || "",
       room: (function () {
         const pay = row.payload || {};
         const fromPay = (pay.room || pay.room_no || pay.roomNo || "");
@@ -298,8 +306,8 @@ const DataAPI = {
   submitCustomerOrder: async function (order) {
     if (!DataAPI.live()) {
       if (!order.id) order.id = (typeof newOrderId === "function" ? newOrderId() : "sl_" + Date.now());
-      if (!order.status) order.status = "awaiting_payment";
-      if (!order.statusHistory) order.statusHistory = [{ status: "awaiting_payment", at: new Date().toISOString() }];
+      if (!order.status) order.status = (order.type === "delivery" && !order.owner_manual) ? "awaiting_quote" : "awaiting_payment";
+      if (!order.statusHistory) order.statusHistory = [{ status: order.status, at: new Date().toISOString() }];
       if (!order.createdAt) order.createdAt = new Date().toISOString();
       if (!order.receiptNo && typeof receiptNoFor === "function") order.receiptNo = receiptNoFor(typeof todayISO === "function" ? todayISO() : "", DataAPI.listOrders());
       order.paid = false;
@@ -311,6 +319,7 @@ const DataAPI = {
       phone: order.phone,
       type: order.type || (typeof defaultOrderType === "function" ? defaultOrderType() : "delivery"),
       address: order.address || "",
+      address_parts: order.addressParts || null,
       room: order.room || "",
       mode: order.mode || "set",
       slot: (typeof canonicalOrderSlot === "function" ? canonicalOrderSlot(order.slot) : (order.slot || "1013")),
@@ -340,10 +349,10 @@ const DataAPI = {
       trackingToken: data.tracking_token,
       receiptNo: data.receipt_no,
       invoiceId: data.invoice_id,
-      status: data.status || "awaiting_payment",
+      status: data.status || order.status || "awaiting_payment",
       paid: false,
       createdAt: new Date().toISOString(),
-      statusHistory: [{ status: "awaiting_payment", at: new Date().toISOString() }],
+      statusHistory: [{ status: data.status || order.status || "awaiting_payment", at: new Date().toISOString() }],
       deliveryFee: data.delivery_fee != null ? Number(data.delivery_fee) : order.deliveryFee,
       distanceKm: data.distance_km != null ? Number(data.distance_km) : order.distanceKm
     });

@@ -52,6 +52,7 @@ const CONFIG = {
       address: "Puteri Ayu Maternity Centre, 10, Lorong 17, Taman Patani Jaya, 08000 Sungai Petani, Kedah",
       lat: 5.631892,
       lng: 100.488667,
+      address_parts: { no: "10", jalan: "Lorong 17", taman: "Taman Patani Jaya", poskod: "08000", bandar: "Sungai Petani", negeri: "Kedah" },
       askRoom: true
     }
   ],
@@ -814,6 +815,107 @@ function customerWaTemplates(order, kind, extra) {
   return "";
 }
 
+
+/* ---------- Structured address + quote-workflow WhatsApp texts ----------
+   WhatsApp text is always BM, whatever the UI language. */
+function formatAddressParts(p) {
+  if (!p || typeof p !== "object") return "";
+  const c = (v) => String(v == null ? "" : v).trim();
+  const out = [c(p.no), c(p.jalan), c(p.taman)].filter(Boolean);
+  const city = [c(p.poskod), c(p.bandar)].filter(Boolean).join(" ");
+  if (city) out.push(city);
+  if (c(p.negeri)) out.push(c(p.negeri));
+  return out.join(", ");
+}
+/* Address shown to people: structured parts when the order has them, else the stored string. */
+function orderAddressText(order) {
+  if (!order) return "";
+  const fromParts = formatAddressParts(order.addressParts);
+  if (fromParts) return fromParts;
+  return parseRoomFromAddress(order.address || "").address || "";
+}
+function orderLocationNote(order) {
+  const p = order && order.addressParts;
+  return p && typeof p === "object" ? String(p.nota || "").trim() : "";
+}
+const WA_SLOT_TEXT = "10.00 pagi – 1.00 petang";
+function waDayDateMs(iso) {
+  if (!iso) return "";
+  const dt = parseISODate(iso);
+  const days = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+  return days[dt.getDay()] + ", " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1) + "/" + dt.getFullYear();
+}
+function waOrderDates(order) {
+  if (order && order.mode === "package") return (order.days || []).map((d) => d.date).filter(Boolean).sort();
+  return order && order.date ? [order.date] : [];
+}
+function waOrderDayText(order) {
+  return waOrderDates(order).map(waDayDateMs).join(" / ");
+}
+function waOrderNo(order) {
+  return String((order && (order.receiptNo || order.id)) || "").trim();
+}
+function waOrderToCafe(order, link) {
+  const s = S();
+  const isDel = isDeliveryOnly() || order.type === "delivery";
+  const L = [];
+  L.push("Assalamualaikum Kak Nur, saya nak buat pesanan.");
+  L.push("");
+  L.push("*Pesanan " + waOrderNo(order) + "*");
+  L.push("Nama: " + (order.name || ""));
+  L.push("Telefon: " + (order.phone || ""));
+  if (isDel) {
+    L.push("Alamat: " + orderAddressText(order));
+    const room = orderRoomValue(order);
+    if (room) L.push("No. bilik: " + room);
+    const nota = orderLocationNote(order);
+    if (nota) L.push("Nota lokasi: " + nota);
+  }
+  L.push("Tarikh hantar: " + waOrderDayText(order));
+  L.push("Waktu: " + WA_SLOT_TEXT);
+  L.push("");
+  L.push("----------------");
+  if (order.mode === "package") {
+    (order.days || []).forEach((d) => L.push("• " + packageDayLabel(d) + " × 1 — " + money(s.packagePrice)));
+  } else {
+    (order.items || []).forEach((l) => {
+      const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : menuById(l.id);
+      const name = (typeof itemNameBm === "function") ? itemNameBm(l) : ((item && item.name) || l.name || "Menu");
+      L.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
+      const ot = optsText(l.opts, item || { hasSayur: false }, "ms");
+      if (ot) L.push("  " + ot);
+      const note = String(l.note || "").trim();
+      if (note) L.push("  Nota: " + note);
+    });
+  }
+  L.push("----------------");
+  L.push("*Jumlah makanan: " + money(foodTotal(order)) + "*");
+  if (isDel) L.push("(Caj penghantaran akan dimaklumkan oleh Kak Nur)");
+  L.push("");
+  L.push("Link pesanan: " + (link || trackUrl(order)));
+  return L.join("\n");
+}
+function waQuoteText(order) {
+  const food = foodTotal(order), fee = lalamoveTotal(order);
+  return "Assalamualaikum " + (order.name || "") + ",\n\n" +
+    "Terima kasih atas pesanan anda. Berikut sebut harga untuk pesanan " + waOrderNo(order) + ":\n\n" +
+    "Jumlah makanan: " + money(food) + "\n" +
+    "Caj penghantaran: " + money(fee) + "\n" +
+    "*Jumlah perlu dibayar: " + money(food + fee) + "*\n\n" +
+    "Tarikh hantar: " + waOrderDayText(order) + " (" + WA_SLOT_TEXT + ")\n\n" +
+    "Sila buat pembayaran dan muat naik bukti bayaran melalui link ini:\n" + trackUrl(order) + "\n\n" +
+    "Terima kasih.\nKak Nur";
+}
+function waProofNotifyText(order) {
+  return "Assalamualaikum Kak Nur, saya dah buat pembayaran untuk pesanan " + waOrderNo(order) + " dan muat naik bukti bayaran.\n" + trackUrl(order);
+}
+function waReceiptText(order) {
+  return "Assalamualaikum " + (order.name || "") + ",\n\n" +
+    "Bayaran untuk pesanan " + waOrderNo(order) + " telah disahkan. Terima kasih!\n" +
+    "Resit boleh dilihat dan dimuat turun di sini:\n" + trackUrl(order) + "\n\n" +
+    "Pesanan anda akan dihantar pada " + waOrderDayText(order) + " (" + WA_SLOT_TEXT + ").\n\n" +
+    "Kak Nur";
+}
 
 /* ---------- Tetapan tersimpan (owner) menggantikan nilai lalai ---------- */
 function deepMerge(base, over) {
