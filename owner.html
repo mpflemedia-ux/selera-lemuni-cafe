@@ -958,8 +958,9 @@
       }
       const lala = lalamoveTotal(order);
       if (isDeliveryOnly() || order.type === "delivery") {
-        const src = deliveryDistanceSourceLabel(order.distanceSource);
-        const sub = [formatDistanceKm(order.distanceKm), src].filter(Boolean).join(" · ");
+        /* Distance line only when a real distance exists (null/0 -> no "0.0 km · source" line). */
+        const kmNum = Number(order.distanceKm);
+        const sub = (kmNum > 0) ? [formatDistanceKm(kmNum), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ") : "";
         itemsHtml += '<div class="item-row"><div class="left">' + escapeHtml(deliveryChargeLabel(order)) + (sub ? '<div class="sub">' + escapeHtml(sub) + "</div>" : "") + "</div><div>" + (lala ? money(lala) : "—") + "</div></div>";
       }
       const baki = orderBalance(order);
@@ -994,7 +995,7 @@
             "<label for='feeEdit'>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0.00' value='' />" +
             "<p class='hint'>" + escapeHtml(t("quoteFeeHint")) + "</p><p class='err' id='quoteErr'></p>" +
             "<button type='button' class='btn-primary' id='sendQuote' style='width:100%;white-space:nowrap'>" + icon("wa", 16) + " " + t("sendQuote") + "</button></div>"
-          : ((isDel && !isCancel) ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' /><p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p><button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "")) +
+          : ((isDel && !isCancel) ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' />" + (Number(order.distanceKm) > 0 ? "<p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p>" : "") + "<button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "")) +
         pays +
         ((isQuote || isCancel) ? "" : '<div class="baki-row' + (baki <= 0 ? " zero" : "") + '"><span>' + t("balanceDue") + "</span><span>" + money(baki) + "</span></div>") +
         '<div id="proofSection"><div class="k" style="font-weight:800;margin:12px 0 6px">' + t("proofTitle") + "</div>" +

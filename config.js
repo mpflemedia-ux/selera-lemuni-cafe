@@ -1238,7 +1238,7 @@ function formatDistanceKm(km) {
 
 function deliveryChargeLabel(order) {
   const km = order && (order.distanceKm != null ? order.distanceKm : order.distance_km);
-  const txt = formatDistanceKm(km);
+  const txt = Number(km) > 0 ? formatDistanceKm(km) : "";
   const base = (typeof t === "function") ? t("deliveryFee") : "Caj hantar";
   return txt ? (base + " (" + txt + ")") : base;
 }
