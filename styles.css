@@ -1572,3 +1572,21 @@ img.exp-thumb { object-fit: cover; }
 .addr-quick .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .addr-form .addr-room { margin-top: 10px; }
 .addr-quick .chips { padding: 0 0 4px; }
+.btn-submit-order { width: 100%; margin-top: 12px; white-space: nowrap; font-size: 1rem; }
+.btn-submit-order.is-disabled { opacity: 0.55; }
+.addr-head { margin: 14px 0 0; }
+.fee-later-note { margin-top: 6px; }
+.thanks-card { text-align: center; }
+.thanks-card h2 { font-family: "Playfair Display", Georgia, serif; font-size: 1.4rem; margin: 8px 0 6px; }
+.thanks-card p { margin: 0 0 8px; }
+.thanks-ico {
+  width: 56px; height: 56px; margin: 4px auto 0; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--tile-green); color: var(--ok);
+}
+.thanks-no { font-weight: 800; color: var(--maroon); }
+.thanks-link { margin: 10px 0 4px; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); text-align: left; }
+.thanks-link .k { font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.thanks-link a { color: var(--accent); font-weight: 700; word-break: break-all; }
+.thanks-card .btn-wa, .thanks-card .thanks-track { width: 100%; white-space: nowrap; }
+.thanks-card .thanks-track { margin-top: 8px; display: flex; }

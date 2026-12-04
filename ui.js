@@ -453,7 +453,16 @@ const I18N = {
     optionalShort: "(pilihan)",
     quickLocLabel: "Lokasi pantas",
     errAddrMissing: "Sila isi {field}.",
-    errPoskod: "Poskod mesti 5 digit."
+    errPoskod: "Poskod mesti 5 digit.",
+    submitOrder: "Hantar Pesanan",
+    thanksPill: "Pesanan dihantar",
+    thanksTitle: "Terima kasih!",
+    thanksQuoteMsg: "Pesanan anda telah dihantar. Sila tunggu Kak Nur menghantar jumlah penuh termasuk caj penghantaran.",
+    thanksPayMsg: "Pesanan anda telah dihantar. Sila buat bayaran melalui link pesanan di bawah.",
+    trackLinkLabel: "Link pesanan",
+    sendToKakNur: "Hantar ke WhatsApp Kak Nur",
+    foodTotalLabel: "Jumlah Makanan",
+    feeLaterNote: "Caj penghantaran mengikut kawasan dan akan dimaklumkan oleh Kak Nur."
 
   },
   en: {
@@ -909,7 +918,16 @@ const I18N = {
     optionalShort: "(optional)",
     quickLocLabel: "Quick location",
     errAddrMissing: "Please fill in {field}.",
-    errPoskod: "Postcode must be 5 digits."
+    errPoskod: "Postcode must be 5 digits.",
+    submitOrder: "Send Order",
+    thanksPill: "Order sent",
+    thanksTitle: "Thank you!",
+    thanksQuoteMsg: "Your order has been sent. Please wait for Kak Nur to send the full amount including the delivery fee.",
+    thanksPayMsg: "Your order has been sent. Please pay through the order link below.",
+    trackLinkLabel: "Order link",
+    sendToKakNur: "Send to Kak Nur on WhatsApp",
+    foodTotalLabel: "Food Total",
+    feeLaterNote: "The delivery fee depends on your area and Kak Nur will let you know."
 
   }
 };
