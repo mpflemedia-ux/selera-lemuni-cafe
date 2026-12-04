@@ -1590,3 +1590,12 @@ img.exp-thumb { object-fit: cover; }
 .thanks-link a { color: var(--accent); font-weight: 700; word-break: break-all; }
 .thanks-card .btn-wa, .thanks-card .thanks-track { width: 100%; white-space: nowrap; }
 .thanks-card .thanks-track { margin-top: 8px; display: flex; }
+.quote-wait { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--tile-yellow); border: 1px solid var(--line); }
+.quote-wait p { margin: 4px 0 0; }
+.cancel-card { margin-top: 12px; border: 1.5px solid #f0c0c0; background: #fff0f0; }
+.cancel-card strong { color: var(--danger); }
+.cancel-card p { margin: 6px 0 0; }
+.proof-sent-card { margin-top: 12px; }
+.proof-sent-card p { margin: 0; }
+.track-receipt .r-toolbar { padding: 0 0 10px; }
+.track-receipt .receipt-paper { border-radius: 14px; border: 1px solid var(--line); }

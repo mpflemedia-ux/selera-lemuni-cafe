@@ -462,7 +462,16 @@ const I18N = {
     trackLinkLabel: "Link pesanan",
     sendToKakNur: "Hantar ke WhatsApp Kak Nur",
     foodTotalLabel: "Jumlah Makanan",
-    feeLaterNote: "Caj penghantaran mengikut kawasan dan akan dimaklumkan oleh Kak Nur."
+    feeLaterNote: "Caj penghantaran mengikut kawasan dan akan dimaklumkan oleh Kak Nur.",
+    quotePendingTitle: "Sebut harga sedang disediakan",
+    quotePendingHint: "Kak Nur akan menghantar jumlah penuh termasuk caj penghantaran melalui WhatsApp.",
+    grandTotalDue: "Jumlah perlu dibayar",
+    proofSentHint: "Bukti bayaran dah dihantar. Tekan butang di bawah untuk maklumkan Kak Nur.",
+    notifyKakNur: "Maklumkan Kak Nur",
+    cancelledTitle: "Pesanan dibatalkan",
+    cancelReasonLabel: "Sebab",
+    receiptSection: "Resit",
+    payRefLabel: "No. rujukan bayaran"
 
   },
   en: {
@@ -927,7 +936,16 @@ const I18N = {
     trackLinkLabel: "Order link",
     sendToKakNur: "Send to Kak Nur on WhatsApp",
     foodTotalLabel: "Food Total",
-    feeLaterNote: "The delivery fee depends on your area and Kak Nur will let you know."
+    feeLaterNote: "The delivery fee depends on your area and Kak Nur will let you know.",
+    quotePendingTitle: "Your quote is being prepared",
+    quotePendingHint: "Kak Nur will send the full amount including the delivery fee on WhatsApp.",
+    grandTotalDue: "Amount to pay",
+    proofSentHint: "Your proof of payment is sent. Tap below to let Kak Nur know.",
+    notifyKakNur: "Let Kak Nur know",
+    cancelledTitle: "Order cancelled",
+    cancelReasonLabel: "Reason",
+    receiptSection: "Receipt",
+    payRefLabel: "Payment reference"
 
   }
 };

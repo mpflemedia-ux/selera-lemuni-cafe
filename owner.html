@@ -153,6 +153,7 @@
   <script src="expenses.js?v=72"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="delivery.js?v=72"></script>
+  <script src="receipt.js?v=72"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -1591,40 +1592,7 @@
       return lines;
     }
     function renderReceipt(id) {
-      const order = DataAPI.getOrder(id);
-      const el = document.getElementById("view-receipt");
-      if (!order) { el.innerHTML = '<p class="hint">' + t("orderNotFound") + "</p>"; return; }
-      if (typeof applyPrintPage === "function") applyPrintPage("a4");
-      const shareText = t("shareReceiptLead") + " " + (order.receiptNo || "") + " — " + S().cafeName + "\n" + (order.name || "") + "\n" + t("total") + ": " + money(orderTotal(order));
-      el.innerHTML = '<div class="no-print r-toolbar">' +
-        '<button type="button" class="btn-ghost" id="backRec">← ' + t("back") + "</button>" +
-        '<button type="button" class="btn-dark" id="dlPng">' + t("downloadPng") + '</button>' +
-        '<button type="button" class="btn-ghost" id="dlPdf">' + t("printPdf") + '</button>' +
-        '<button type="button" class="btn-wa" id="shareRec" style="width:auto;margin:0">' + t("shareWa") + "</button></div>" +
-        receiptPaperHtml(order);
-      document.getElementById("backRec").onclick = () => showView("receipts");
-      document.getElementById("dlPdf").onclick = () => {
-        if (typeof applyPrintPage === "function") applyPrintPage("a4");
-        window.print();
-      };
-      document.getElementById("dlPng").onclick = async () => {
-        const paper = document.getElementById("receiptPaper");
-        try {
-          const canvas = await receiptPaperCanvas(paper, "a4");
-          const a = document.createElement("a");
-          a.href = canvas.toDataURL("image/png");
-          a.download = "resit-selera-lemuni.png";
-          a.click();
-        } catch (err) { window.print(); }
-      };
-      document.getElementById("shareRec").onclick = async () => {
-        const paper = document.getElementById("receiptPaper");
-        try {
-          const shared = await sharePaperFile(order, paper, "a4");
-          if (shared) return;
-        } catch (err) {}
-        window.open(buildWhatsAppUrl(order.phone, shareText), "_blank", "noopener");
-      };
+      ReceiptView.mount(document.getElementById("view-receipt"), DataAPI.getOrder(id), { onBack: () => showView("receipts") });
     }
 
     function renderDo(id) {
