@@ -54,6 +54,20 @@ const CONFIG = {
       lng: 100.488667,
       address_parts: { no: "10", jalan: "Lorong 17", taman: "Taman Patani Jaya", poskod: "08000", bandar: "Sungai Petani", negeri: "Kedah" },
       askRoom: true
+    },
+    {
+      id: "hsah",
+      name: "Hospital Sultan Abdul Halim",
+      nameEn: "Hospital Sultan Abdul Halim",
+      address: "Hospital Sultan Abdul Halim, Jalan Lencongan Timur, Bandar Amanjaya, 08000 Sungai Petani, Kedah",
+      lat: 5.6685793,
+      lng: 100.516395,
+      address_parts: { no: "Hospital Sultan Abdul Halim", jalan: "Jalan Lencongan Timur", taman: "Bandar Amanjaya", poskod: "08000", bandar: "Sungai Petani", negeri: "Kedah" },
+      askRoom: true,
+      roomLabel: "No. wad / katil",
+      roomLabelEn: "Ward / bed no.",
+      /* Fixed delivery fee (RM) shown to the customer; owner still confirms it via Sebut Harga. */
+      fixedFee: 11
     }
   ],
   /* Bawah baseKm km = base RM; then + perKm for each extra km (ceiled). maxKm 0 = no block. */
@@ -867,7 +881,8 @@ function waOrderToCafe(order, link) {
   if (isDel) {
     L.push("Alamat: " + orderAddressText(order));
     const room = orderRoomValue(order);
-    if (room) L.push("No. bilik: " + room);
+    const qLoc = (order.quickLocId && typeof quickLocById === "function") ? quickLocById(order.quickLocId) : null;
+    if (room) L.push(((qLoc && qLoc.roomLabelBm) || "No. bilik") + ": " + room);
     const nota = orderLocationNote(order);
     if (nota) L.push("Nota lokasi: " + nota);
   }
@@ -890,7 +905,11 @@ function waOrderToCafe(order, link) {
   }
   L.push("----------------");
   L.push("*Jumlah makanan: " + money(foodTotal(order)) + "*");
-  if (isDel) L.push("(Caj penghantaran akan dimaklumkan oleh Kak Nur)");
+  const fixedFee = isDel ? quickLocFixedFeeValue(order.quotedFeeHint) : null;
+  if (fixedFee != null) {
+    L.push("Caj penghantaran (kadar tetap): " + money(fixedFee));
+    L.push("*Jumlah: " + money(foodTotal(order) + fixedFee) + "*");
+  } else if (isDel) L.push("(Caj penghantaran akan dimaklumkan oleh Kak Nur)");
   L.push("");
   L.push("Link pesanan: " + (link || trackUrl(order)));
   return L.join("\n");
@@ -1161,21 +1180,67 @@ function buildOrderMessage(order) {
 
 
 
+/* Built-in CONFIG.quickLocations merged with slc_settings by id: settings only override the
+   fields they actually hold, and built-in entries (e.g. HSAH) always stay in the list. */
+function quickLocationsRaw() {
+  const cfg = ((typeof CONFIG !== "undefined" && CONFIG.quickLocations) || []).filter(Boolean);
+  let saved = [];
+  try {
+    const s = (typeof S === "function") ? S() : null;
+    if (s && Array.isArray(s.quickLocations)) saved = s.quickLocations.filter(Boolean);
+  } catch (e) { /* ignore */ }
+  const keyOf = (loc) => String(loc.id || loc.name || "").trim();
+  const out = cfg.map((loc) => Object.assign({}, loc));
+  saved.forEach((loc) => {
+    const id = keyOf(loc);
+    if (!id) return;
+    const own = {};
+    Object.keys(loc).forEach((k) => { if (loc[k] != null && loc[k] !== "") own[k] = loc[k]; });
+    const i = out.findIndex((c) => keyOf(c) === id);
+    if (i >= 0) out[i] = Object.assign({}, out[i], own);
+    else out.push(own);
+  });
+  return out;
+}
+
+function quickLocFixedFeeValue(v) {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  return (isFinite(n) && n >= 0) ? n : null;
+}
+
 function quickLocations() {
-  const s = (typeof S === "function" ? S() : null) || (typeof CONFIG !== "undefined" ? CONFIG : {});
-  const raw = (s && Array.isArray(s.quickLocations) && s.quickLocations.length)
-    ? s.quickLocations
-    : ((typeof CONFIG !== "undefined" && CONFIG.quickLocations) || []);
-  return raw.filter((loc) => loc && loc.address && isFinite(Number(loc.lat)) && isFinite(Number(loc.lng))).map((loc) => ({
-    id: String(loc.id || loc.name || "").trim(),
-    name: loc.name || loc.nameEn || "",
-    nameEn: loc.nameEn || loc.name || "",
-    address: String(loc.address || "").trim(),
-    lat: Number(loc.lat),
-    lng: Number(loc.lng),
-    askRoom: loc.askRoom === true || loc.askRoom === "true" || loc.askRoom === 1,
-    roomLabel: loc.roomLabel || loc.room_label || ""
-  })).filter((loc) => loc.id);
+  const en = (typeof getLang === "function") && getLang() === "en";
+  return quickLocationsRaw().filter((loc) => loc && loc.address && isFinite(Number(loc.lat)) && isFinite(Number(loc.lng))).map((loc) => {
+    const roomBm = loc.roomLabel || loc.room_label || "";
+    const roomEn = loc.roomLabelEn || loc.room_label_en || "";
+    return {
+      id: String(loc.id || loc.name || "").trim(),
+      name: loc.name || loc.nameEn || "",
+      nameEn: loc.nameEn || loc.name || "",
+      address: String(loc.address || "").trim(),
+      lat: Number(loc.lat),
+      lng: Number(loc.lng),
+      askRoom: loc.askRoom === true || loc.askRoom === "true" || loc.askRoom === 1,
+      roomLabel: (en ? (roomEn || roomBm) : (roomBm || roomEn)),
+      roomLabelBm: roomBm,
+      roomLabelEn: roomEn,
+      fixedFee: quickLocFixedFeeValue(loc.fixedFee != null ? loc.fixedFee : loc.fixed_fee)
+    };
+  }).filter((loc) => loc.id);
+}
+
+function quickLocById(id) {
+  if (id == null || id === "") return null;
+  return quickLocations().find((loc) => String(loc.id) === String(id)) || null;
+}
+
+/* Fixed delivery fee for an order placed with a fixed-fee quick location (owner prefill only). */
+function orderQuickLocFixedFee(order) {
+  if (!order || !order.quickLocId) return null;
+  const loc = quickLocById(order.quickLocId);
+  if (loc && loc.fixedFee != null) return loc.fixedFee;
+  return quickLocFixedFeeValue(order.quotedFeeHint);
 }
 
 function deliveryFeeSettings() {

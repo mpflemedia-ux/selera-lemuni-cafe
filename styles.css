@@ -1568,8 +1568,7 @@ img.exp-thumb { object-fit: cover; }
 .addr-form label .req { color: var(--accent); }
 .addr-form .hint-inline { font-weight: 500; color: var(--muted); }
 .addr-quick { margin: 4px 0 2px; }
-.addr-quick-lbl { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
-.addr-quick .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.addr-quick .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; flex: 1 1 auto; }
 .addr-form .addr-room { margin-top: 10px; }
 .addr-quick .chips { padding: 0 0 4px; }
 .btn-submit-order { width: 100%; margin-top: 12px; white-space: nowrap; font-size: 1rem; }

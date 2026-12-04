@@ -706,6 +706,12 @@
       d.address = addr ? addr.address : "";
       d.addressParts = addr ? addr.parts : null;
       d.addressError = addr ? addr.error : t("errAddress");
+      /* Quick location kept only while its address is untouched; a fixed fee is a hint for the owner, not a payable amount. */
+      const qLoc = (addr && typeof AddrForm.activeLoc === "function") ? AddrForm.activeLoc("c") : null;
+      const qFixed = (addr && typeof AddrForm.activeFixed === "function") ? AddrForm.activeFixed("c") : null;
+      d.quickLocId = qLoc ? qLoc.id : "";
+      d.quotedFeeHint = qFixed ? qFixed.fee : null;
+      d.quickLocName = qFixed ? qFixed.name : "";
       d.slot = (typeof canonicalOrderSlot === "function")
         ? canonicalOrderSlot((document.getElementById("orderSlot") || {}).value)
         : (((document.getElementById("orderSlot") || {}).value) || ((typeof defaultOrderSlotId === "function") ? defaultOrderSlotId() : "1013"));
@@ -748,7 +754,10 @@
       }
       /* Delivery fee is quoted by the cafe later, so only the food total is shown here. */
       html += "<p class='sum-total'><span>" + t("foodTotalLabel") + "</span><span>" + money(foodTotal(order)) + "</span></p>";
-      if (order.type === "delivery") html += "<p class='hint fee-later-note'>" + escapeHtml(t("feeLaterNote")) + "</p>";
+      if (order.type === "delivery" && order.quotedFeeHint != null) {
+        html += "<p class='sum-line fixed-fee-line'>" + escapeHtml(t("fixedFeeLine", { fee: money(order.quotedFeeHint), name: order.quickLocName })) + "</p>";
+        html += "<p class='sum-total grand-total'><span>" + t("total") + "</span><span>" + money(foodTotal(order) + order.quotedFeeHint) + "</span></p>";
+      } else if (order.type === "delivery") html += "<p class='hint fee-later-note'>" + escapeHtml(t("feeLaterNote")) + "</p>";
       document.getElementById("confirmSummary").innerHTML = html || "<p class='hint'>" + t("emptyCart") + "</p>";
       updateSubmit();
     }
@@ -937,7 +946,7 @@
         at: new Date().toISOString(),
         bannerDismissed: false
       };
-      try { last.waUrl = buildWhatsAppUrl(waOrderToCafe(Object.assign({}, order, fresh))); } catch (e) { console.warn("wa text", e); }
+      try { last.waUrl = buildWhatsAppUrl(waOrderToCafe(Object.assign({}, order, fresh, { quickLocId: order.quickLocId, quotedFeeHint: order.quotedFeeHint }))); } catch (e) { console.warn("wa text", e); }
       try { saveCustomerDetails(order); } catch (e) {}
       try { writeLastOrder(last); } catch (e) {}
       try { resetOrderDraft(); } catch (e) {}

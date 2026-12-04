@@ -153,6 +153,11 @@ const DataAPI = {
         return ap || null;
       })(),
       cancelReason: row.cancel_reason || (row.payload && row.payload.cancel_reason) || "",
+      quickLocId: row.quick_loc_id || (row.payload && row.payload.quick_loc_id) || row.quickLocId || "",
+      quotedFeeHint: (function () {
+        const v = row.quoted_fee_hint != null ? row.quoted_fee_hint : ((row.payload && row.payload.quoted_fee_hint != null) ? row.payload.quoted_fee_hint : row.quotedFeeHint);
+        return (v != null && v !== "" && isFinite(Number(v))) ? Number(v) : null;
+      })(),
       invoiceRef: row.invoice_ref || "",
       paidDate: row.paid_date || "",
       room: (function () {
@@ -321,6 +326,8 @@ const DataAPI = {
       address: order.address || "",
       address_parts: order.addressParts || null,
       room: order.room || "",
+      quick_loc_id: order.quickLocId || "",
+      quoted_fee_hint: (order.quotedFeeHint != null && order.quotedFeeHint !== "") ? Number(order.quotedFeeHint) : null,
       mode: order.mode || "set",
       slot: (typeof canonicalOrderSlot === "function" ? canonicalOrderSlot(order.slot) : (order.slot || "1013")),
       date: order.date || "",

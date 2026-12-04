@@ -24,29 +24,32 @@
   const $ = (id) => document.getElementById(id);
   const clean = (v) => String(v == null ? "" : v).trim();
 
-  /* Quick locations with address_parts. Settings saved in slc_settings may predate
-     address_parts, so fill them in from config.js by id. */
+  /* Quick locations with address_parts: built-in config.js entries merged with slc_settings
+     by id (quickLocationsRaw), so built-in ones such as HSAH always show. */
   function quickLocations() {
-    const cfg = (typeof CONFIG !== "undefined" && CONFIG.quickLocations) || [];
-    let raw = cfg;
-    try {
-      const s = S();
-      if (s && Array.isArray(s.quickLocations) && s.quickLocations.length) raw = s.quickLocations;
-    } catch (e) {}
+    const raw = (typeof quickLocationsRaw === "function") ? quickLocationsRaw()
+      : ((typeof CONFIG !== "undefined" && CONFIG.quickLocations) || []);
     return (raw || []).map((loc) => {
       if (!loc) return null;
-      const id = clean(loc.id || loc.name);
-      const base = cfg.find((c) => clean(c.id || c.name) === id) || {};
-      const parts = (loc.address_parts && typeof loc.address_parts === "object") ? loc.address_parts : base.address_parts;
+      const parts = (loc.address_parts && typeof loc.address_parts === "object") ? loc.address_parts : null;
       if (!parts) return null;
+      const fee = (typeof quickLocFixedFeeValue === "function") ? quickLocFixedFeeValue(loc.fixedFee) : null;
       return {
-        id: id,
-        name: loc.name || base.name || "",
-        nameEn: loc.nameEn || base.nameEn || loc.name || "",
+        id: clean(loc.id || loc.name),
+        name: loc.name || loc.nameEn || "",
+        nameEn: loc.nameEn || loc.name || "",
         parts: parts,
-        askRoom: loc.askRoom != null ? !!loc.askRoom : !!base.askRoom
+        askRoom: !!loc.askRoom && loc.askRoom !== "false",
+        roomLabel: loc.roomLabel || "",
+        roomLabelEn: loc.roomLabelEn || "",
+        fixedFee: fee
       };
-    }).filter(Boolean);
+    }).filter((loc) => loc && loc.id);
+  }
+  function roomLabelFor(loc) {
+    const en = (typeof getLang === "function" && getLang() === "en");
+    const own = loc ? (en ? (loc.roomLabelEn || loc.roomLabel) : (loc.roomLabel || loc.roomLabelEn)) : "";
+    return own || t("roomLabel");
   }
   function locName(loc) {
     return (typeof getLang === "function" && getLang() === "en") ? (loc.nameEn || loc.name) : (loc.name || loc.nameEn);
@@ -58,7 +61,7 @@
     const quick = opts.quick === false ? [] : quickLocations();
     let h = '<div class="addr-form" id="' + px + 'AddrForm">';
     if (quick.length) {
-      h += '<div class="addr-quick"><span class="addr-quick-lbl">' + esc(t("quickLocLabel")) + "</span>" +
+      h += '<div class="addr-quick">' +
         '<div class="chips">' + quick.map((loc) =>
           '<button type="button" class="chip" data-addr-quick="' + esc(loc.id) + '">' + icon("pin", 14) + " " + esc(locName(loc)) + "</button>"
         ).join("") + "</div></div>";
@@ -79,7 +82,7 @@
       }
     });
     h += '<div class="addr-room" id="' + px + 'AddrRoomWrap"' + (opts.room ? "" : " hidden") + ">" +
-      '<label for="' + px + 'AddrRoom">' + esc(t("roomLabel")) + "</label>" +
+      '<label for="' + px + 'AddrRoom" id="' + px + 'AddrRoomLbl">' + esc(t("roomLabel")) + "</label>" +
       '<input class="field" id="' + px + 'AddrRoom" type="text" autocomplete="off" maxlength="40" placeholder="' + esc(t("roomPlaceholder")) + '" value="' + esc(opts.room || "") + '" /></div>';
     h += '<label for="' + px + 'AddrNota">' + esc(t("addrNota")) + ' <span class="hint-inline">' + esc(t("optionalShort")) + "</span></label>" +
       '<textarea class="field" id="' + px + 'AddrNota" data-addr-k="nota" rows="2" maxlength="200" placeholder="' + esc(t("addrNotaPh")) + '">' + esc(v.nota) + "</textarea>";
@@ -134,9 +137,28 @@
     if (!form) return;
     form.dataset.loc = id || "";
     form.querySelectorAll("[data-addr-quick]").forEach((b) => b.classList.toggle("on", !!id && b.getAttribute("data-addr-quick") === id));
+    const lbl = $(px + "AddrRoomLbl");
+    if (lbl) lbl.textContent = roomLabelFor(id ? quickLocations().find((l) => l.id === id) : null);
   }
   function partsMatch(a, b) {
     return ["no", "jalan", "taman", "poskod"].every((k) => clean(a[k]).toLowerCase() === clean(b[k]).toLowerCase());
+  }
+  /* Active quick location whose address is still untouched (all main fields equal). */
+  function activeLoc(px) {
+    const form = $(px + "AddrForm");
+    const id = form && form.dataset.loc;
+    if (!id) return null;
+    const loc = quickLocations().find((l) => l.id === id);
+    if (!loc) return null;
+    const cur = read(px).parts;
+    const same = FIELDS.every((f) => clean(cur[f.k]).toLowerCase() === clean(loc.parts[f.k]).toLowerCase());
+    return same ? loc : null;
+  }
+  /* { id, name, fee } when the active quick location has a fixed fee, else null. */
+  function activeFixed(px) {
+    const loc = activeLoc(px);
+    if (!loc || loc.fixedFee == null) return null;
+    return { id: loc.id, name: locName(loc), fee: loc.fixedFee };
   }
 
   /* Re-select a quick location when the saved/typed parts are the same place. */
@@ -178,5 +200,5 @@
     syncQuick(px);
   }
 
-  window.AddrForm = { html: html, read: read, fill: fill, bind: bind, syncQuick: syncQuick, states: STATES, quickLocations: quickLocations };
+  window.AddrForm = { html: html, read: read, fill: fill, bind: bind, syncQuick: syncQuick, states: STATES, quickLocations: quickLocations, activeLoc: activeLoc, activeFixed: activeFixed };
 })();

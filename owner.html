@@ -967,6 +967,10 @@
       const shown = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
       const isQuote = shown === "awaiting_quote";
       const isCancel = shown === "cancelled";
+      /* Fixed-fee quick location (e.g. HSAH): prefill the quote fee; owner can still change it. */
+      const fixedFee = (isQuote && typeof orderQuickLocFixedFee === "function") ? orderQuickLocFixedFee(order) : null;
+      const fixedLoc = (fixedFee != null && typeof quickLocById === "function") ? quickLocById(order.quickLocId) : null;
+      const fixedLocName = fixedLoc ? ((typeof getLang === "function" && getLang() === "en") ? (fixedLoc.nameEn || fixedLoc.name) : (fixedLoc.name || fixedLoc.nameEn)) : "";
       const isDel = isDeliveryOnly() || order.type === "delivery";
       /* awaiting_quote leaves only via "Hantar Sebut Harga"; cancelled is terminal. */
       const stages = (shown === "cancelled" || shown === "awaiting_quote") ? "" : flow.filter((id) => id !== "awaiting_quote").map((id) => '<button type="button" data-stage="' + id + '" class="' + (shown === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
@@ -992,7 +996,8 @@
         '<div class="total-row"><span>' + t(isQuote ? "foodTotalLabel" : "total") + '</span><span>' + money(orderTotal(order)) + "</span></div>" +
         (isQuote
           ? '<div class="quote-box"><div class="k">' + t("quoteBoxTitle") + "</div>" +
-            "<label for='feeEdit'>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0.00' value='' />" +
+            "<label for='feeEdit'>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0.00' value='" + (fixedFee != null ? fixedFee : "") + "' />" +
+            (fixedFee != null ? "<p class='hint fixed-fee-hint'>" + escapeHtml(t("fixedFeeHint", { name: fixedLocName }).trim()) + "</p>" : "") +
             "<p class='hint'>" + escapeHtml(t("quoteFeeHint")) + "</p><p class='err' id='quoteErr'></p>" +
             "<button type='button' class='btn-primary' id='sendQuote' style='width:100%;white-space:nowrap'>" + icon("wa", 16) + " " + t("sendQuote") + "</button></div>"
           : ((isDel && !isCancel) ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' />" + (Number(order.distanceKm) > 0 ? "<p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p>" : "") + "<button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "")) +
