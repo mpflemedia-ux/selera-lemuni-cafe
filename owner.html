@@ -132,6 +132,23 @@
     </div>
   </div>
 
+  <div class="modal" id="cancelModal" role="dialog" aria-modal="true" aria-labelledby="cancelTitle">
+    <div class="modal-box">
+      <h3 id="cancelTitle"></h3>
+      <p class="hint" id="cancelHint" style="margin:8px 0 10px"></p>
+      <div class="chips cancel-reasons" id="cancelReasons" style="padding:0 0 8px"></div>
+      <div id="cancelOtherWrap" hidden>
+        <label for="cancelOther" id="cancelOtherLbl"></label>
+        <textarea class="field" id="cancelOther" rows="2" maxlength="200"></textarea>
+      </div>
+      <p class="err" id="cancelErr"></p>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button type="button" class="btn btn-ghost" id="cancelNo" style="flex:1;white-space:nowrap"></button>
+        <button type="button" class="btn btn-danger" id="cancelYes" style="flex:1;white-space:nowrap"></button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="rejectModal" role="dialog" aria-modal="true">
     <div class="modal-box">
       <h3 id="rejectTitle">Tolak bukti bayaran</h3>
@@ -279,6 +296,79 @@
     document.getElementById("confirmNo").onclick = () => { confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); };
     document.getElementById("confirmYes").onclick = () => { const fn = confirmCb; confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); if (fn) Promise.resolve().then(() => fn()).catch(ownerActionError); };
     document.getElementById("rejectNo").onclick = () => document.getElementById("rejectModal").classList.remove("open");
+
+    /* B1: cancel with reason -> slc_owner_cancel_order -> WhatsApp the customer. */
+    let cancelPick = "";
+    function openCancelModal(order) {
+      cancelPick = "";
+      document.getElementById("cancelTitle").textContent = t("cancelOrderTitle");
+      document.getElementById("cancelHint").textContent = t("cancelOrderHint", { no: waOrderNo(order) });
+      document.getElementById("cancelReasons").innerHTML = CANCEL_REASONS.map((r) =>
+        '<button type="button" class="chip" data-cancel-reason="' + r.id + '" aria-pressed="false">' + escapeHtml(t(r.key)) + "</button>").join("");
+      document.getElementById("cancelOtherLbl").textContent = t("cancelOtherLabel");
+      document.getElementById("cancelOther").value = "";
+      document.getElementById("cancelOtherWrap").hidden = true;
+      const err = document.getElementById("cancelErr"); err.textContent = ""; err.classList.remove("show");
+      document.getElementById("cancelNo").textContent = t("cancelKeep");
+      const yes = document.getElementById("cancelYes");
+      yes.textContent = t("cancelConfirmBtn"); yes.disabled = false; yes.dataset.busy = "";
+      document.getElementById("cancelModal").classList.add("open");
+    }
+    function cancelReasonText() {
+      const r = CANCEL_REASONS.find((x) => x.id === cancelPick);
+      if (!r) return "";
+      if (r.id === "other") return String(document.getElementById("cancelOther").value || "").trim();
+      return r.bm;
+    }
+    function startCancel(order) {
+      const st = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+      if (st === "cancelled") return;
+      const paidSome = (order.payments || []).some((p) => Number(p.amount) > 0) || !!order.paid;
+      if (paidSome || (st !== "awaiting_quote" && st !== "awaiting_payment")) {
+        askConfirm(t("cancelOrderTitle"), t("cancelRefundWarn"), t("cancelContinue"), () => openCancelModal(order));
+        return;
+      }
+      openCancelModal(order);
+    }
+    document.getElementById("cancelReasons").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cancel-reason]");
+      if (!b) return;
+      cancelPick = b.getAttribute("data-cancel-reason");
+      document.querySelectorAll("#cancelReasons [data-cancel-reason]").forEach((x) => {
+        const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      const other = cancelPick === "other";
+      document.getElementById("cancelOtherWrap").hidden = !other;
+      if (other) try { document.getElementById("cancelOther").focus(); } catch (er) {}
+    });
+    document.getElementById("cancelNo").onclick = () => document.getElementById("cancelModal").classList.remove("open");
+    document.getElementById("cancelYes").onclick = async () => {
+      const yes = document.getElementById("cancelYes");
+      if (yes.dataset.busy === "1") return;
+      const err = document.getElementById("cancelErr");
+      const reason = cancelReasonText();
+      if (!cancelPick) { err.textContent = t("errCancelReason"); err.classList.add("show"); return; }
+      if (reason.length < 2 || reason.length > 200) { err.textContent = t("errCancelOther"); err.classList.add("show"); document.getElementById("cancelOther").focus(); return; }
+      const order = DataAPI.getOrder(openOrderId);
+      if (!order) return;
+      yes.dataset.busy = "1"; yes.disabled = true;
+      let win = null;
+      try { win = window.open("about:blank", "_blank"); if (win) win.opener = null; } catch (er) { win = null; }
+      let fresh;
+      try { fresh = await DataAPI.cancelOrder(order, reason); }
+      catch (ex) {
+        if (win) try { win.close(); } catch (er) {}
+        yes.dataset.busy = ""; yes.disabled = false;
+        ownerActionError(ex); return;
+      }
+      fresh = fresh || DataAPI.getOrder(order.id) || order;
+      document.getElementById("cancelModal").classList.remove("open");
+      const url = buildWhatsAppUrl(fresh.phone || order.phone, waCancelText(fresh, reason));
+      if (win) { try { win.location.href = url; } catch (er) { window.open(url, "_blank", "noopener"); } }
+      else window.open(url, "_blank", "noopener");
+      showAppToast(t("orderCancelled"));
+      openDetail(fresh.id || order.id); showView(view);
+    };
     document.getElementById("rejectYes").onclick = async () => {
       const reason = (document.getElementById("rejectReason").value || "").trim();
       if (!reason) { document.getElementById("rejectReason").focus(); return; }
@@ -941,6 +1031,17 @@
       return order;
     }
 
+    function quoteSentAgoText(order) {
+      const at = (typeof quoteSentAt === "function") ? quoteSentAt(order) : "";
+      const ms = at ? (Date.now() - new Date(at).getTime()) : NaN;
+      if (!isFinite(ms) || ms < 0) return "";
+      const mins = Math.floor(ms / 60000);
+      if (mins < 60) return t("quoteSentMinsAgo", { n: Math.max(1, mins) });
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 48) return t("quoteSentHoursAgo", { n: hrs });
+      return t("quoteSentDaysAgo", { n: Math.floor(hrs / 24) });
+    }
+
     function openDetail(id) {
       openOrderId = id;
       const order = DataAPI.getOrder(id);
@@ -967,6 +1068,8 @@
       const shown = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
       const isQuote = shown === "awaiting_quote";
       const isCancel = shown === "cancelled";
+      /* B7: "Sebut harga dihantar X jam lalu" from the awaiting_payment event after the quote. */
+      const quoteAgo = (shown === "awaiting_payment") ? quoteSentAgoText(order) : "";
       /* Fixed-fee quick location (e.g. HSAH): prefill the quote fee; owner can still change it. */
       const fixedFee = (isQuote && typeof orderQuickLocFixedFee === "function") ? orderQuickLocFixedFee(order) : null;
       const fixedLoc = (fixedFee != null && typeof quickLocById === "function") ? quickLocById(order.quickLocId) : null;
@@ -1016,9 +1119,11 @@
         (stages ? "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" : "") +
         ((baki > 0 && !isQuote) ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
         ((shown === "ready") ? '<a class="btn-wa" id="waReady" style="white-space:nowrap" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, "ready")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("notifyReady") + "</a>" : "") +
+        ((shown === "awaiting_payment") ? '<a class="btn-wa" id="waRemind" style="white-space:nowrap" href="' + buildWhatsAppUrl(phone, waPayReminderText(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("remindPay") + "</a>" + (quoteAgo ? '<p class="hint remind-hint" style="margin:4px 0 0">' + escapeHtml(quoteAgo) + "</p>" : "") : "") +
         ((shown === "on_the_way") ? '<a class="btn-wa" id="waRider" style="white-space:nowrap" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, "rider")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("notifyRider") + "</a>" : "") +
         '<div class="order-print-row"><button type="button" class="btn-dark" id="openReceipt">' + t("generateReceipt") + "</button>" +
         '<button type="button" class="btn-dark" id="openDo">' + t("printDo") + "</button></div>" +
+        (isCancel ? "" : '<button type="button" class="btn btn-ghost" id="cancelOrder" style="width:100%;margin-top:8px;white-space:nowrap">' + t("cancelOrderBtn") + "</button>") +
         '<button type="button" class="btn btn-danger" id="delOrder" style="width:100%;margin-top:8px">' + t("delete") + "</button>";
       openUiSheet("detailSheet");
       hydrateProofThumbs(document.getElementById("detailBody"));
@@ -1226,6 +1331,7 @@
         showView("do", order.id);
         return;
       }
+      if (e.target.id === "cancelOrder" || e.target.closest("#cancelOrder")) { startCancel(order); return; }
       if (e.target.id === "delOrder") {
         const oid = order.id;
         askConfirm(t("deleteOrderQ"), t("deleteOrderMsg", { name: order.name || order.id }), t("delete"), async () => {

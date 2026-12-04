@@ -405,6 +405,23 @@ const DataAPI = {
     return DataAPI.getOrder(order.id);
   },
 
+  cancelOrder: async function (order, reason) {
+    if (DataAPI.live() && order.mcoreOrderId) {
+      const { error } = await DataAPI._sb.rpc("slc_owner_cancel_order", {
+        p_order_id: order.mcoreOrderId,
+        p_reason: reason
+      });
+      if (error) throw new Error(error.message || "Gagal batal pesanan");
+      await DataAPI.refreshOrders();
+      return DataAPI.getOrder(order.id);
+    }
+    order.status = "cancelled";
+    order.cancelReason = reason;
+    order.statusHistory = order.statusHistory || [];
+    order.statusHistory.push({ status: "cancelled", at: new Date().toISOString(), note: "cancelled: " + reason });
+    return DataAPI._putCache(order);
+  },
+
   setStatus: async function (order, status, deliveryFee) {
     if (DataAPI.live() && order.mcoreOrderId) {
       const { error } = await DataAPI._sb.rpc("slc_owner_set_status", {

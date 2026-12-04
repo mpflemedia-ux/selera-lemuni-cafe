@@ -925,6 +925,39 @@ function waQuoteText(order) {
     "Sila buat pembayaran dan muat naik bukti bayaran melalui link ini:\n" + trackUrl(order) + "\n\n" +
     "Terima kasih.\nKak Nur";
 }
+/* Cancel reasons (B1). The stored/WhatsApp reason is always BM; labels use i18n keys. */
+const CANCEL_REASONS = [
+  { id: "unpaid", key: "cancelReasonUnpaid", bm: "Tidak dibayar" },
+  { id: "customer", key: "cancelReasonCustomer", bm: "Pelanggan batal" },
+  { id: "stock", key: "cancelReasonStock", bm: "Stok habis" },
+  { id: "other", key: "cancelReasonOther", bm: "" }
+];
+function waCancelText(order, reason) {
+  return "Salam " + ((order && order.name) || "") + ",\n\n" +
+    "Mohon maaf, pesanan " + waOrderNo(order) + " telah dibatalkan.\n" +
+    "Sebab: " + String(reason || "").trim() + "\n\n" +
+    "Jika ada sebarang pertanyaan, boleh balas mesej ini.\n" +
+    "Terima kasih.\nKak Nur";
+}
+function waPayReminderText(order) {
+  const due = (typeof orderBalance === "function") ? orderBalance(order) : orderTotal(order);
+  return "Salam " + ((order && order.name) || "") + ",\n\n" +
+    "Sekadar peringatan, pesanan " + waOrderNo(order) + " masih menunggu bayaran.\n" +
+    "*Jumlah: " + money(due) + "*\n\n" +
+    "Sila buat pembayaran melalui link ini:\n" + trackUrl(order) + "\n\n" +
+    "Terima kasih.\nKak Nur";
+}
+/* When the quote was sent: latest awaiting_payment event that follows an awaiting_quote one. */
+function quoteSentAt(order) {
+  const h = ((order && order.statusHistory) || []).filter((e) => e && e.at);
+  let seenQuote = false, at = "";
+  h.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((e) => {
+    const st = (typeof canonicalStatus === "function") ? canonicalStatus(e.status) : e.status;
+    if (st === "awaiting_quote") seenQuote = true;
+    else if (st === "awaiting_payment" && seenQuote) at = e.at;
+  });
+  return at;
+}
 function waProofNotifyText(order) {
   return "Salam Kak Nur, saya dah buat pembayaran untuk pesanan " + waOrderNo(order) + " dan muat naik bukti bayaran.\n" + trackUrl(order);
 }

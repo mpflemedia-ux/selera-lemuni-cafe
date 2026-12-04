@@ -483,7 +483,26 @@ const I18N = {
     errOrderCancelled: "Pesanan ini telah dibatalkan.",
     errUseCancel: "Guna butang Batal untuk membatalkan pesanan.",
     errReasonRequired: "Sila nyatakan sebab.",
-    errReasonLong: "Sebab terlalu panjang (maks 200 aksara)."
+    errReasonLong: "Sebab terlalu panjang (maks 200 aksara).",
+    cancelOrderBtn: "Batal Pesanan",
+    cancelOrderTitle: "Batal Pesanan",
+    cancelOrderHint: "Pilih sebab pembatalan pesanan {no}. Pelanggan akan dimaklumkan melalui WhatsApp.",
+    cancelReasonUnpaid: "Tidak Dibayar",
+    cancelReasonCustomer: "Pelanggan Batal",
+    cancelReasonStock: "Stok Habis",
+    cancelReasonOther: "Lain-lain",
+    cancelOtherLabel: "Nyatakan sebab (2–200 aksara)",
+    cancelKeep: "Tutup",
+    cancelConfirmBtn: "Batal & WhatsApp",
+    cancelRefundWarn: "Bayaran perlu dipulangkan secara manual kepada pelanggan. Teruskan batal?",
+    cancelContinue: "Teruskan",
+    errCancelReason: "Sila pilih sebab pembatalan.",
+    errCancelOther: "Sebab mesti 2 hingga 200 aksara.",
+    orderCancelled: "Pesanan dibatalkan",
+    remindPay: "Ingatkan Bayaran",
+    quoteSentMinsAgo: "Sebut harga dihantar {n} minit lalu",
+    quoteSentHoursAgo: "Sebut harga dihantar {n} jam lalu",
+    quoteSentDaysAgo: "Sebut harga dihantar {n} hari lalu"
 
   },
   en: {
@@ -969,7 +988,26 @@ const I18N = {
     errOrderCancelled: "This order has been cancelled.",
     errUseCancel: "Use the Cancel button to cancel an order.",
     errReasonRequired: "Please give a reason.",
-    errReasonLong: "Reason is too long (max 200 characters)."
+    errReasonLong: "Reason is too long (max 200 characters).",
+    cancelOrderBtn: "Cancel Order",
+    cancelOrderTitle: "Cancel Order",
+    cancelOrderHint: "Choose why order {no} is cancelled. The customer is told on WhatsApp.",
+    cancelReasonUnpaid: "Not Paid",
+    cancelReasonCustomer: "Customer Cancelled",
+    cancelReasonStock: "Out Of Stock",
+    cancelReasonOther: "Other",
+    cancelOtherLabel: "State the reason (2–200 characters)",
+    cancelKeep: "Close",
+    cancelConfirmBtn: "Cancel & WhatsApp",
+    cancelRefundWarn: "The payment must be refunded to the customer manually. Continue cancelling?",
+    cancelContinue: "Continue",
+    errCancelReason: "Please choose a cancel reason.",
+    errCancelOther: "The reason must be 2 to 200 characters.",
+    orderCancelled: "Order cancelled",
+    remindPay: "Remind Payment",
+    quoteSentMinsAgo: "Quote sent {n} min ago",
+    quoteSentHoursAgo: "Quote sent {n} hours ago",
+    quoteSentDaysAgo: "Quote sent {n} days ago"
 
   }
 };
