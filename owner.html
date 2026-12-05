@@ -744,7 +744,8 @@
         ? '<div class="dash-range">' +
           "<label>" + t("periodFrom") + '<input type="date" class="field" id="dashFrom" value="' + escapeHtml(range.from) + '" /></label>' +
           "<label>" + t("periodTo") + '<input type="date" class="field" id="dashTo" value="' + escapeHtml(range.to) + '" /></label>' +
-          '<button type="button" class="btn-primary" id="dashApplyRange">' + t("payApplyRange") + "</button></div>"
+          '<button type="button" class="btn-primary" id="dashApplyRange">' + t("payApplyRange") + "</button>" +
+          '<p class="err" id="dashRangeErr" role="alert"></p></div>'
         : "";
       document.getElementById("view-dash").innerHTML =
         '<div class="greet-card"><h2>' + greetingWord() + ", " + escapeHtml(s.contactName || "Kak Nur") + "!</h2><p>" + summary + "</p></div>" +
@@ -764,6 +765,7 @@
         (typeof dashProfitPlaceholder === "function" ? dashProfitPlaceholder(range) : "") +
         '<button type="button" class="stat-card tone-blue span-2" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="num">' + calOpen.length + '</div><div class="stat-text"><div class="lbl">' + escapeHtml(periodTitle("calendarIn", range)) + '</div><div class="sub">' + t("dashCalSub", { open: calOpen.length, done: calDone }) + "</div></div></button>" +
         "</div>";
+      if (typeof slcScrollActiveChip === "function") slcScrollActiveChip(document.getElementById("view-dash"));
       if (typeof fillDashProfitCard === "function") fillDashProfitCard(range, filters.method);
     }
 
@@ -1236,7 +1238,11 @@
       if (e.target.id === "dashApplyRange" || e.target.closest("#dashApplyRange")) {
         const fromEl = document.getElementById("dashFrom");
         const toEl = document.getElementById("dashTo");
-        saveDashFilters({ kind: "custom", from: (fromEl && fromEl.value) || "", to: (toEl && toEl.value) || "" });
+        const from = (fromEl && fromEl.value) || "", to = (toEl && toEl.value) || "";
+        /* Same rule as Belanja / P&L: both dates, From <= To; on error the saved range stays. */
+        const bad = slcRangeError(from, to);
+        if (bad) { slcShowRangeErr("dashRangeErr", bad); return; }
+        saveDashFilters({ kind: "custom", from: from, to: to });
         renderDash();
         return;
       }
