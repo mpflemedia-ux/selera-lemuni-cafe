@@ -1,6 +1,6 @@
 /* Belanja (expenses) + Untung Rugi for the owner app.
    Live: Supabase slc_expenses (+ lines, recurring) and slc-receipt-ocr (Groq vision).
-   Offline/demo PIN: localStorage fallback, same as orders. */
+   No backend (local mode): localStorage fallback, same as orders. */
 
 Object.assign(I18N.ms, {
   secFinance: "Kewangan",

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=87" />
+  <link rel="stylesheet" href="styles.css?v=88" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -25,13 +25,9 @@
       <div class="pin-boot" id="pinBoot" role="status" aria-live="polite"><span class="pin-spin" aria-hidden="true"></span><p id="pinBootText">Sedang Dimuatkan…</p></div>
       <h1 class="hidden" style="font-family:Playfair Display,Georgia,serif;margin:10px 0 4px" id="pinTitle"></h1>
       <p class="hint hidden" id="pinHint"></p>
-      <div class="pin-dots hidden" id="pinDots"><span></span><span></span><span></span><span></span></div>
-      <p class="err" id="pinErr">PIN tidak tepat.</p>
-      <div class="pad hidden" id="pinPad">
-        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
-        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
-        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
-        <button type="button" data-k="c">C</button><button type="button" data-k="0">0</button><button type="button" data-k="b">⌫</button>
+      <div class="hint-banner auth-net hidden" id="authNet" role="status" aria-live="polite">
+        <p id="authNetMsg">Tiada sambungan internet. Sambung ke internet dan cuba lagi.</p>
+        <button type="button" class="btn-ghost" id="authRetry">Cuba lagi</button>
       </div>
       <form id="authForm" class="hidden" style="margin-top:12px;text-align:left;width:100%">
         <label for="authEmail" id="lblAuthEmail">Emel</label>
@@ -40,7 +36,6 @@
         <input class="field" id="authPassword" type="password" autocomplete="current-password" />
         <p class="err" id="authErr"></p>
         <button type="submit" class="btn-primary" style="width:100%;margin-top:12px" id="authSubmit">Log masuk</button>
-        <button type="button" class="btn-ghost" id="authOffline" style="width:100%;margin-top:8px">Mod luar talian (demo PIN)</button>
       </form>
       <p class="footer-link" style="margin-top:16px"><a href="index.html?menu=1" id="viewCustomerMenuLink">Lihat menu customer</a></p>
     </div>
@@ -51,7 +46,7 @@
       <button type="button" class="icon-btn" id="openDrawer" aria-label="Menu">☰</button>
       <h1 id="pageTitle">Papan Pemuka</h1>
       <div id="langSlot"></div>
-      <button type="button" class="icon-btn" id="logout" aria-label="Kunci"></button>
+      <button type="button" class="icon-btn" id="logout" aria-label="Log keluar" title="Log keluar"></button>
     </header>
 
     <main>
@@ -165,46 +160,34 @@
     </div>
   </div>
 
-  <script src="config.js?v=87"></script>
+  <script src="config.js?v=88"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=87"></script>
-  <script src="ui.js?v=87"></script>
-  <script src="proofs.js?v=87"></script>
-  <script src="expenses.js?v=87"></script>
+  <script src="data.js?v=88"></script>
+  <script src="ui.js?v=88"></script>
+  <script src="proofs.js?v=88"></script>
+  <script src="expenses.js?v=88"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=87"></script>
-  <script src="receipt.js?v=87"></script>
-  <script src="address.js?v=87"></script>
+  <script src="delivery.js?v=88"></script>
+  <script src="receipt.js?v=88"></script>
+  <script src="address.js?v=88"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
     let calSelected = todayISO();
-    let pinBuf = "";
     let confirmCb = null;
     let editingMenuId = null;
     let openOrderId = null;
 
-    function isDefaultPin() {
-      const st = S();
-      return String(st.ownerPin) === "1234" || st.ownerPinIsPlaceholder === true;
-    }
-    function nagDefaultPin() {
-      try { if (sessionStorage.getItem("sl-pin-nag") === "1") return; sessionStorage.setItem("sl-pin-nag", "1"); } catch (e) {}
-      if (!isDefaultPin()) return;
-      setTimeout(() => {
-        askConfirm(t("pinDefaultTitle"), t("pinDefaultMsg"), t("pinDefaultYes"), () => { showView("settings"); setTimeout(() => { const el = document.getElementById("newPin"); if (el) { el.scrollIntoView({ block: "center" }); el.focus(); } }, 150); });
-      }, 600);
-    }
+    /* The owner app only opens on a Supabase session (signed in now, or stored on this device). */
     function unlock() {
-      sessionStorage.setItem("sl-owner-ok", "1");
+      if (!DataAPI.getSession() && !DataAPI.storedSession()) { showAuthForm(); return; }
       document.getElementById("pinScreen").classList.add("hidden");
       document.getElementById("app").classList.remove("hidden");
-      document.getElementById("logout").innerHTML = icon("lock", 18);
+      document.getElementById("logout").innerHTML = icon("logout", 18);
       document.getElementById("drawerLogo").src = S().logo || "logo.png";
       showView(view);
-      nagDefaultPin();
     }
-    /* Lock screen state: "boot" (loading splash), "auth" (email sign-in), "pin" (offline demo PIN). */
+    /* Lock screen state: "boot" (loading splash) or "auth" (email sign-in). */
     let lockMode = "boot";
     function lockChrome(mode) {
       lockMode = mode;
@@ -213,54 +196,59 @@
       document.getElementById("pinTitle").classList.toggle("hidden", boot);
       document.getElementById("pinHint").classList.toggle("hidden", boot);
       if (boot) {
-        ["pinPad", "pinDots", "authForm"].forEach((id) => document.getElementById(id).classList.add("hidden"));
+        ["authForm", "authNet"].forEach((id) => document.getElementById(id).classList.add("hidden"));
         document.getElementById("pinBootText").textContent = t("bootLoading");
       }
     }
     function showBootSplash() { lockChrome("boot"); }
     function showAuthForm() {
       lockChrome("auth");
-      document.getElementById("pinPad").classList.add("hidden");
-      document.getElementById("pinDots").classList.add("hidden");
       document.getElementById("pinHint").textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
       document.getElementById("pinTitle").textContent = t("ownerLoginTitle");
       document.getElementById("authForm").classList.remove("hidden");
       const em = document.getElementById("authEmail");
       if (em && !em.value) em.value = (S().ownerEmail || CONFIG.ownerEmail || "seleralemunicafe@gmail.com");
     }
-    function showPinForm() {
-      lockChrome("pin");
-      document.getElementById("authForm").classList.add("hidden");
-      document.getElementById("pinPad").classList.remove("hidden");
-      document.getElementById("pinDots").classList.remove("hidden");
-      document.getElementById("pinTitle").textContent = t("enterPin");
-      document.getElementById("pinHint").textContent = t("offlinePinHint");
+    /* No session + Supabase unreachable: notice + "Try again" above the sign-in form (no unlocked offline mode). */
+    function setAuthNet(show) {
+      document.getElementById("authNet").classList.toggle("hidden", !show);
     }
-
-    document.getElementById("pinPad").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-k]"); if (!b) return;
-      const k = b.getAttribute("data-k");
-      document.getElementById("pinErr").classList.remove("show");
-      if (k === "c") pinBuf = "";
-      else if (k === "b") pinBuf = pinBuf.slice(0, -1);
-      else if (pinBuf.length < 8) pinBuf += k;
-      document.querySelectorAll("#pinDots span").forEach((d, i) => d.classList.toggle("on", i < pinBuf.length));
-      if (pinBuf.length >= String(S().ownerPin).length) {
-        if (pinBuf === String(S().ownerPin)) unlock();
-        else {
-          document.getElementById("pinErr").classList.add("show");
-          pinBuf = "";
-          document.querySelectorAll("#pinDots span").forEach((d) => d.classList.remove("on"));
-        }
-      }
+    async function authRecheck() {
+      const btn = document.getElementById("authRetry");
+      btn.disabled = true;
+      try {
+        const mode = await bootWait(DataAPI.recheckBackend(), 8000);
+        setAuthNet(mode.timeout || mode.v !== "mcore");
+      } finally { btn.disabled = false; }
+    }
+    document.getElementById("authRetry").addEventListener("click", () => { authRecheck(); });
+    window.addEventListener("online", () => {
+      if (lockMode === "auth" && !document.getElementById("authNet").classList.contains("hidden")) authRecheck();
     });
-    /* Owner action failed: BM/EN toast; on an auth error go back to the login form. */
+
+    /* Auth-looking error inside the app: refresh first (single-flight in DataAPI.verifySession); sign out ONLY when the
+       refresh token is definitively rejected. A grant / RLS refusal or a network / 5xx failure keeps the owner in the app.
+       Never retries the failed action (orders / payments / expenses are writes). */
     let authKick = false;
+    function ownerSessionCheck(err) {
+      return DataAPI.verifySession().then((res) => {
+        if (res === "dead") {
+          showAppToast(t("errSession"), 3500);
+          if (!authKick) { authKick = true; setTimeout(() => { lockOwner(); }, 1600); }
+          return res;
+        }
+        if (slcIsPermError(err)) showAppToast(t("errPermission"), 3500);
+        else if (res === "refreshed") showAppToast(t("sessionResumed"), 3500);
+        else showAppToast(t("errNetwork"), 3500);
+        return res;
+      });
+    }
+    /* Owner action failed: BM/EN toast; auth-looking errors go through ownerSessionCheck. */
     function ownerActionError(err) {
       console.warn("owner action failed", err);
       if (slcIsAuthError(err)) {
-        showAppToast(t("errSession"), 3500);
-        if (!authKick && DataAPI.live && DataAPI.live()) { authKick = true; setTimeout(() => { lockOwner(); }, 1600); }
+        if (DataAPI.live && DataAPI.live()) { ownerSessionCheck(err); return; }
+        showAppToast(slcErrText(err), 3500);
         return;
       }
       showAppToast(slcErrText(err), 3500);
@@ -271,7 +259,6 @@
     };
     window.addEventListener("unhandledrejection", (ev) => { try { ev.preventDefault(); } catch (x) {} ownerActionError(ev.reason); });
     async function lockOwner() {
-      try { sessionStorage.removeItem("sl-owner-ok"); } catch (e) {}
       /* Keep slc_app_mode so the TWA APK still lands on owner sign-in. */
       try { if (DataAPI.logoutOwner) await DataAPI.logoutOwner(); } catch (e) {}
       try { closeDrawer(); } catch (e) {}
@@ -282,7 +269,9 @@
       } catch (e) {}
       try { window.location.reload(); } catch (e) { window.location.href = "owner.html"; }
     }
-    document.getElementById("logout").addEventListener("click", () => { lockOwner(); });
+    document.getElementById("logout").addEventListener("click", () => {
+      askConfirm(t("logout"), t("logoutConfirm"), t("logout"), function () { lockOwner(); });
+    });
     document.getElementById("authForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("authErr");
@@ -304,7 +293,6 @@
         btn.disabled = false;
       }
     });
-    document.getElementById("authOffline").addEventListener("click", () => showPinForm());
 
     function askConfirm(title, msg, yesLabel, cb) {
       document.getElementById("confirmTitle").textContent = title;
@@ -526,8 +514,6 @@
       if (pinSlot) pinSlot.innerHTML = langToggleHtml();
       const pill = document.getElementById("pinPill");
       if (pill) pill.textContent = t("owner");
-      const pinErr = document.getElementById("pinErr");
-      if (pinErr) pinErr.textContent = t("wrongPin");
       const pinTitle = document.getElementById("pinTitle");
       const pinHint = document.getElementById("pinHint");
       const bootText = document.getElementById("pinBootText");
@@ -536,17 +522,14 @@
         if (lockMode === "auth") {
           pinTitle.textContent = t("ownerLoginTitle");
           pinHint.textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
-        } else if (lockMode === "pin") {
-          /* Never print the default PIN on the lock screen (the in-app nag covers it after unlock). */
-          pinTitle.textContent = t("enterPin");
-          pinHint.textContent = t("offlinePinHint");
         }
       }
       const setTxt = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = t(key); };
       setTxt("lblAuthEmail", "email");
       setTxt("lblAuthPassword", "password");
       setTxt("authSubmit", "login");
-      setTxt("authOffline", "offlineMode");
+      setTxt("authNetMsg", "authNetOffline");
+      setTxt("authRetry", "authRetry");
       setTxt("confirmNo", "cancel");
       setTxt("rejectTitle", "proofRejectTitle");
       setTxt("rejectHint", "proofRejectHint");
@@ -556,7 +539,7 @@
       const tag = document.getElementById("drawerTagline");
       if (tag) tag.textContent = t("tagline");
       const logout = document.getElementById("logout");
-      if (logout) logout.setAttribute("aria-label", t("lock"));
+      if (logout) { logout.setAttribute("aria-label", t("logout")); logout.setAttribute("title", t("logout")); }
       const closeD = document.getElementById("closeDetail");
       if (closeD) closeD.setAttribute("aria-label", t("closeAria"));
       const det = document.getElementById("detailTitle");
@@ -1658,10 +1641,6 @@
         '<label>' + t("fldCookAyam") + '</label><input class="field" id="optAyam" value="' + escapeHtml((s.options.cookAyam.keys || []).join(", ")) + '" />' +
         '<label>' + t("fldCookIkan") + '</label><input class="field" id="optIkan" value="' + escapeHtml((s.options.cookIkan.keys || []).join(", ")) + '" />' +
         '<button type="button" class="btn-primary" data-save-opt style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
-        '<div class="sec-h" style="padding-left:0">' + t("secPin") + '</div><div class="card">' +
-        (isDefaultPin() ? '<p class="err show" id="pinDefaultWarn">' + escapeHtml(t("pinDefaultWarn")) + "</p>" : "") +
-        '<label>' + t("fldNewPin") + '</label><input class="field" id="newPin" type="password" inputmode="numeric" />' +
-        '<button type="button" class="btn-primary" data-save-pin style="width:100%;margin-top:10px">' + t("changePin") + '</button></div>' +
         '<div class="sec-h" style="padding-left:0">' + t("secBackup") + '</div><div class="card">' +
         '<button type="button" class="btn-dark" id="exportJson" style="width:100%">' + t("exportJson") + '</button>' +
         '<label>' + t("importJson") + '</label><input class="field" id="importJson" type="file" accept="application/json,.json" />' +
@@ -1774,13 +1753,6 @@
           cookIkan: Object.assign({}, opt.cookIkan, { keys: split("optIkan"), defaults: split("optIkan")[0] })
         }});
         alert(t("savedOptions"));
-      }
-      if (e.target.matches("[data-save-pin]")) {
-        const pinv = document.getElementById("newPin").value.trim();
-        if (pinv.length < 4) { alert(t("pinTooShort")); return; }
-        if (pinv === "1234") { alert(t("pinNotDefault")); return; }
-        saveSettings({ ownerPin: pinv, ownerPinIsPlaceholder: false });
-        alert(t("pinUpdated"));
       }
       const em = e.target.closest("[data-edit-menu]");
       if (em && !e.target.closest("[data-save-menu],[data-del-menu],[data-toggle-menu]")) {
@@ -1987,11 +1959,19 @@
       try { showView(view); } catch (e) {}
     }
     let offlineToastShown = false;
-    async function ownerBackgroundRefresh() {
+    async function ownerBackgroundRefresh(again) {
       try {
         await DataAPI.refreshOrders();
         ownerRerenderSafe();
       } catch (err) {
+        /* Background read (no owner action): an expired token that refreshes is retried once, silently. */
+        if (!again && slcIsAuthError(err) && !slcIsPermError(err) && DataAPI.live && DataAPI.live()) {
+          const res = await DataAPI.verifySession();
+          if (res === "refreshed") return ownerBackgroundRefresh(true);
+          if (res === "dead") { ownerSessionCheck(err); return; }
+          if (!offlineToastShown) { offlineToastShown = true; showAppToast(t("offlineCached"), 3500); }
+          return;
+        }
         if (slcIsAuthError(err)) { ownerActionError(err); return; }
         if (!offlineToastShown) { offlineToastShown = true; showAppToast(t("offlineCached"), 3500); }
       }
@@ -2048,14 +2028,12 @@
         }
       }
       const m = await bootWait(menuP, 8000);
-      const mode = m.timeout ? "local" : m.v;
-      if (mode === "mcore") { showAuthForm(); return; }
-      if (sessionStorage.getItem("sl-owner-ok") === "1") { unlock(); return; }
-      showPinForm();
-      /* Slow network answered after all: switch the still-locked screen to sign-in. */
-      if (m.timeout && sb) menuP.then((mode2) => {
-        if (mode2 === "mcore" && document.getElementById("app").classList.contains("hidden") && lockMode === "pin") showAuthForm();
-      }).catch(() => {});
+      /* No session: always the email sign-in. Supabase unreachable → offline notice + "Try again" (never an unlocked local mode). */
+      showAuthForm();
+      const reachable = !m.timeout && m.v === "mcore";
+      setAuthNet(!reachable);
+      /* Slow network answered after all: drop the notice. */
+      if (m.timeout) menuP.then((mode2) => { if (mode2 === "mcore") setAuthNet(false); }).catch(() => {});
     }
     ownerBoot();
   </script>

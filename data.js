@@ -536,9 +536,6 @@ const DataAPI = {
 
   syncSettings: async function (partial) {
     if (!DataAPI.live() || !DataAPI.getSession()) return;
-    const safe = Object.assign({}, partial);
-    delete safe.ownerPin;
-    delete safe.ownerPinIsPlaceholder;
     const s = typeof S === "function" ? S() : CONFIG;
     const payload = {
       cafeName: s.cafeName, title: s.title, tagline: s.tagline, location: s.location,
@@ -610,8 +607,6 @@ const DataAPI = {
       settings: (function () {
         let st = {};
         try { st = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { st = {}; }
-        delete st.ownerPin;
-        delete st.ownerPinIsPlaceholder;
         return st;
       })(),
       orders: DataAPI.listOrders(),
@@ -622,14 +617,8 @@ const DataAPI = {
   importAll: function (data) {
     if (!data || typeof data !== "object") throw new Error("Fail tidak sah");
     if (data.settings) {
-      /* never import (or overwrite) the owner PIN from a file */
-      let cur = {};
-      try { cur = JSON.parse(localStorage.getItem(CONFIG.storage.settings) || "{}") || {}; } catch (e) { cur = {}; }
-      const next = Object.assign({}, data.settings);
-      delete next.ownerPin; delete next.ownerPinIsPlaceholder;
-      if (cur.ownerPin != null) next.ownerPin = cur.ownerPin;
-      if (cur.ownerPinIsPlaceholder != null) next.ownerPinIsPlaceholder = cur.ownerPinIsPlaceholder;
-      localStorage.setItem(CONFIG.storage.settings, JSON.stringify(next));
+      localStorage.setItem(CONFIG.storage.settings, JSON.stringify(data.settings));
+      slcDropLegacyPinKeys();
     }
     if (data.orders) {
       DataAPI._cache = data.orders;
@@ -655,9 +644,48 @@ const DataAPI = {
     await DataAPI.refreshOrders();
     return data.session;
   },
+  /* Sign out this device only: other devices / the TWA APK keep their own sessions. */
   logoutOwner: async function () {
-    if (DataAPI._sb) await DataAPI._sb.auth.signOut();
+    if (DataAPI._sb) await DataAPI._sb.auth.signOut({ scope: "local" });
     DataAPI._session = null;
+  },
+  /* Is the owner session still usable after an auth-looking error? Single-flight: concurrent callers share one refresh.
+     "refreshed" (new token) | "dead" (refresh token definitively rejected) | "offline" (network / 5xx / other: keep the session). */
+  verifySession: function () {
+    if (DataAPI._verifyP) return DataAPI._verifyP;
+    DataAPI._verifyP = (async function () {
+      const sb = DataAPI._sb;
+      if (!sb) return "offline";
+      const fatal = (e) => !!e && (e.name === "AuthSessionMissingError" ||
+        /^(refresh_token_not_found|refresh_token_already_used|session_not_found|session_expired|invalid_grant)$/.test(String(e.code || "")) ||
+        (Number(e.status) >= 400 && Number(e.status) < 500 && /invalid refresh token|refresh token not found|already used|session.{0,20}not.{0,5}(found|exist)|invalid_grant/i.test(String(e.message || ""))));
+      const alreadyUsed = (e) => /already_used|already used/i.test(String((e && e.code) || "") + " " + String((e && e.message) || ""));
+      let r;
+      /* supabase-js retries a 5xx / network refresh internally for up to ~30s: give up waiting after 8s ("offline"). */
+      try {
+        r = await Promise.race([sb.auth.refreshSession(), new Promise((res) => setTimeout(() => res({ error: { name: "SlcRefreshTimeout" } }), 8000))]);
+      } catch (e) { r = { error: e }; }
+      const sess = r && r.data && r.data.session;
+      if (sess && !(r && r.error)) { DataAPI._session = sess; return "refreshed"; }
+      const err = r && r.error;
+      if (!fatal(err)) return "offline";
+      if (alreadyUsed(err)) {
+        /* Another tab / the auto-refresh timer may have rotated the token first: re-read before deciding. */
+        let g = null;
+        try { g = await sb.auth.getSession(); } catch (e) { g = null; }
+        const s2 = g && g.data && g.data.session;
+        if (s2 && (!s2.expires_at || s2.expires_at * 1000 > Date.now())) { DataAPI._session = s2; return "refreshed"; }
+        if (g && g.error && !fatal(g.error)) return "offline";
+      }
+      return "dead";
+    })().finally(() => { DataAPI._verifyP = null; });
+    return DataAPI._verifyP;
+  },
+  /* Re-probe Supabase after a failed / slow boot (owner sign-in screen "Try again"). */
+  recheckBackend: function () {
+    if (DataAPI._backend === "mcore") return Promise.resolve("mcore");
+    DataAPI._ready = null;
+    return DataAPI.init();
   },
 
   mcore: {
@@ -674,6 +702,22 @@ const DataAPI = {
     }
   }
 };
+
+/* PIN sign-in was removed (v88): silently drop the old keys from this device. */
+function slcDropLegacyPinKeys() {
+  try {
+    const raw = localStorage.getItem(CONFIG.storage.settings);
+    if (raw) {
+      const st = JSON.parse(raw);
+      if (st && typeof st === "object" && ("ownerPin" in st || "ownerPinIsPlaceholder" in st)) {
+        delete st.ownerPin; delete st.ownerPinIsPlaceholder;
+        localStorage.setItem(CONFIG.storage.settings, JSON.stringify(st));
+      }
+    }
+  } catch (e) {}
+  try { sessionStorage.removeItem("sl-owner-ok"); sessionStorage.removeItem("sl-pin-nag"); } catch (e) {}
+}
+slcDropLegacyPinKeys();
 
 function loadOrders() { return DataAPI.listOrders(); }
 function saveOrders(orders) {
