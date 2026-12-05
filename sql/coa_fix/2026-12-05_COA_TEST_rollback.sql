@@ -91,10 +91,6 @@ begin
   if (select count(*) from public.chart_of_accounts c where c.tenant_id = v_tid and c.deleted_at is null and c.account_type = 'asset' and c.code in ('1000', '1100')) <> 2 then
     raise exception 'SLC accounts 1000 / 1100 (asset) required';
   end if;
-  if exists (select 1 from public.chart_of_accounts c where c.tenant_id = v_tid and c.deleted_at is null
-              and c.account_type not in ('asset', 'expense', 'liability', 'equity', 'revenue')) then
-    raise exception 'SLC has an account with an unknown account_type';
-  end if;
 end $guard$;
 
 -- ---------- 1) backups (schema slc_backup, no API access) ----------
@@ -112,7 +108,7 @@ create table slc_backup.coa_20261205_lines as
      and jl.description ~ '\[(exp|rev):[0-9a-f-]{36}\]$';
 create table slc_backup.coa_20261205_accounts as
   select c.id, c.code, c.account_type, c.normal_balance, c.current_balance, now() as backed_up_at
-    from public.chart_of_accounts c where c.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc';
+    from public.chart_of_accounts c where c.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc' and c.code in ('1000', '1100');
 create table slc_backup.coa_20261205_fn as
   select 'public._slc_journal_sync_expense(uuid,uuid)'::text as fn,
          pg_get_functiondef('public._slc_journal_sync_expense(uuid,uuid)'::regprocedure) as def, now() as backed_up_at;
@@ -140,21 +136,29 @@ update public.journal_lines jl set account_id = (select c.id from public.chart_o
   from slc_backup.coa_20261205_lines b
  where jl.id = b.line_id and jl.account_id = b.old_account_id;
 
--- ---------- 5) normal_balance by account type (SLC only) ----------
-update public.chart_of_accounts c
-   set normal_balance = case when c.account_type in ('asset', 'expense') then 'debit' else 'credit' end
- where c.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc'
-   and c.normal_balance is distinct from case when c.account_type in ('asset', 'expense') then 'debit' else 'credit' end;
-
--- ---------- 6) recompute current_balance (AFTER 4 + 5; the balance trigger is INSERT/DELETE only) ----------
--- same rule as update_account_balance(): every line of the account, debit-normal = dr - cr, credit-normal = cr - dr
+-- ---------- 5) recompute current_balance of 1000 + 1100 (trg_update_account_balance is INSERT/DELETE only) ----------
+-- same rule as update_account_balance(): every line of the account, existing normal_balance (not changed here)
 update public.chart_of_accounts c
    set current_balance = x.bal
   from (select c2.id, coalesce(sum(case when c2.normal_balance = 'debit' then jl.debit_amt - jl.credit_amt
                                         else jl.credit_amt - jl.debit_amt end), 0) as bal
           from public.chart_of_accounts c2 left join public.journal_lines jl on jl.account_id = c2.id
-         where c2.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc' group by c2.id) x
+         where c2.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc' and c2.code in ('1000', '1100') group by c2.id) x
  where c.id = x.id and c.current_balance is distinct from x.bal;
+
+-- ---------- 6) check: backfill finds every SLC journal already correct (0 new entries), else abort ----------
+DO $check$
+declare v_tid constant uuid := '299d7a89-abe9-45bf-9368-b0a91d96b8cc'; n0 bigint; n1 bigint; r jsonb;
+begin
+  select count(*) into n0 from public.journal_entries where tenant_id = v_tid;
+  r := public._slc_journal_backfill(v_tid);
+  select count(*) into n1 from public.journal_entries where tenant_id = v_tid;
+  if n1 <> n0 or (r->'expenses') ? 'posted' or (r->'expenses') ? 'reposted' or (r->'expenses') ? 'reversed'
+     or (r->'payments') ? 'posted' or exists (select 1 from jsonb_object_keys(coalesce(r->'expenses', '{}'::jsonb) || coalesce(r->'payments', '{}'::jsonb)) k where k = 'error') then
+    raise exception 'COA fix check failed: backfill changed journals (% -> % entries): %', n0, n1, r;
+  end if;
+  raise notice 'COA fix: backfill check OK, 0 new entries: %', r;
+end $check$;
 
 -- ======================= CHECKS =======================
 insert into _t(step, ok, detail)
@@ -166,26 +170,28 @@ select '0 SLC expense journal lines on 1000', count(*) = 0, count(*)::text from 
   join public.journal_entries je on je.id = jl.entry_id join public.chart_of_accounts ca on ca.id = jl.account_id, _cfg c
  where je.tenant_id = c.tid and je.source_table = 'slc_expenses' and ca.code = '1000'
 union all
-select '1000 Cash in Hand = cash payments (food) >= 0', b.current_balance = x.cash and b.drcr = x.cash and x.cash >= 0,
+select '1000 Cash in Hand = cash payments (food) >= 0 and = its lines', b.current_balance = x.cash and b.drcr = x.cash and x.cash >= 0,
        'cur ' || b.current_balance || ' / lines ' || b.drcr || ' / cash payments ' || x.cash
   from _bal b, (select coalesce(round(sum(sp.amount - sp.fee), 2), 0) cash from _slc_pay sp, _cfg c
                  where sp.method = 'cash' and public._slc_jnl_active(c.tid, 'pay:' || sp.id::text) is not null) x where b.code = '1000'
 union all
 select '1100 Maybank = non-cash payments (food) - expenses', b.current_balance = x.v and b.drcr = x.v,
-       'cur ' || b.current_balance || ' / expected ' || x.v
-  from _bal b, (select (select coalesce(round(sum(sp.amount - sp.fee), 2), 0) from _slc_pay sp, _cfg c
-                         where sp.method <> 'cash' and public._slc_jnl_active(c.tid, 'pay:' || sp.id::text) is not null)
-                     - (select coalesce(round(sum(e.total), 2), 0) from public.slc_expenses e, _cfg c
-                         where e.tenant_id = c.tid and public._slc_jnl_active(c.tid, 'exp:' || e.id::text) is not null) v) x where b.code = '1100'
+       'cur ' || b.current_balance || ' / expected ' || x.v || ' (sales on 1100 ' || x.s || ' − expenses ' || x.e || ')'
+  from _bal b, (select s, e, s - e v from (select (select coalesce(round(sum(sp.amount - sp.fee), 2), 0) from _slc_pay sp, _cfg c
+                         where sp.method <> 'cash' and public._slc_jnl_active(c.tid, 'pay:' || sp.id::text) is not null) s,
+                     (select coalesce(round(sum(e.total), 2), 0) from public.slc_expenses e, _cfg c
+                         where e.tenant_id = c.tid and public._slc_jnl_active(c.tid, 'exp:' || e.id::text) is not null) e) q) x where b.code = '1100'
 union all
-select '4000 Sales Revenue current_balance positive (normal credit)', b.current_balance > 0 and b.normal_balance = 'credit' and b.current_balance = -b.drcr,
-       b.normal_balance || ' ' || b.current_balance from _bal b where b.code = '4000'
+select '1000 / 1100 current_balance = their journal lines (normal_balance ' || string_agg(distinct normal_balance, '/') || ')', bool_and(current_balance = case when normal_balance = 'debit' then drcr else -drcr end),
+       string_agg(code || ' cur ' || current_balance || ' lines ' || drcr, ', ' order by code) from _bal where code in ('1000', '1100')
 union all
-select 'normal_balance by type: asset/expense debit, liability/equity/revenue credit', count(*) = 0, count(*) || ' mismatches'
-  from public.chart_of_accounts ca, _cfg c where ca.tenant_id = c.tid
-   and ca.normal_balance is distinct from case when ca.account_type in ('asset', 'expense') then 'debit' else 'credit' end
+select 'normal_balance unchanged; other SLC accounts unchanged (current_balance)', not exists (select 1 from public.chart_of_accounts ca, _cfg c, _pre p
+        where ca.tenant_id = c.tid and (p.slc_coa->(ca.id::text)->>0 is distinct from ca.normal_balance
+           or (ca.code not in ('1000', '1100') and (p.slc_coa->(ca.id::text)->>1)::numeric is distinct from ca.current_balance))), ''
 union all
-select 'every SLC current_balance = journal lines with its normal_balance', bool_and(current_balance = case when normal_balance = 'debit' then drcr else -drcr end), count(*)::text from _bal
+select 'info: lines moved 1000 -> 1100', true, coalesce(string_agg(k || ' ' || n || ' lines / RM ' || amt, ', '), 'none')
+  from (select case when description ~ '\[rev:' then 'reversal' else 'expense' end k, count(*) n, sum(credit_amt - debit_amt) amt
+          from slc_backup.coa_20261205_lines group by 1) z
 union all
 select 'trial balance: total debit = total credit', sum(jl.debit_amt) = sum(jl.credit_amt), sum(jl.debit_amt) || ' / ' || sum(jl.credit_amt)
   from public.journal_lines jl, _cfg c where jl.tenant_id = c.tid
@@ -285,20 +291,16 @@ update public.journal_lines jl set account_id = c1000.id
    and c1000.tenant_id = je.tenant_id and c1000.code = '1000' and c1000.deleted_at is null
    and jl.description ~ '\[(exp|rev):[0-9a-f-]{36}\]$';
 
--- 4) normal_balance back
-update public.chart_of_accounts c set normal_balance = b.normal_balance
-  from slc_backup.coa_20261205_accounts b where c.id = b.id and c.normal_balance is distinct from b.normal_balance;
-
--- 5) current_balance recomputed with the restored normal_balance (equals the backup when nothing was posted since)
+-- 4) current_balance of 1000 + 1100 recomputed (equals the backup when nothing was posted since)
 update public.chart_of_accounts c
    set current_balance = x.bal
   from (select c2.id, coalesce(sum(case when c2.normal_balance = 'debit' then jl.debit_amt - jl.credit_amt
                                         else jl.credit_amt - jl.debit_amt end), 0) as bal
           from public.chart_of_accounts c2 left join public.journal_lines jl on jl.account_id = c2.id
-         where c2.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc' group by c2.id) x
+         where c2.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc' and c2.code in ('1000', '1100') group by c2.id) x
  where c.id = x.id and c.current_balance is distinct from x.bal;
 
--- 6) backups dropped
+-- 5) backups dropped
 drop table slc_backup.coa_20261205_lines;
 drop table slc_backup.coa_20261205_accounts;
 drop table slc_backup.coa_20261205_fn;

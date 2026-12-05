@@ -1,6 +1,6 @@
--- Selera Lemuni Cafe — M-CORE chart of accounts fix ROLLBACK (SLC tenant only).
+-- Selera Lemuni Cafe — expense journals paid from Maybank: ROLLBACK (SLC tenant only).
 -- Restores _slc_journal_sync_expense, removes mapping slc_exp_paid_from, moves SLC expense / reversal lines on 1100 back
--- to 1000 (incl. any posted after the fix), restores normal_balance, recomputes current_balance, drops the backups.
+-- to 1000 (incl. any posted after the fix), recomputes current_balance of 1000 + 1100, drops the backups.
 BEGIN;
 
 DO $guard$
@@ -30,20 +30,16 @@ update public.journal_lines jl set account_id = c1000.id
    and c1000.tenant_id = je.tenant_id and c1000.code = '1000' and c1000.deleted_at is null
    and jl.description ~ '\[(exp|rev):[0-9a-f-]{36}\]$';
 
--- 4) normal_balance back
-update public.chart_of_accounts c set normal_balance = b.normal_balance
-  from slc_backup.coa_20261205_accounts b where c.id = b.id and c.normal_balance is distinct from b.normal_balance;
-
--- 5) current_balance recomputed with the restored normal_balance (equals the backup when nothing was posted since)
+-- 4) current_balance of 1000 + 1100 recomputed (equals the backup when nothing was posted since)
 update public.chart_of_accounts c
    set current_balance = x.bal
   from (select c2.id, coalesce(sum(case when c2.normal_balance = 'debit' then jl.debit_amt - jl.credit_amt
                                         else jl.credit_amt - jl.debit_amt end), 0) as bal
           from public.chart_of_accounts c2 left join public.journal_lines jl on jl.account_id = c2.id
-         where c2.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc' group by c2.id) x
+         where c2.tenant_id = '299d7a89-abe9-45bf-9368-b0a91d96b8cc' and c2.code in ('1000', '1100') group by c2.id) x
  where c.id = x.id and c.current_balance is distinct from x.bal;
 
--- 6) backups dropped
+-- 5) backups dropped
 drop table slc_backup.coa_20261205_lines;
 drop table slc_backup.coa_20261205_accounts;
 drop table slc_backup.coa_20261205_fn;
