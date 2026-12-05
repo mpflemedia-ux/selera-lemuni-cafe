@@ -349,6 +349,8 @@ const I18N = {
     ownerLoginTitle: "Log masuk pemilik",
     ownerLoginHint: "Log masuk dengan emel kafe ({email}). Katalaluan tidak disimpan dalam app.",
     offlinePinHint: "Mod luar talian / demo. Tukar PIN dalam Tetapan.",
+    bootLoading: "Sedang Dimuatkan…",
+    offlineCached: "Tiada sambungan — papar data tersimpan.",
     loginFail: "Log masuk gagal. Semak emel/katalaluan, atau sahkan emel jika belum.",
     rejectAndWa: "Tolak & WhatsApp",
     secPrices: "Harga",
@@ -884,6 +886,8 @@ const I18N = {
     ownerLoginTitle: "Owner sign-in",
     ownerLoginHint: "Sign in with the cafe email ({email}). The password is not stored in the app.",
     offlinePinHint: "Offline / demo mode. Change the PIN in Settings.",
+    bootLoading: "Loading…",
+    offlineCached: "No connection — showing saved data.",
     loginFail: "Sign-in failed. Check the email/password, or confirm the email if you have not yet.",
     rejectAndWa: "Reject & WhatsApp",
     secPrices: "Prices",
@@ -1493,6 +1497,53 @@ function slcCloseTopOverlay() {
     return true;
   }
   return false;
+}
+
+/* True while the person is in the middle of something a reload would wipe: an open sheet / modal /
+   date picker / proof viewer, a focused field, or a page-specific form (window.slcPageBusy). */
+function slcUiBusy() {
+  try {
+    if (document.querySelector(".sheet.open, .modal.open")) return true;
+    const viewer = document.getElementById("proofViewer");
+    if (viewer && viewer.classList.contains("open")) return true;
+    if (typeof DateCal !== "undefined" && DateCal.isOpen && DateCal.isOpen()) return true;
+    const a = document.activeElement;
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && a.type !== "button" && a.type !== "submit") return true;
+    if (typeof window.slcPageBusy === "function" && window.slcPageBusy()) return true;
+  } catch (e) { return true; }
+  return false;
+}
+
+/* Service worker: register + check for updates when the app comes back. A new version reloads the page
+   only while it is visible and not busy (checked every 3 s and on becoming visible) — never in the
+   background, never over a half-filled form. First install (no previous controller) never reloads. */
+function slcSwInit() {
+  if (!("serviceWorker" in navigator)) return;
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  let pending = false, timer = null;
+  const update = (reg) => { try { if (reg && reg.update) reg.update(); } catch (e) {} };
+  const tryReload = () => {
+    if (!pending || window.__slcSwReloaded) return;
+    if (document.visibilityState !== "visible" || slcUiBusy()) return;
+    window.__slcSwReloaded = true;
+    if (timer) clearInterval(timer);
+    try { window.location.reload(); } catch (e) {}
+  };
+  window.slcSwPending = () => pending;
+  sw.addEventListener("controllerchange", () => {
+    if (!hadController || pending) return;
+    pending = true;
+    tryReload();
+    if (!window.__slcSwReloaded) timer = setInterval(tryReload, 3000);
+  });
+  const reg = () => sw.register("sw.js", { updateViaCache: "none" }).then(update).catch(() => {});
+  if (document.readyState === "complete") reg(); else window.addEventListener("load", reg);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    tryReload();
+    try { sw.getRegistration().then(update); } catch (e) {}
+  });
 }
 
 function installBackTrap(opts) {
