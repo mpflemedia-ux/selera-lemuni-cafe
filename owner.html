@@ -759,11 +759,28 @@
         '<div class="stat-grid">' +
         '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + escapeHtml(periodTitle("ordersIn", range)) + '</div><div class="num">' + periodOrders.length + '</div><div class="sub">' + t("dashOrdersSub", { n: periodOrders.length }) + "</div></button>" +
         '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + escapeHtml(periodTitle("unpaidIn", range)) + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + (unpaid.filter((o) => hasPendingProof(o)).length ? " · " + tn(unpaid.filter((o) => hasPendingProof(o)).length, "dashNewProofOne", "dashNewProofMany") : "") + "</div></button>" +
-        '<button type="button" class="stat-card tone-green" data-open-paysheet="1">' + iconTile("receipt", "green") + '<div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + escapeHtml(moneyMain) + '</div>' + (moneyFeeLine ? '<div class="sub sub-fee">' + escapeHtml(moneyFeeLine) + "</div>" : "") + '<div class="sub">' + t("payDuitNowTransfer") + " · " + payRows.length + "</div></button>" +
+        '<button type="button" class="stat-card tone-green" data-open-paysheet="1">' + iconTile("receipt", "green") + '<div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + escapeHtml(moneyMain) + '</div>' + (moneyFeeLine ? '<div class="sub sub-fee">' + escapeHtml(moneyFeeLine) + "</div>" : "") + '<div class="sub">' + escapeHtml(payMethodSummary(payRows)) + "</div></button>" +
         (typeof dashProfitPlaceholder === "function" ? dashProfitPlaceholder(range) : "") +
         '<button type="button" class="stat-card tone-blue span-2" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="num">' + calOpen.length + '</div><div class="stat-text"><div class="lbl">' + escapeHtml(periodTitle("calendarIn", range)) + '</div><div class="sub">' + t("dashCalSub", { open: calOpen.length, done: calDone }) + "</div></div></button>" +
         "</div>";
       if (typeof fillDashProfitCard === "function") fillDashProfitCard(range, filters.method);
+    }
+
+    function payMethodSummary(rows) {
+      const n = { duitnow: 0, cash: 0 };
+      (rows || []).forEach(function (r) { n[r.method === "cash" ? "cash" : "duitnow"] += 1; });
+      const parts = [];
+      if (n.duitnow || !n.cash) parts.push(t("payDuitNowTransfer") + " · " + n.duitnow);
+      if (n.cash) parts.push(t("payCash") + " · " + n.cash);
+      return parts.join(" · ");
+    }
+    function payWhenText(r) {
+      const rec = r.at ? formatDateTimeMy(r.at) : "";
+      const recDate = r.at ? paymentKlDate({ at: r.at }) : "";
+      if (r.date && recDate && r.date !== recDate) {
+        return t("payDatedLine", { date: String(r.date).split("-").reverse().join("/"), rec: rec });
+      }
+      return rec || (r.date ? String(r.date).split("-").reverse().join("/") : "");
     }
 
     function renderPaySheet() {
@@ -785,7 +802,7 @@
       } else {
         html += rows.map(function (r) {
           const o = r.order;
-          const when = r.at ? formatDateTimeMy(r.at) : (r.date || "");
+          const when = payWhenText(r);
           return '<button type="button" class="pay-item" data-open-pay-order="' + escapeHtml(o.id) + '">' +
             '<div class="pay-item-top"><span class="pay-item-no">' + escapeHtml(o.receiptNo || o.id) + '</span><span class="pay-item-amt">' + money(r.amount).replace(" ","") + "</span></div>" +
             '<div class="pay-item-meta">' + escapeHtml(o.name || t("noName")) + " · " + escapeHtml(when) + " · " + escapeHtml(payMethodLabel(r.payment || r)) + "</div>" +

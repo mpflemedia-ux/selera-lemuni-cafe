@@ -692,7 +692,10 @@ function expFormTitle() {
 function expReadFormInputs() {
   if (!expForm) return;
   const g = (id) => document.getElementById(id);
-  if (g("expDate")) expForm.expense_date = g("expDate").value;
+  if (g("expDate")) {
+    if (g("expDate").value !== expForm.expense_date) expForm.ai_date_check = false;
+    expForm.expense_date = g("expDate").value;
+  }
   if (g("expAmt")) expForm.total = g("expAmt").value;
   if (g("expVendor")) expForm.vendor = g("expVendor").value;
   if (g("expCat")) expForm.category = g("expCat").value;
@@ -718,7 +721,7 @@ function renderExpForm() {
     else if (f.aiState === "fail") html += '<div class="dup-warn" style="margin-top:0">' + escapeHtml(t("expAiFail")) + "</div>";
   }
   html += '<div class="form-card-box">' +
-    '<div class="field-row"><div><label for="expDate">' + t("expDate") + '</label><input class="field" id="expDate" type="date" value="' + escapeHtml(f.expense_date) + '" /></div>' +
+    '<div class="field-row"><div><label for="expDate">' + t("expDate") + '</label><input class="field" id="expDate" type="date" value="' + escapeHtml(f.expense_date) + '" />' + (f.ai_date_check ? '<p class="hint" id="expDateCheck" style="color:var(--danger);margin:4px 0 0">' + escapeHtml(t("expCheckAiDate")) + "</p>" : "") + "</div>" +
     '<div><label for="expAmt">' + t("expAmount") + '</label><input class="field" id="expAmt" type="text" inputmode="decimal" value="' + escapeHtml(f.total) + '" /></div></div>' +
     '<label for="expVendor">' + t("expVendor") + '</label><input class="field" id="expVendor" type="text" maxlength="120" value="' + escapeHtml(f.vendor) + '" />';
   if (!f.is_split) {
@@ -806,6 +809,32 @@ async function expPickImage(forAi, fromGallery) {
   });
   input.click();
 }
+/* AI receipt date sanity: accept within [today-120, today]; else try day/month swap;
+   else the same day/month this year (last year if that is in the future); else today + "check the date" hint. */
+function expSaneAiDate(raw, today) {
+  today = today || todayISO();
+  const min = addDaysISO(today, -120);
+  const ok = (iso) => !!iso && iso >= min && iso <= today;
+  const valid = (y, m, d) => {
+    if (!(y > 0 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return "";
+    const iso = y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? iso : "";
+  };
+  const mt = String(raw || "").trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!mt) return { date: today, check: true };
+  const y = Number(mt[1]), m = Number(mt[2]), d = Number(mt[3]);
+  const cands = [valid(y, m, d), valid(y, d, m)];
+  for (let i = 0; i < cands.length; i++) if (ok(cands[i])) return { date: cands[i], check: false };
+  const ty = Number(today.slice(0, 4));
+  const pairs = [[m, d], [d, m]];
+  for (let i = 0; i < pairs.length; i++) {
+    let c = valid(ty, pairs[i][0], pairs[i][1]);
+    if (c && c > today) c = valid(ty - 1, pairs[i][0], pairs[i][1]);
+    if (ok(c)) return { date: c, check: false };
+  }
+  return { date: today, check: true };
+}
 async function expRunAi(prepared, url) {
   closeUiSheets();
   expStartForm("ai", { image: prepared, imageUrl: url, aiState: ExpenseAPI.live() ? "reading" : "login" });
@@ -823,7 +852,9 @@ async function expRunAi(prepared, url) {
   expReadFormInputs();
   expForm.aiState = "ok";
   expForm.ai_raw = r;
-  if (r.date) expForm.expense_date = r.date;
+  const sane = expSaneAiDate(r.date);
+  expForm.expense_date = sane.date;
+  expForm.ai_date_check = sane.check;
   if (r.vendor) expForm.vendor = r.vendor;
   if (r.total != null) expForm.total = Number(r.total).toFixed(2);
   if (r.category_suggestion) { expForm.category = r.category_suggestion; expForm.ai_category = r.category_suggestion; }

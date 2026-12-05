@@ -528,7 +528,11 @@ const I18N = {
     errItemsSetOnly: "Hanya pesanan set boleh diubah.",
     errAlreadyPaid: "Pesanan ini sudah dibayar.",
     errTooManyItems: "Terlalu banyak item (maksimum 30 baris).",
-    errOrderNotFound: "Pesanan tidak dijumpai."
+    errOrderNotFound: "Pesanan tidak dijumpai.",
+    errBooksLocked: "Buku akaun dikunci sehingga {date}. Bayaran bertarikh pada atau sebelum tarikh ini tidak boleh direkod.",
+    errPayDate: "Tarikh bayaran tidak sah. Guna tarikh dalam 120 hari lepas.",
+    payDatedLine: "Tarikh Bayaran {date} · Direkod {rec}",
+    expCheckAiDate: "Sila Semak Tarikh Resit"
 
   },
   en: {
@@ -1059,7 +1063,11 @@ const I18N = {
     errItemsSetOnly: "Only set orders can be edited.",
     errAlreadyPaid: "This order is already paid.",
     errTooManyItems: "Too many items (max 30 lines).",
-    errOrderNotFound: "Order not found."
+    errOrderNotFound: "Order not found.",
+    errBooksLocked: "Books are locked through {date}. A payment dated on or before this date can't be recorded.",
+    errPayDate: "Invalid payment date. Use a date within the last 120 days.",
+    payDatedLine: "Payment Date {date} · Recorded {rec}",
+    expCheckAiDate: "Please Check The Receipt Date"
 
   }
 };
@@ -1413,7 +1421,10 @@ function slcIsAuthError(err) {
 function slcErrText(err) {
   const m = slcErrMsg(err);
   if (slcIsAuthError(err)) return t("errSession");
+  const lock = m.match(/books locked through (\d{4}-\d{2}-\d{2})/i);
+  if (lock) return t("errBooksLocked", { date: lock[1].split("-").reverse().join("/") });
   const map = [
+    [/invalid payment date/i, "errPayDate"],
     [/delivery fee required/i, "errFeeRequired"], [/send the quote first/i, "errQuoteFirst"],
     [/cannot revert to quote/i, "errRevertQuote"], [/order is cancelled/i, "errOrderCancelled"],
     [/use slc_owner_cancel_order/i, "errUseCancel"], [/reason required/i, "errReasonRequired"],
