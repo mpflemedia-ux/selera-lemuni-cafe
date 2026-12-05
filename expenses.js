@@ -20,6 +20,9 @@ Object.assign(I18N.ms, {
   expTotalWeek: "Jumlah belanja minggu ini",
   expTotalMonth: "Jumlah belanja bulan ini",
   expTotalLastMonth: "Jumlah belanja bulan lepas",
+  expTotalRange: "Jumlah belanja {from} – {to}",
+  expRangeRequired: "Pilih tarikh Dari dan Hingga.",
+  expRangeOrder: "Tarikh Dari mesti sama atau sebelum Hingga.",
   expRecords: "{n} rekod",
   expEmpty: "Belum ada belanja dalam tempoh ini. Tekan Tambah belanja untuk mula.",
   expLoading: "Memuatkan…",
@@ -111,6 +114,9 @@ Object.assign(I18N.en, {
   expTotalWeek: "Total spent this week",
   expTotalMonth: "Total spent this month",
   expTotalLastMonth: "Total spent last month",
+  expTotalRange: "Total spent {from} – {to}",
+  expRangeRequired: "Pick both From and To dates.",
+  expRangeOrder: "From must be on or before To.",
   expRecords: "{n} records",
   expEmpty: "No expenses in this period yet. Tap Add expense to start.",
   expLoading: "Loading…",
@@ -470,10 +476,40 @@ function expRangeLabelParts(range) {
 }
 function expPeriodChips() {
   const cur = expLoadPeriod();
-  const periods = [["today", t("periodToday")], ["week", t("periodWeek")], ["month", t("periodMonth")], ["last_month", t("periodLastMonth")]];
+  const periods = [["today", t("periodToday")], ["week", t("periodWeek")], ["month", t("periodMonth")], ["last_month", t("periodLastMonth")], ["custom", t("periodCustom")]];
+  let box = "";
+  if (cur === "custom") {
+    const r = expRange();
+    box = '<div class="dash-range">' +
+      "<label>" + escapeHtml(t("periodFrom")) + '<input type="date" class="field" data-exp-from value="' + escapeHtml(r.from) + '" /></label>' +
+      "<label>" + escapeHtml(t("periodTo")) + '<input type="date" class="field" data-exp-to value="' + escapeHtml(r.to) + '" /></label>' +
+      '<button type="button" class="btn-primary" data-exp-apply-range>' + escapeHtml(t("payApplyRange")) + "</button>" +
+      '<p class="err" data-exp-range-err role="alert"></p></div>';
+  }
   return '<div class="dash-filters"><div class="chips" role="tablist">' +
     periods.map((p) => '<button type="button" class="chip' + (cur === p[0] ? " on" : "") + '" data-exp-period="' + p[0] + '">' + escapeHtml(p[1]) + "</button>").join("") +
-    "</div></div>";
+    "</div>" + box + "</div>";
+}
+/* Shared by the Belanja / P&L and Dashboard date pickers: both dates required, From <= To. Returns an i18n key or "". */
+function slcRangeError(from, to) {
+  if (!from || !to) return "expRangeRequired";
+  if (from > to) return "expRangeOrder";
+  return "";
+}
+function slcShowRangeErr(el, key) {
+  if (typeof el === "string") el = document.getElementById(el);
+  if (!el) return;
+  el.textContent = key ? t(key) : "";
+  el.classList.toggle("show", !!key);
+}
+/* Bring the active period chip into view inside its swipeable row (scrollLeft only: the page itself never jumps). */
+function slcScrollActiveChip(root) {
+  const chip = root && root.querySelector(".dash-filters .chips .chip.on");
+  if (!chip) return;
+  const row = chip.parentElement;
+  const cr = row.getBoundingClientRect(), r = chip.getBoundingClientRect();
+  if (r.right > cr.right) row.scrollLeft += r.right - cr.right + 8;
+  else if (r.left < cr.left) row.scrollLeft -= cr.left - r.left + 8;
 }
 function expRangeSub(range) {
   if (range.kind === "month" || range.kind === "last_month") {
@@ -490,11 +526,12 @@ async function renderBelanja() {
   if (!el) return;
   const seq = ++expRenderSeq;
   const range = expRange();
-  if (!el.innerHTML) el.innerHTML = expPeriodChips() + '<p class="hint" style="padding:0 16px">' + t("expLoading") + "</p>";
+  if (!el.innerHTML) { el.innerHTML = expPeriodChips() + '<p class="hint" style="padding:0 16px">' + t("expLoading") + "</p>"; slcScrollActiveChip(el); }
   let rows = [];
   try { rows = await ExpenseAPI.list(range); } catch (e) {
     if (seq !== expRenderSeq) return;
     el.innerHTML = expPeriodChips() + '<p class="hint" style="padding:0 16px">' + escapeHtml((e && e.message) || "Error") + "</p>";
+    slcScrollActiveChip(el);
     return;
   }
   if (seq !== expRenderSeq) return;
@@ -516,10 +553,11 @@ async function renderBelanja() {
       '<div class="oamt">' + expMoney(r.total) + "</div></button>";
   }).join("");
   el.innerHTML = expPeriodChips() +
-    '<div class="exp-total"><div class="lbl">' + escapeHtml(t("expTotal" + expPeriodKeySuffix(range.kind))) + '</div>' +
+    '<div class="exp-total"><div class="lbl">' + escapeHtml(t("expTotal" + expPeriodKeySuffix(range.kind), range.kind === "custom" ? expRangeLabelParts(range) : undefined)) + '</div>' +
     '<div class="num">' + expMoney(total) + '</div><div class="sub">' + escapeHtml(t("expRecords", { n: rows.length })) + " · " + escapeHtml(expRangeSub(range)) + "</div></div>" +
     (chips ? '<div class="cat-summary">' + chips + "</div>" : "") +
     '<div class="exp-list">' + (cards || '<p class="hint" style="padding:0 16px">' + escapeHtml(t("expEmpty")) + "</p>") + "</div>";
+  slcScrollActiveChip(el);
   el.querySelectorAll("img[data-exp-thumb]").forEach(async (img) => {
     const u = await ExpenseAPI.signedUrl(img.getAttribute("data-exp-thumb"));
     if (u) img.src = u; else img.replaceWith(Object.assign(document.createElement("span"), { className: "exp-thumb", innerHTML: icon("receipt", 22) }));
@@ -614,11 +652,12 @@ async function renderPnl() {
   if (!el) return;
   const seq = ++expRenderSeq;
   const range = expRange();
-  if (!el.innerHTML) el.innerHTML = expPeriodChips() + '<p class="hint" style="padding:0 16px">' + t("expLoading") + "</p>";
+  if (!el.innerHTML) { el.innerHTML = expPeriodChips() + '<p class="hint" style="padding:0 16px">' + t("expLoading") + "</p>"; slcScrollActiveChip(el); }
   let fig;
   try { fig = await pnlFigures(range, "all"); } catch (e) {
     if (seq !== expRenderSeq) return;
     el.innerHTML = expPeriodChips() + '<p class="hint" style="padding:0 16px">' + escapeHtml((e && e.message) || "Error") + "</p>";
+    slcScrollActiveChip(el);
     return;
   }
   if (seq !== expRenderSeq) return;
@@ -647,6 +686,7 @@ async function renderPnl() {
     '<div class="belanja-head"><span>' + escapeHtml(t("pnlExpenses")) + "</span><span>" + expMoney(spent) + "</span></div>" +
     (bars || '<p class="hint">' + escapeHtml(t("pnlNoExp")) + "</p>") + "</div>" +
     '<p class="rider-note">' + escapeHtml(t("pnlRiderNote")) + "</p>";
+  slcScrollActiveChip(el);
 }
 
 /* ---------- form ---------- */
@@ -973,7 +1013,32 @@ function bindExpenseUi() {
   document.addEventListener("click", (e) => {
     const per = e.target.closest("[data-exp-period]");
     if (per) {
-      try { localStorage.setItem(EXP_PERIOD_KEY, per.getAttribute("data-exp-period")); } catch (x) {}
+      const kind = per.getAttribute("data-exp-period");
+      try {
+        /* First "Pick dates" with no saved range: start from this month. */
+        if (kind === "custom" && !localStorage.getItem(EXP_PERIOD_FROM_KEY)) {
+          const r = dashPeriodRange("month");
+          localStorage.setItem(EXP_PERIOD_FROM_KEY, r.from);
+          localStorage.setItem(EXP_PERIOD_TO_KEY, r.to);
+        }
+        localStorage.setItem(EXP_PERIOD_KEY, kind);
+      } catch (x) {}
+      if (view === "pnl") renderPnl(); else renderBelanja();
+      return;
+    }
+    const apply = e.target.closest("[data-exp-apply-range]");
+    if (apply) {
+      /* Belanja and P&L both keep their rendered chips: read the inputs of the box that was tapped. */
+      const box = apply.closest(".dash-range");
+      const from = (box.querySelector("[data-exp-from]") || {}).value || "";
+      const to = (box.querySelector("[data-exp-to]") || {}).value || "";
+      const bad = slcRangeError(from, to);
+      if (bad) { slcShowRangeErr(box.querySelector("[data-exp-range-err]"), bad); return; }
+      try {
+        localStorage.setItem(EXP_PERIOD_KEY, "custom");
+        localStorage.setItem(EXP_PERIOD_FROM_KEY, from);
+        localStorage.setItem(EXP_PERIOD_TO_KEY, to);
+      } catch (x) {}
       if (view === "pnl") renderPnl(); else renderBelanja();
       return;
     }

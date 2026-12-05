@@ -1139,6 +1139,8 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .dash-range label { margin: 0; min-width: 0; }
 .dash-range .field { margin-top: 4px; min-height: 42px; }
 .dash-range .btn-primary { grid-column: 1 / -1; min-height: 42px; }
+.dash-range .err { grid-column: 1 / -1; margin: 0; }
+.dash-range .btn-primary { white-space: nowrap; }
 .pay-sheet-total {
   background: var(--card);
   border: 1px solid var(--line);
