@@ -25,9 +25,6 @@ const CONFIG = {
   whatsappIsPlaceholder: false,
   whatsappDisplay: "013-2030683",
 
-  // PLACEHOLDER — tukar PIN pemilik sebelum digunakan
-  ownerPin: "1234",
-  ownerPinIsPlaceholder: true,
 
   /* Harga pakej — hanya digunakan jika packageEnabled = true. Caj hantar Lalamove mengikut kawasan:
      pemilik isi jumlah sebenar pada setiap pesanan. defaultDeliveryFee = cadangan awal (bukan caj tetap). */

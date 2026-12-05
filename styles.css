@@ -646,18 +646,16 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .cal-cell.sun { color: #aaa; }
 .cal-cell.on { background: var(--accent); color: #fff; }
 
-/* PIN */
+/* Owner lock screen (sign-in / boot splash) */
 .pin-screen {
   min-height: 100vh; display: flex; align-items: center; justify-content: center;
   padding: 24px; background: transparent;
 }
 .pin-box { width: 100%; max-width: 360px; text-align: center; }
 .pin-box img { width: 176px; height: auto; max-width: 80%; display: block; margin: 0 auto 12px; }
-.pin-dots { display: flex; gap: 10px; justify-content: center; margin: 16px 0; }
-.pin-dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--maroon); }
-.pin-dots span.on { background: var(--maroon); }
-.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 260px; margin: 0 auto; }
-.pad button { height: 56px; border-radius: 16px; background: #fff; border: 1px solid var(--line); font-size: 1.2rem; font-weight: 700; }
+.auth-net { margin: 12px 0 0; text-align: left; }
+.auth-net p { margin: 0 0 10px; color: var(--ink); font-weight: 600; }
+.auth-net .btn-ghost { width: 100%; white-space: nowrap; }
 
 /* Menu & harga / resit lists */
 .list-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 4px; gap: 8px; }
