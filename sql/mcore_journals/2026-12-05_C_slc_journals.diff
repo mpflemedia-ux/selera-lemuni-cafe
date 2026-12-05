@@ -1,0 +1,15 @@
+--- a/slc_owner_confirm_payment
++++ b/slc_owner_confirm_payment
+@@ -78,6 +78,8 @@
+ 
+   insert into public.payment_allocations (tenant_id, payment_id, invoice_id, amount)
+   values (tid, v_pay, o.invoice_id, v_amt);
++  -- M-CORE journal (2026-12-05): food portion only, best-effort — never blocks this payment
++  perform public._slc_journal_post_payment(v_pay);
+ 
+   update public.invoices
+     set paid_amt = coalesce(paid_amt, 0) + v_amt,
+
+# New (internal, no API grants): _slc_jnl_locked/_fy/_acct/_insert/_active/_reverse, _slc_journal_post_payment/_unpost_payment/_sync_expense/_backfill,
+# _slc_trg_expense_journal/_slc_trg_payment_journal; triggers slc_expenses_journal, slc_expense_lines_journal (deferred), slc_payments_journal;
+# trg_notify_fin_je recreated with WHEN (current_setting('slc.journal_quiet', true) IS DISTINCT FROM '1'); mappings bank + slc_exp_*.
