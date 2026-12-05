@@ -74,17 +74,39 @@ const DataAPI = {
   live: function () { return DataAPI._backend === "mcore" && !!DataAPI._sb; },
   client: function () { return DataAPI._sb; },
 
+  /* Sync: cached orders + Supabase client (no network). Safe to call many times. */
+  initClient: function () {
+    if (DataAPI._clientDone) return DataAPI._sb;
+    DataAPI._clientDone = true;
+    DataAPI._cache = DataAPI._readLocal();
+    DataAPI._sb = slcCreateClient();
+    return DataAPI._sb;
+  },
+  /* Owner session persisted by supabase-js (storageKey "slc-owner-auth"); read without network. */
+  storedSession: function () {
+    try {
+      const raw = localStorage.getItem("slc-owner-auth");
+      const s = raw ? JSON.parse(raw) : null;
+      const sess = s && s.currentSession ? s.currentSession : s;
+      return sess && sess.refresh_token ? sess : null;
+    } catch (e) { return null; }
+  },
+  /* Owner unlocked on a stored session before the menu RPC answered: stay live (mcore) even if the menu fails. */
+  goLive: function (session) {
+    DataAPI._ownerLive = true;
+    if (session) DataAPI._session = session;
+    if (DataAPI._sb) DataAPI._backend = "mcore";
+  },
+
   init: function () {
     if (DataAPI._ready) return DataAPI._ready;
     DataAPI._ready = (async function () {
-      DataAPI._cache = DataAPI._readLocal();
-      const sb = slcCreateClient();
+      const sb = DataAPI.initClient();
       if (!sb) {
         DataAPI._backend = "local";
         DataAPI._offlineReason = "not-configured";
         return "local";
       }
-      DataAPI._sb = sb;
       try {
         const { data, error } = await sb.rpc("slc_get_public_menu", { p_token: CONFIG.supabase.publicToken });
         if (error) throw error;
@@ -93,7 +115,7 @@ const DataAPI = {
         DataAPI._offlineReason = "";
         return "mcore";
       } catch (err) {
-        DataAPI._backend = "local";
+        DataAPI._backend = DataAPI._ownerLive ? "mcore" : "local";
         DataAPI._offlineReason = (err && err.message) || "menu-unavailable";
         return "local";
       }

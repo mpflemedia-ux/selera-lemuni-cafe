@@ -220,26 +220,10 @@
     installBackTrap();
   </script>
   <script>
-    if ("serviceWorker" in navigator) {
-      function slcSwUpdate(reg) { try { if (reg && reg.update) reg.update(); } catch (e) {} }
-      window.addEventListener("load", function () {
-        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
-          slcSwUpdate(reg);
-        }).catch(function () {});
-        navigator.serviceWorker.addEventListener("controllerchange", function () {
-          if (window.__slcSwReloaded) return;
-          window.__slcSwReloaded = true;
-          try { window.location.reload(); } catch (e) {}
-        });
-      });
-      document.addEventListener("visibilitychange", function () {
-        if (document.visibilityState === "visible") {
-          try {
-            navigator.serviceWorker.getRegistration().then(slcSwUpdate);
-          } catch (e) {}
-        }
-      });
-    }
+    window.slcPageBusy = function () {
+      return !!(typeof proofState !== "undefined" && proofState.items && proofState.items.length);
+    };
+    slcSwInit();
   </script>
 </body>
 </html>

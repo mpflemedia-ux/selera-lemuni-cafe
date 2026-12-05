@@ -22,11 +22,12 @@
       <img src="logo.png" alt="Selera Lemuni Cafe" />
       <div id="pinLangSlot" style="display:flex;justify-content:center;margin-bottom:8px"></div>
       <span class="pill" id="pinPill">Pemilik</span>
-      <h1 style="font-family:Playfair Display,Georgia,serif;margin:10px 0 4px" id="pinTitle">Masuk dengan PIN</h1>
-      <p class="hint" id="pinHint">PIN lalai 1234 — tukar dalam Tetapan.</p>
-      <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
+      <div class="pin-boot" id="pinBoot" role="status" aria-live="polite"><span class="pin-spin" aria-hidden="true"></span><p id="pinBootText">Sedang Dimuatkan…</p></div>
+      <h1 class="hidden" style="font-family:Playfair Display,Georgia,serif;margin:10px 0 4px" id="pinTitle"></h1>
+      <p class="hint hidden" id="pinHint"></p>
+      <div class="pin-dots hidden" id="pinDots"><span></span><span></span><span></span><span></span></div>
       <p class="err" id="pinErr">PIN tidak tepat.</p>
-      <div class="pad" id="pinPad">
+      <div class="pad hidden" id="pinPad">
         <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
         <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
         <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
@@ -203,7 +204,22 @@
       showView(view);
       nagDefaultPin();
     }
+    /* Lock screen state: "boot" (loading splash), "auth" (email sign-in), "pin" (offline demo PIN). */
+    let lockMode = "boot";
+    function lockChrome(mode) {
+      lockMode = mode;
+      const boot = mode === "boot";
+      document.getElementById("pinBoot").classList.toggle("hidden", !boot);
+      document.getElementById("pinTitle").classList.toggle("hidden", boot);
+      document.getElementById("pinHint").classList.toggle("hidden", boot);
+      if (boot) {
+        ["pinPad", "pinDots", "authForm"].forEach((id) => document.getElementById(id).classList.add("hidden"));
+        document.getElementById("pinBootText").textContent = t("bootLoading");
+      }
+    }
+    function showBootSplash() { lockChrome("boot"); }
     function showAuthForm() {
+      lockChrome("auth");
       document.getElementById("pinPad").classList.add("hidden");
       document.getElementById("pinDots").classList.add("hidden");
       document.getElementById("pinHint").textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
@@ -213,6 +229,7 @@
       if (em && !em.value) em.value = (S().ownerEmail || CONFIG.ownerEmail || "seleralemunicafe@gmail.com");
     }
     function showPinForm() {
+      lockChrome("pin");
       document.getElementById("authForm").classList.add("hidden");
       document.getElementById("pinPad").classList.remove("hidden");
       document.getElementById("pinDots").classList.remove("hidden");
@@ -276,6 +293,7 @@
       btn.disabled = true;
       try {
         await DataAPI.loginOwner(email, password);
+        DataAPI.goLive(DataAPI.getSession());
         document.getElementById("authPassword").value = "";
         unlock();
       } catch (ex) {
@@ -510,18 +528,18 @@
       if (pill) pill.textContent = t("owner");
       const pinErr = document.getElementById("pinErr");
       if (pinErr) pinErr.textContent = t("wrongPin");
-      const authVisible = document.getElementById("authForm") && !document.getElementById("authForm").classList.contains("hidden");
       const pinTitle = document.getElementById("pinTitle");
       const pinHint = document.getElementById("pinHint");
-      if (authVisible) {
-        if (pinTitle) pinTitle.textContent = t("ownerLoginTitle");
-        if (pinHint) pinHint.textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
-      } else if (pinTitle && pinHint && document.getElementById("app").classList.contains("hidden")) {
-        // keep existing if already set to offline/default; refresh both from current pad visibility after first paint
-        if (document.getElementById("pinPad") && !document.getElementById("pinPad").classList.contains("hidden")) {
-          const offline = (pinHint.textContent || "").indexOf("demo") >= 0 || (pinHint.textContent || "").indexOf("luar talian") >= 0 || (pinHint.textContent || "").indexOf("Offline") >= 0;
+      const bootText = document.getElementById("pinBootText");
+      if (bootText) bootText.textContent = t("bootLoading");
+      if (pinTitle && pinHint && typeof lockMode !== "undefined") {
+        if (lockMode === "auth") {
+          pinTitle.textContent = t("ownerLoginTitle");
+          pinHint.textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
+        } else if (lockMode === "pin") {
+          /* Never print the default PIN on the lock screen (the in-app nag covers it after unlock). */
           pinTitle.textContent = t("enterPin");
-          pinHint.textContent = offline ? t("offlinePinHint") : t("pinHint");
+          pinHint.textContent = t("offlinePinHint");
         }
       }
       const setTxt = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = t(key); };
@@ -1949,42 +1967,100 @@
     });
 
     applyOwnerChrome();
-    DataAPI.init().then(async (mode) => {
-      if (mode === "mcore") {
-        showAuthForm();
-        const sess = await DataAPI.restoreSession();
-        if (sess) {
-          try { await DataAPI.refreshOrders(); } catch (e) {}
-          unlock();
-        }
-      } else if (sessionStorage.getItem("sl-owner-ok") === "1") {
-        unlock();
+
+    /* Work in progress a re-render or an app update must not wipe. */
+    window.slcPageBusy = function () {
+      const app = document.getElementById("app");
+      if (!app || app.classList.contains("hidden")) return false;
+      return ["add", "edititems", "expform", "settings", "menu", "customers"].indexOf(view) >= 0;
+    };
+    /* Fresh data arrived in the background: re-render read-only views, never over a form / sheet / modal. */
+    let rerenderTimer = null;
+    function ownerRerenderSafe() {
+      const app = document.getElementById("app");
+      if (!app || app.classList.contains("hidden")) return;
+      if (slcUiBusy() || ["dash", "orders", "calendar", "cook", "receipts", "pnl", "belanja"].indexOf(view) < 0) {
+        if (!rerenderTimer) rerenderTimer = setInterval(ownerRerenderSafe, 3000);
+        return;
       }
-    }).catch(() => {
-      if (sessionStorage.getItem("sl-owner-ok") === "1") unlock();
-    });
+      if (rerenderTimer) { clearInterval(rerenderTimer); rerenderTimer = null; }
+      try { showView(view); } catch (e) {}
+    }
+    let offlineToastShown = false;
+    async function ownerBackgroundRefresh() {
+      try {
+        await DataAPI.refreshOrders();
+        ownerRerenderSafe();
+      } catch (err) {
+        if (slcIsAuthError(err)) { ownerActionError(err); return; }
+        if (!offlineToastShown) { offlineToastShown = true; showAppToast(t("offlineCached"), 3500); }
+      }
+    }
+    /* Session still being restored after unlock (slow / offline token refresh): keep trying in the background. */
+    let restoring = null;
+    function ownerKeepRestoring(sessP) {
+      if (restoring) return restoring;
+      restoring = (sessP || DataAPI.restoreSession()).then((sess) => {
+        restoring = null;
+        if (sess) { DataAPI.goLive(sess); ownerBackgroundRefresh(); return; }
+        if (!DataAPI.storedSession()) {
+          /* Refresh token rejected: supabase-js removed the session → existing sign-in path. */
+          showAppToast(t("errSession"), 3500);
+          setTimeout(() => { lockOwner(); }, 1600);
+          return;
+        }
+        /* Still offline: keep the stored session so owner actions keep using the live backend. */
+        DataAPI.goLive(DataAPI.storedSession());
+        DataAPI._storedAtUnlock = DataAPI.getSession();
+        if (!offlineToastShown) { offlineToastShown = true; showAppToast(t("offlineCached"), 3500); }
+      }).catch(() => { restoring = null; });
+      return restoring;
+    }
+    const ownerRetryRestore = () => {
+      if (document.visibilityState !== "visible" || !DataAPI._ownerLive || DataAPI.getSession() !== DataAPI._storedAtUnlock) return;
+      ownerKeepRestoring();
+    };
+    window.addEventListener("online", ownerRetryRestore);
+    document.addEventListener("visibilitychange", ownerRetryRestore);
+
+    const bootWait = (p, ms) => Promise.race([p.then((v) => ({ v: v }), () => ({ v: null })), new Promise((r) => setTimeout(() => r({ timeout: true }), ms))]);
+    async function ownerBoot() {
+      showBootSplash();
+      const sb = DataAPI.initClient();
+      const menuP = DataAPI.init();
+      /* Menu / settings land in the background; menu-dependent views read the cached menu meanwhile. */
+      menuP.then((mode) => { if (mode === "mcore") ownerRerenderSafe(); }).catch(() => {});
+      if (sb) {
+        const stored = DataAPI.storedSession();
+        if (stored) {
+          const sessP = DataAPI.restoreSession();
+          const r = await bootWait(sessP, 8000);
+          if (r.v) { DataAPI.goLive(r.v); unlock(); ownerBackgroundRefresh(); return; }
+          if (r.timeout || DataAPI.storedSession()) {
+            /* Slow or offline token refresh: unlock on the stored session with cached data, keep restoring. */
+            DataAPI.goLive(stored);
+            DataAPI._storedAtUnlock = DataAPI.getSession();
+            unlock();
+            ownerKeepRestoring(r.timeout ? sessP : null);
+            return;
+          }
+          /* Refresh token rejected (stored session removed) → falls through to sign-in. */
+        }
+      }
+      const m = await bootWait(menuP, 8000);
+      const mode = m.timeout ? "local" : m.v;
+      if (mode === "mcore") { showAuthForm(); return; }
+      if (sessionStorage.getItem("sl-owner-ok") === "1") { unlock(); return; }
+      showPinForm();
+      /* Slow network answered after all: switch the still-locked screen to sign-in. */
+      if (m.timeout && sb) menuP.then((mode2) => {
+        if (mode2 === "mcore" && document.getElementById("app").classList.contains("hidden") && lockMode === "pin") showAuthForm();
+      }).catch(() => {});
+    }
+    ownerBoot();
   </script>
   <script>
-    if ("serviceWorker" in navigator) {
-      function slcSwUpdate(reg) { try { if (reg && reg.update) reg.update(); } catch (e) {} }
-      window.addEventListener("load", function () {
-        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
-          slcSwUpdate(reg);
-        }).catch(function () {});
-        navigator.serviceWorker.addEventListener("controllerchange", function () {
-          if (window.__slcSwReloaded) return;
-          window.__slcSwReloaded = true;
-          try { window.location.reload(); } catch (e) {}
-        });
-      });
-      document.addEventListener("visibilitychange", function () {
-        if (document.visibilityState === "visible") {
-          try {
-            navigator.serviceWorker.getRegistration().then(slcSwUpdate);
-          } catch (e) {}
-        }
-      });
-    }
+    slcSwInit();
   </script>
 </body>
 </html>
