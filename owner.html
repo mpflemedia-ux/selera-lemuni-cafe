@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=90" />
+  <link rel="stylesheet" href="styles.css?v=91" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -58,6 +58,7 @@
       <section id="view-menu" class="view hidden"></section>
       <section id="view-receipts" class="view hidden"></section>
       <section id="view-cook" class="view hidden"></section>
+      <section id="view-stok" class="view hidden"></section>
       <section id="view-customers" class="view hidden" style="padding:0 16px 16px"></section>
       <section id="view-settings" class="view hidden" style="padding:0 16px 16px"></section>
       <section id="view-belanja" class="view hidden"></section>
@@ -160,16 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=90"></script>
+  <script src="config.js?v=91"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=90"></script>
-  <script src="ui.js?v=90"></script>
-  <script src="proofs.js?v=90"></script>
-  <script src="expenses.js?v=90"></script>
+  <script src="data.js?v=91"></script>
+  <script src="ui.js?v=91"></script>
+  <script src="proofs.js?v=91"></script>
+  <script src="expenses.js?v=91"></script>
+  <script src="stock.js?v=91"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=90"></script>
-  <script src="receipt.js?v=90"></script>
-  <script src="address.js?v=90"></script>
+  <script src="delivery.js?v=91"></script>
+  <script src="receipt.js?v=91"></script>
+  <script src="address.js?v=91"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -403,6 +405,7 @@
     document.getElementById("openDrawer").onclick = () => { if (view === "expform") { expForm = null; showView("belanja"); return; } openDrawer(); };
     document.getElementById("closeExpAdd").onclick = () => { closeUiSheets(); };
     bindExpenseUi();
+    if (typeof bindStockUi === "function") bindStockUi();
     document.getElementById("overlay").addEventListener("click", () => { closeDrawer(); closeUiSheets(); });
     document.getElementById("closeDetail").onclick = () => { closeUiSheets(); openOrderId = null; };
     document.getElementById("closePaySheet").onclick = () => { closeUiSheets(); };
@@ -423,6 +426,7 @@
         { sec: t("secOrders"), id: "orders", label: t("orders"), icon: "clipboard", tone: "yellow" },
         { sec: null, id: "calendar", label: t("calendar"), icon: "calendar", tone: "green" },
         { sec: null, id: "cook", label: t("cookList"), icon: "rice", tone: "yellow" },
+        { sec: null, id: "stok", label: t("stock"), icon: "box", tone: "blue" },
         { sec: null, id: "add", label: t("newOrder"), icon: "plus", tone: "peach" },
         { sec: t("secCustomers"), id: "customers", label: t("customers"), icon: "users", tone: "lavender" },
         { sec: t("secFinance"), id: "belanja", label: t("expenses"), icon: "bag", tone: "peach" },
@@ -433,11 +437,13 @@
       ];
       let html = "", lastSec = "";
       const quoteCount = DataAPI.listOrders().filter((o) => isQuotePending(o)).length;
+      const stokCount = (typeof stockBadgeCount === "function") ? stockBadgeCount() : 0;
       items.forEach((it) => {
         if (it.sec && it.sec !== lastSec) { html += '<div class="d-sec">' + it.sec + "</div>"; lastSec = it.sec; }
         html += '<button type="button" class="d-item' + ((view === it.id || (view === "expform" && it.id === "belanja")) ? " on" : "") + '" data-view="' + it.id + '">' +
           iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span>" +
-          (it.id === "orders" && quoteCount ? '<span class="d-count" aria-label="' + escapeHtml(t("st_awaiting_quote")) + '">' + quoteCount + "</span>" : "") + "</button>";
+          (it.id === "orders" && quoteCount ? '<span class="d-count" aria-label="' + escapeHtml(t("st_awaiting_quote")) + '">' + quoteCount + "</span>" : "") +
+          (it.id === "stok" && stokCount ? '<span class="d-count" aria-label="' + escapeHtml(t("stkToBuyAria")) + '">' + stokCount + "</span>" : "") + "</button>";
       });
       html += '<a class="d-item" id="drawerCustomerMenu" href="index.html?menu=1">' +
         iconTile("rice", "pink", 20) + "<span>" + t("viewCustomerMenu") + "</span></a>";
@@ -465,7 +471,7 @@
     const drawerFootBind = document.getElementById("drawerFoot");
     if (drawerFootBind) drawerFootBind.addEventListener("click", onDrawerNavClick);
 
-    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", edititems: "editItemsTitle", menu: "menuPrices", receipts: "receipts", cook: "cookList", customers: "customers", settings: "settings", receipt: "receipts", do: "printDo", belanja: "expenses", pnl: "pnl", expform: "expenses" };
+    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", edititems: "editItemsTitle", menu: "menuPrices", receipts: "receipts", cook: "cookList", stok: "stock", customers: "customers", settings: "settings", receipt: "receipts", do: "printDo", belanja: "expenses", pnl: "pnl", expform: "expenses" };
 
     const paperViews = { receipt: 1, do: 1 };
     function showView(name, extra) {
@@ -498,6 +504,7 @@
       if (name === "menu") renderMenuPage();
       if (name === "receipts") renderReceipts();
       if (name === "cook") renderCook();
+      if (name === "stok") renderStok();
       if (name === "customers") renderCustomers();
       if (name === "settings") renderSettings();
       if (name === "receipt") renderReceipt(extra);
@@ -1950,6 +1957,7 @@
     window.slcPageBusy = function () {
       const app = document.getElementById("app");
       if (!app || app.classList.contains("hidden")) return false;
+      if (view === "stok" && typeof stockUiBusy === "function" && stockUiBusy()) return true;
       return ["add", "edititems", "expform", "settings", "menu", "customers"].indexOf(view) >= 0;
     };
     /* Fresh data arrived in the background: re-render read-only views, never over a form / sheet / modal. */
@@ -1957,7 +1965,7 @@
     function ownerRerenderSafe() {
       const app = document.getElementById("app");
       if (!app || app.classList.contains("hidden")) return;
-      if (slcUiBusy() || ["dash", "orders", "calendar", "cook", "receipts", "pnl", "belanja"].indexOf(view) < 0) {
+      if (slcUiBusy() || ["dash", "orders", "calendar", "cook", "stok", "receipts", "pnl", "belanja"].indexOf(view) < 0) {
         if (!rerenderTimer) rerenderTimer = setInterval(ownerRerenderSafe, 3000);
         return;
       }
