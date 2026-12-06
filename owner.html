@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=91" />
+  <link rel="stylesheet" href="styles.css?v=92" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,17 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=91"></script>
+  <script src="config.js?v=92"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=91"></script>
-  <script src="ui.js?v=91"></script>
-  <script src="proofs.js?v=91"></script>
-  <script src="expenses.js?v=91"></script>
-  <script src="stock.js?v=91"></script>
+  <script src="data.js?v=92"></script>
+  <script src="ui.js?v=92"></script>
+  <script src="proofs.js?v=92"></script>
+  <script src="expenses.js?v=92"></script>
+  <script src="stock.js?v=92"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=91"></script>
-  <script src="receipt.js?v=91"></script>
-  <script src="address.js?v=91"></script>
+  <script src="delivery.js?v=92"></script>
+  <script src="receipt.js?v=92"></script>
+  <script src="address.js?v=92"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -1512,22 +1512,48 @@
         '<p class="hint" style="padding:0 16px 8px">' + t("menuHint") + "</p>";
       Object.keys(byCat).forEach((cat) => {
         html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
-        html += byCat[cat].map((m) =>
-          '<button type="button" class="mh-row" data-edit-menu="' + m.id + '">' +
+        const rows = byCat[cat];
+        html += rows.map((m, ix) =>
+          '<div class="mh-item"><button type="button" class="mh-row" data-edit-menu="' + m.id + '">' +
           '<span class="icon-tile sm tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 20) + "</span>" +
           "<div><div class='nm'>" + escapeHtml(m.name) + "</div><div class='pills'><span class='spill " + (m.active === false ? "warn" : "ok") + "'>" + (m.active === false ? t("hidden") : t("inCatalog")) + "</span></div></div>" +
           "<div class='amt'>" + money(m.price) + "</div></button>" +
+          '<div class="mh-ord">' +
+          '<button type="button" data-move-menu="' + m.id + '" data-d="-1" aria-label="' + escapeHtml(t("menuUp") + " " + m.name) + '" title="' + escapeHtml(t("menuUp")) + '"' + (ix === 0 ? " disabled" : "") + ">▲</button>" +
+          '<button type="button" data-move-menu="' + m.id + '" data-d="1" aria-label="' + escapeHtml(t("menuDown") + " " + m.name) + '" title="' + escapeHtml(t("menuDown")) + '"' + (ix === rows.length - 1 ? " disabled" : "") + ">▼</button>" +
+          "</div></div>" +
           (String(editingMenuId) === String(m.id) ? '<div class="card" style="margin:0 14px 10px">' + menuEditForm(m) + "</div>" : "")
         ).join("");
       });
       document.getElementById("view-menu").innerHTML = html;
+    }
+    /* Protein: Ayam / Ikan / Lain-lain. A new item starts empty and must be chosen; existing
+       other values (Daging, grill, "") are kept as they are. */
+    function menuProteinSelect(m) {
+      const p = String(m.protein || "");
+      const needPick = m.isNew && !p;
+      const isOther = p !== "ayam" && p !== "ikan";
+      const otherVal = isOther && !needPick ? p : "lain";
+      const otherLbl = isOther && p && p !== "lain" ? t("protOther") + " (" + p + ")" : t("protOther");
+      const opt = (v, l, sel) => '<option value="' + escapeHtml(v) + '"' + (sel ? " selected" : "") + ">" + escapeHtml(l) + "</option>";
+      return '<select class="field" id="emProt"' + (needPick ? ' data-need-pick="1"' : "") + ">" +
+        (needPick ? opt("", t("protPick"), true) : "") +
+        opt("ayam", t("protAyam"), p === "ayam") + opt("ikan", t("protIkan"), p === "ikan") +
+        opt(otherVal, otherLbl, isOther && !needPick) + "</select>";
+    }
+    function menuCookGroupSelect(m) {
+      const g = String(m.cookGroup || "");
+      const list = [["", "cgAuto"], ["cookAyam", "cgAyam"], ["cookIkan", "cgIkan"], ["cookBawal", "cgBawal"], ["cookSalmon", "cgSalmon"]];
+      return '<select class="field" id="emCookGroup">' + list.map((x) =>
+        '<option value="' + x[0] + '"' + (g === x[0] ? " selected" : "") + ">" + escapeHtml(t(x[1])) + "</option>").join("") + "</select>";
     }
     function menuEditForm(m) {
       return '<label>' + t("name") + '</label><input class="field" id="emName" value="' + escapeHtml(m.name) + '" />' +
         '<label>' + t("priceRm") + '</label><input class="field" id="emPrice" type="number" value="' + m.price + '" />' +
         '<label>' + t("category") + '</label><input class="field" id="emCat" value="' + escapeHtml(m.category || "set") + '" />' +
         '<label>' + t("description") + '</label><input class="field" id="emDesc" value="' + escapeHtml(m.desc || "") + '" />' +
-        '<label>Protein</label><input class="field" id="emProt" value="' + escapeHtml(m.protein || "") + '" />' +
+        '<label for="emProt">' + t("fldProtein") + '</label>' + menuProteinSelect(m) +
+        '<label for="emCookGroup">' + t("fldCookGroup") + '</label>' + menuCookGroupSelect(m) +
         '<label>' + t("photo") + '</label>' +
         (m.photo ? '<div id="emPhotoPreview" style="margin-bottom:8px"><img src="' + m.photo + '" style="width:80px;height:80px;object-fit:cover;border-radius:10px;border:1.5px solid var(--line)" /><div style="margin-top:6px"><button type="button" class="btn-ghost" id="emPhotoRemove" style="white-space:nowrap">' + t("removePhoto") + '</button></div></div><p class="hint" id="emPhotoHint" style="display:none">' + t("photoWillRemove") + '</p>' : '') +
         '<input class="field" id="emPhoto" type="file" accept="image/*" />' +
@@ -1653,6 +1679,8 @@
         '<label>' + t("fldSayur") + '</label><input class="field" id="optSayur" value="' + escapeHtml((s.options.sayur.keys || []).join(", ")) + '" />' +
         '<label>' + t("fldCookAyam") + '</label><input class="field" id="optAyam" value="' + escapeHtml((s.options.cookAyam.keys || []).join(", ")) + '" />' +
         '<label>' + t("fldCookIkan") + '</label><input class="field" id="optIkan" value="' + escapeHtml((s.options.cookIkan.keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldCookBawal") + '</label><input class="field" id="optBawal" value="' + escapeHtml(((s.options.cookBawal || {}).keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldCookSalmon") + '</label><input class="field" id="optSalmon" value="' + escapeHtml(((s.options.cookSalmon || {}).keys || []).join(", ")) + '" />' +
         '<button type="button" class="btn-primary" data-save-opt style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
         '<div class="sec-h" style="padding-left:0">' + t("secBackup") + '</div><div class="card">' +
         '<button type="button" class="btn-dark" id="exportJson" style="width:100%">' + t("exportJson") + '</button>' +
@@ -1758,14 +1786,29 @@
       }
       if (e.target.matches("[data-save-opt]")) {
         const split = (id) => val(id).split(",").map((x) => x.trim()).filter(Boolean);
+        /* Start from the full options so groups without a field here are never dropped; replace only the edited groups. */
         const opt = S().options;
-        saveSettings({ options: {
-          nb: Object.assign({}, opt.nb, { keys: split("optNb"), defaults: split("optNb")[0] }),
-          sayur: Object.assign({}, opt.sayur, { keys: split("optSayur"), defaults: split("optSayur")[0] }),
-          cookAyam: Object.assign({}, opt.cookAyam, { keys: split("optAyam"), defaults: split("optAyam")[0] }),
-          cookIkan: Object.assign({}, opt.cookIkan, { keys: split("optIkan"), defaults: split("optIkan")[0] })
-        }});
+        const next = Object.assign({}, opt);
+        [["nb", "optNb"], ["sayur", "optSayur"], ["cookAyam", "optAyam"], ["cookIkan", "optIkan"], ["cookBawal", "optBawal"], ["cookSalmon", "optSalmon"]].forEach((x) => {
+          if (!document.getElementById(x[1])) return;
+          const keys = split(x[1]);
+          next[x[0]] = Object.assign({ label: (opt[x[0]] && opt[x[0]].label) || "Cara masak" }, opt[x[0]], { keys: keys, defaults: keys[0] });
+        });
+        saveSettings({ options: next });
         alert(t("savedOptions"));
+      }
+      const mv = e.target.closest("[data-move-menu]");
+      if (mv) {
+        /* Swap with the neighbour in the same category; every other item keeps its place. */
+        const menu = S().menu.slice();
+        const i = menu.findIndex((m) => String(m.id) === mv.getAttribute("data-move-menu"));
+        const d = Number(mv.getAttribute("data-d")) < 0 ? -1 : 1;
+        if (i < 0) return;
+        let j = i + d;
+        while (j >= 0 && j < menu.length && menu[j].category !== menu[i].category) j += d;
+        if (j < 0 || j >= menu.length) return;
+        const tmp = menu[i]; menu[i] = menu[j]; menu[j] = tmp;
+        saveSettings({ menu: menu }); renderMenuPage(); return;
       }
       const em = e.target.closest("[data-edit-menu]");
       if (em && !e.target.closest("[data-save-menu],[data-del-menu],[data-toggle-menu]")) {
@@ -1777,7 +1820,7 @@
         const menu = S().menu.slice();
         const nid = Math.max.apply(null, menu.map((m) => Number(m.id) || 0)) + 1;
         /* hidden until the owner saves it, so a half-filled RM 0 item never shows to customers */
-        const item = { id: nid, name: t("newItemName"), price: 0, emoji: "🍽️", category: "set", protein: "ayam", desc: "", hasNB: true, hasCook: true, hasSayur: true, active: false, isNew: true };
+        const item = { id: nid, name: t("newItemName"), price: 0, emoji: "🍽️", category: "set", protein: "", desc: "", hasNB: true, hasCook: true, hasSayur: true, active: false, isNew: true };
         if (DataAPI.live && DataAPI.live()) {
           if (!DataAPI.getSession()) { showAppToast(t("menuNeedLogin"), 3500); return; }
           const r = await DataAPI.upsertProduct({ name: item.name, price: 0, desc: "", category: item.category, active: false });
@@ -1819,14 +1862,18 @@
         const menu = S().menu.slice();
         const i = menu.findIndex((m) => String(m.id) === id);
         if (i < 0) return;
+        const protSel = document.getElementById("emProt");
+        if (protSel && protSel.getAttribute("data-need-pick") === "1" && !protSel.value) { showAppToast(t("protRequired"), 3000); protSel.focus(); return; }
         const patch = {
-          name: val("emName"), price: Number(val("emPrice")) || 0, category: val("emCat"), desc: val("emDesc"), protein: val("emProt"),
+          name: val("emName"), price: Number(val("emPrice")) || 0, category: val("emCat"), desc: val("emDesc"), protein: protSel ? protSel.value : val("emProt"),
           hasNB: document.getElementById("emNB").checked, hasCook: document.getElementById("emCook").checked, hasSayur: document.getElementById("emSayur").checked
         };
         const ph = document.getElementById("emPhoto").files[0];
         const removePhoto = document.getElementById("emPhoto").getAttribute("data-photo-remove") === "1";
         if (ph) patch.photo = await readFileAsData(ph, 800);
         const merged = Object.assign({}, menu[i], patch);
+        const cg = val("emCookGroup");
+        if (cg) merged.cookGroup = cg; else delete merged.cookGroup;
         if (removePhoto && !ph) delete merged.photo;
         if (merged.isNew) { merged.active = true; delete merged.isNew; }
         if (DataAPI.live && DataAPI.live() && (merged.code || merged.active !== false)) {
@@ -2016,6 +2063,13 @@
     };
     window.addEventListener("online", ownerRetryRestore);
     document.addEventListener("visibilitychange", ownerRetryRestore);
+    /* Back on the app: pull the live menu/options so a phone left open does not edit an old copy. */
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || !DataAPI.live() || !DataAPI.getSession() || !DataAPI.refreshSettingsCache) return;
+      DataAPI.refreshSettingsCache().then((changed) => {
+        if (changed && view === "menu" && editingMenuId == null) renderMenuPage();
+      }).catch(() => {});
+    });
 
     const bootWait = (p, ms) => Promise.race([p.then((v) => ({ v: v }), () => ({ v: null })), new Promise((r) => setTimeout(() => r({ timeout: true }), ms))]);
     async function ownerBoot() {

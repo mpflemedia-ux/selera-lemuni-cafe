@@ -292,18 +292,36 @@ const DataAPI = {
       if (!payRes.error) DataAPI._attachPayments(DataAPI._cache, payRes.data);
     } catch (e) {}
     DataAPI._writeLocal(DataAPI._cache);
-    /* Owner-only settings that the public menu may not return (quickFees). Silent on failure. */
+    /* Owner-only settings the public menu may not return (quickFees) + fresh menu/options. Silent on failure. */
+    await DataAPI.refreshSettingsCache();
+    return DataAPI._cache;
+  },
+
+  /* Read the live slc_settings payload (owner session). Returns the payload or null. */
+  _remoteSettings: async function () {
+    if (!DataAPI._sb) return null;
     try {
       const st = await DataAPI._sb.from("slc_settings").select("payload").eq("tenant_id", CONFIG.mcoreTenantId).maybeSingle();
-      const qf = st && !st.error && st.data && st.data.payload && st.data.payload.quickFees;
-      if (Array.isArray(qf)) {
-        const raw = localStorage.getItem(CONFIG.storage.settings);
-        const cur = raw ? JSON.parse(raw) : {};
-        cur.quickFees = qf;
-        localStorage.setItem(CONFIG.storage.settings, JSON.stringify(cur));
-      }
-    } catch (e) { /* ignore */ }
-    return DataAPI._cache;
+      return (st && !st.error && st.data && st.data.payload && typeof st.data.payload === "object") ? st.data.payload : null;
+    } catch (e) { return null; }
+  },
+
+  /* Copy quickFees, menu and options from the live payload into the local cache, so a phone left open
+     never keeps (and later writes back) an old menu order / protein / cookGroup / options. Returns true if changed. */
+  refreshSettingsCache: async function (remote) {
+    const p = remote || await DataAPI._remoteSettings();
+    if (!p) return false;
+    try {
+      const raw = localStorage.getItem(CONFIG.storage.settings);
+      const cur = raw ? JSON.parse(raw) : {};
+      const before = JSON.stringify([cur.quickFees, cur.menu, cur.options]);
+      if (Array.isArray(p.quickFees)) cur.quickFees = p.quickFees;
+      if (Array.isArray(p.menu) && p.menu.length) cur.menu = p.menu;
+      if (p.options && typeof p.options === "object") cur.options = p.options;
+      const changed = JSON.stringify([cur.quickFees, cur.menu, cur.options]) !== before;
+      if (changed) localStorage.setItem(CONFIG.storage.settings, JSON.stringify(cur));
+      return changed;
+    } catch (e) { return false; }
   },
 
   _attachPayments: function (orders, raw) {
@@ -536,6 +554,23 @@ const DataAPI = {
 
   syncSettings: async function (partial) {
     if (!DataAPI.live() || !DataAPI.getSession()) return;
+    /* Last-write-wins guard: menu / options come from the cache only when this save edits them;
+       otherwise keep what the database has now (another phone or a DB fix may have changed it). */
+    const part = partial || {};
+    const has = (k) => Object.prototype.hasOwnProperty.call(part, k);
+    const remote = await DataAPI._remoteSettings();
+    if (remote) {
+      const keep = {};
+      if (!has("menu") && Array.isArray(remote.menu) && remote.menu.length) keep.menu = remote.menu;
+      if (remote.options && typeof remote.options === "object") {
+        keep.options = has("options") ? Object.assign({}, remote.options, part.options || {}) : remote.options;
+      }
+      try {
+        const raw = localStorage.getItem(CONFIG.storage.settings);
+        const cur = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(CONFIG.storage.settings, JSON.stringify(Object.assign(cur, keep)));
+      } catch (e) { /* ignore */ }
+    }
     const s = typeof S === "function" ? S() : CONFIG;
     const payload = {
       cafeName: s.cafeName, title: s.title, tagline: s.tagline, location: s.location,

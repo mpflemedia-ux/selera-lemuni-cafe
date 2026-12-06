@@ -667,6 +667,14 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 }
 .mh-row .nm, .rc-row .nm { font-weight: 800; }
 .mh-row .amt { font-weight: 800; white-space: nowrap; }
+.mh-item { display: flex; align-items: stretch; gap: 6px; margin: 0 14px 8px; }
+.mh-item .mh-row { margin: 0; width: auto; flex: 1; min-width: 0; }
+.mh-ord { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: none; }
+.mh-ord button {
+  width: 40px; height: 40px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff;
+  color: var(--maroon); font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.mh-ord button:disabled { opacity: 0.35; }
 
 /* Receipt paper */
 .r-toolbar {

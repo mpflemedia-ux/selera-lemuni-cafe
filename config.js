@@ -136,7 +136,8 @@ const CONFIG = {
     sayur: { label: "Sayur", keys: ["Sayur Sawi", "Sayur Campur"], defaults: "Sayur Sawi" },
     cookAyam: { label: "Cara masak", keys: ["Bakar", "Sup Ayam", "Stim Halia", "Masak Halia", "Masak Lada Hitam"], defaults: "Bakar" },
     cookIkan: { label: "Cara masak", keys: ["Bakar", "Stim Halia", "Stim Limau", "Stim Lemon", "Masak Asam", "Masak Lada Hitam", "Singgang (Putih)", "Pindang (Kuning)"], defaults: "Bakar" },
-    cookSalmon: { label: "Cara masak", keys: ["Bakar"], defaults: "Bakar" }
+    cookSalmon: { label: "Cara masak", keys: ["Bakar"], defaults: "Bakar" },
+    cookBawal: { label: "Cara masak", keys: ["Bakar", "Stim Halia", "Stim Limau", "Masak Halia", "Masak Lada Hitam"], defaults: "Bakar" }
   },
 
   packageProteins: [
@@ -1063,6 +1064,9 @@ function menuById(id) {
 function cookOptionsFor(item) {
   if (!item || !item.hasCook) return null;
   const opt = S().options;
+  /* Per-item group (e.g. cookBawal) wins when that group exists; otherwise the protein/name rule below. */
+  const g = item.cookGroup && opt[item.cookGroup];
+  if (g && Array.isArray(g.keys) && g.keys.length) return g;
   const name = (item.name || "").toLowerCase();
   if (name.indexOf("salmon") >= 0) return opt.cookSalmon || opt.cookIkan;
   return item.protein === "ayam" ? opt.cookAyam : opt.cookIkan;
