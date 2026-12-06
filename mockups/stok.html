@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Stok — Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css?v=90" />
+  <style>
+    /* MOCKUP ONLY — static page, not linked from the app, not in PRECACHE.
+       Classes below would move to styles.css after Proceed; tokens only, no new colours. */
+    .mk-bar { position: sticky; top: 0; z-index: 30; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      padding: 8px 10px; background: var(--maroon); color: #fff; font-size: .8rem; }
+    .mk-bar b { margin-right: 4px; }
+    .mk-bar a { color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); white-space: nowrap; font-weight: 700; }
+    .mk-bar a.on { background: var(--accent); border-color: var(--accent); }
+    .mk-bar .sp { flex: 1; }
+    .mk-shell { max-width: 720px; margin: 0 auto; min-height: 100vh; }
+    .mk-screen { display: none; }
+    .mk-screen.on { display: block; }
+
+    .stk-tabs { display: flex; gap: 6px; padding: 10px 14px 6px; overflow-x: auto; scrollbar-width: none; }
+    .stk-tabs::-webkit-scrollbar { display: none; }
+    .stk-tabs button { flex: 1 0 auto; justify-content: center; }
+    .stk-head { padding: 4px 16px 8px; }
+    .stk-head .hint { margin-top: 4px; }
+    .stk-list { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+
+    /* Kiraan malam */
+    .cnt-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+    .cnt-row .nm { flex: 1; min-width: 0; }
+    .cnt-row .nm strong { display: block; font-size: 1rem; line-height: 1.2; }
+    .cnt-row .nm .hint { font-size: .8rem; }
+    .cnt-row.changed { box-shadow: inset 4px 0 0 var(--accent); }
+    .big-step { display: flex; align-items: center; gap: 6px; flex: none; }
+    .big-step button { width: 48px; height: 48px; border-radius: 14px; border: 1.5px solid var(--accent-border); background: #fff;
+      color: var(--accent); font-size: 1.5rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .big-step button.plus { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .big-step input { width: 64px; height: 48px; text-align: center; font-size: 1.35rem; font-weight: 800; color: var(--maroon);
+      border: 1.5px solid var(--line); border-radius: 12px; background: #fff; }
+    .big-step input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+    .stk-save { position: sticky; bottom: 0; z-index: 20; padding: 10px 14px calc(12px + var(--safe-b));
+      background: var(--card); border-top: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .stk-save .btn-primary { width: 100%; white-space: nowrap; }
+    .stk-save .hint { text-align: center; font-size: .8rem; margin-top: 6px; }
+
+    /* Perlu beli */
+    .buy-sum { margin: 0 14px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .buy-sum .card { padding: 12px; }
+    .buy-sum .k { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .buy-sum .v { font-weight: 800; font-size: 1rem; margin-top: 2px; }
+    .buy-sum .v.big { font-family: "Playfair Display", Georgia, serif; font-size: 1.6rem; color: var(--accent); }
+    .buy-tbl { margin: 0 14px 10px; padding: 0; overflow: hidden; }
+    .buy-tr { display: grid; grid-template-columns: minmax(0, 1fr) 44px 48px 64px; gap: 6px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
+    .buy-tr:first-child { border-top: 0; }
+    .buy-tr.th { font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--active-bg); }
+    .buy-tr .n { text-align: center; font-weight: 700; }
+    .buy-tr .b { text-align: right; }
+    .buy-tr .nm strong { display: block; line-height: 1.2; }
+    .buy-tr .nm .spill { margin-top: 4px; white-space: nowrap; }
+    .buy-tr .nm .hint { font-size: .75rem; }
+    .buy-num { display: inline-flex; min-width: 48px; height: 40px; padding: 0 8px; border-radius: 12px; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 1.15rem; background: var(--tile-pink); color: var(--accent-hover); }
+    .buy-num.zero { background: var(--tile-green); color: var(--ok); }
+    .buy-tr.is-zero .nm strong, .buy-tr.is-zero .n { color: var(--muted); }
+    .stk-actions { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 16px; }
+    .stk-actions .btn-ghost, .stk-actions .btn-primary { width: 100%; white-space: nowrap; }
+
+    /* Tetapan */
+    .set-sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 6px; }
+    .set-sec h3 { font-family: "Playfair Display", Georgia, serif; font-size: 1.15rem; }
+    .ing-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+    .ing-row .nm { flex: 1; min-width: 0; }
+    .ing-row .nm strong { display: block; line-height: 1.2; }
+    .ing-row .nm .hint { font-size: .8rem; }
+    .ing-row.off { opacity: .55; }
+    .ord-btns { display: flex; flex-direction: column; gap: 4px; flex: none; }
+    .ord-btns button { width: 36px; height: 28px; border-radius: 8px; border: 1.5px solid var(--line); background: #fff; color: var(--maroon); font-weight: 800; }
+    .sw { position: relative; width: 46px; height: 28px; flex: none; border-radius: 999px; background: var(--line); }
+    .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: var(--shadow); transition: left .2s; }
+    .sw.on { background: var(--ok); }
+    .sw.on::after { left: 21px; }
+    .ing-form { padding: 12px; display: flex; flex-direction: column; gap: 10px; border: 1.5px dashed var(--accent-border); }
+    .ing-form label { font-size: .8rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 4px; }
+    .ing-form .btn-row { padding: 0; }
+    .rcp { padding: 12px; }
+    .rcp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .rcp-top strong { line-height: 1.25; }
+    .rcp-top .hint { font-size: .75rem; }
+    .rcp ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+    .rcp li { background: var(--active-bg); border-radius: 999px; padding: 4px 10px; font-size: .85rem; font-weight: 700; white-space: nowrap; }
+    .rcp .btn-ghost { min-height: 40px; padding: 6px 12px; white-space: nowrap; flex: none; }
+    .rcp-edit { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .rcp-line { display: flex; gap: 8px; align-items: center; }
+    .rcp-line select { flex: 1; min-width: 0; }
+    .rcp-line .field { min-height: 46px; }
+    .rcp-line .qty { width: 72px; text-align: center; flex: none; }
+    .rcp-line .icon-btn { flex: none; }
+    .norcp { padding: 12px; }
+    .norcp .chips { padding: 8px 0 0; }
+
+    /* Drawer screen: show the drawer statically inside the mockup */
+    #s-drawer .drawer { position: relative; transform: none; width: min(100%, 320px); min-height: 640px; box-shadow: var(--shadow); border-radius: 0 18px 18px 0; }
+    #s-drawer .mk-note { padding: 12px 16px; }
+
+    @media (min-width: 900px) {
+      .mk-wide { display: grid; grid-template-columns: 320px 1fr; max-width: 1100px; margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="mk-bar" aria-label="Mockup screens">
+    <b>MOCKUP</b>
+    <a href="#kiraan" data-go="kiraan">1 · Kiraan malam</a>
+    <a href="#beli" data-go="beli">2 · Perlu beli</a>
+    <a href="#tetapan" data-go="tetapan">3 · Tetapan</a>
+    <a href="#drawer" data-go="drawer">4 · Drawer</a>
+    <span class="sp"></span>
+    <a href="#" data-lang-set="ms">BM</a>
+    <a href="#" data-lang-set="en">EN</a>
+  </nav>
+
+  <div class="mk-shell" id="appShell">
+    <header class="topbar">
+      <button type="button" class="icon-btn" aria-label="Menu" data-go-btn="drawer">☰</button>
+      <h1 data-t="stock">Stok</h1>
+      <div class="lang-toggle" role="group" aria-label="Bahasa">
+        <button type="button" data-lang-set="ms" class="on">BM</button><button type="button" data-lang-set="en">EN</button>
+      </div>
+    </header>
+
+    <div class="stk-tabs seg" role="tablist">
+      <button type="button" data-tab="kiraan" role="tab" data-t="tabCount">Kiraan malam</button>
+      <button type="button" data-tab="beli" role="tab"><span data-t="tabBuy">Perlu beli</span> <span class="d-count" style="margin-left:4px">6</span></button>
+      <button type="button" data-tab="tetapan" role="tab" data-t="tabSettings">Tetapan</button>
+    </div>
+
+    <!-- 1. KIRAAN MALAM -->
+    <section class="mk-screen" id="s-kiraan">
+      <div class="stk-head">
+        <div class="list-head" style="padding:4px 0"><h2 data-t="tabCount">Kiraan malam</h2></div>
+        <label class="hint" for="cntDate" data-t="countDate">Tarikh kiraan</label>
+        <input class="field" id="cntDate" type="date" value="2026-12-06" />
+        <p class="hint" data-t="countHint">Diisi dengan kiraan lepas (Jumaat, 04/12/2026). Ubah yang berubah sahaja, kemudian Simpan.</p>
+      </div>
+      <div class="stk-list" id="cntList"></div>
+      <div class="stk-save">
+        <button type="button" class="btn-primary" data-t="saveCount">Simpan kiraan</button>
+        <p class="hint" data-t="saveHint">Simpan semula pada tarikh sama = kemas kini kiraan malam ini.</p>
+      </div>
+    </section>
+
+    <!-- 2. PERLU BELI -->
+    <section class="mk-screen" id="s-beli">
+      <div class="stk-head">
+        <div class="list-head" style="padding:4px 0"><h2 data-t="tabBuy">Perlu beli</h2></div>
+      </div>
+      <div class="buy-sum">
+        <div class="card"><div class="k" data-t="forCook">Untuk masak</div><div class="v" data-t="cookDay">Isnin, 07/12/2026</div><div class="hint" data-t="ordersN">9 pesanan</div></div>
+        <div class="card"><div class="k" data-t="itemsToBuy">Bahan perlu beli</div><div class="v big">6</div><div class="hint" data-t="countAt">Kiraan: Ahad 06/12, 9:42 PM</div></div>
+      </div>
+      <div class="card buy-tbl" id="buyTbl"></div>
+      <p class="hint" style="padding:0 16px 10px" data-t="buyFormula">Beli = Perlu + stok selamat − Ada. Dikira semula automatik bila pesanan baru masuk.</p>
+      <div class="stk-actions">
+        <button type="button" class="btn-ghost" data-t="openCook">Lihat Senarai Masak (Isnin)</button>
+      </div>
+    </section>
+
+    <!-- 3. TETAPAN -->
+    <section class="mk-screen" id="s-tetapan">
+      <div class="set-sec"><h3 data-t="ingredients">Bahan</h3></div>
+      <div class="stk-list" id="ingList"></div>
+      <div class="stk-list">
+        <button type="button" class="btn-primary" style="width:100%;white-space:nowrap" data-t="addIng">+ Tambah bahan</button>
+        <div class="card ing-form" aria-label="Tambah bahan">
+          <div class="field-row">
+            <div><label for="fBm" data-t="nameBm">Nama (BM)</label><input class="field" id="fBm" value="Kentang" /></div>
+            <div><label for="fEn" data-t="nameEn">Nama (EN)</label><input class="field" id="fEn" value="Potato" /></div>
+          </div>
+          <div class="field-row">
+            <div><label for="fUnit" data-t="unit">Unit</label>
+              <select class="field" id="fUnit"><option>kg</option><option selected>biji</option><option>ekor</option><option>ketul</option><option>keping</option><option>pek</option></select></div>
+            <div><label for="fSafe" data-t="safety">Stok selamat</label><input class="field" id="fSafe" type="number" inputmode="numeric" min="0" value="0" /></div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-ghost" data-t="cancel">Batal</button>
+            <button type="button" class="btn-primary" data-t="save">Simpan</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="set-sec"><h3 data-t="recipes">Resipi</h3></div>
+      <p class="hint" style="padding:0 16px 8px" data-t="recipeHint">Bahan yang dipakai untuk 1 unit menu. Diisi automatik dari menu sedia ada.</p>
+      <div class="stk-list" id="rcpList"></div>
+
+      <div class="set-sec"><h3 data-t="cookRules">Ikut cara masak</h3></div>
+      <div class="stk-list">
+        <div class="card rcp">
+          <div class="rcp-top"><div><strong>Stim Limau</strong><div class="hint" data-t="anyFish">Mana-mana ikan</div></div><button type="button" class="btn-ghost" data-t="edit">Ubah</button></div>
+          <ul><li>+1 Limau</li></ul>
+        </div>
+        <div class="card rcp">
+          <div class="rcp-top"><div><strong>Stim Lemon</strong><div class="hint" data-t="anyFish">Mana-mana ikan</div></div><button type="button" class="btn-ghost" data-t="edit">Ubah</button></div>
+          <ul><li>+1 Lemon</li></ul>
+        </div>
+      </div>
+
+      <div class="stk-list">
+        <div class="card norcp">
+          <strong data-t="noRecipe">Tidak dikira (tiada bahan)</strong>
+          <div class="chips"><span class="chip">Nasi Putih</span><span class="chip">Bubur Nasi</span><span class="chip">Sayur Sawi</span><span class="chip">Sayur Campur</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. DRAWER -->
+  <section class="mk-screen" id="s-drawer">
+    <div class="mk-wide">
+      <aside class="drawer open" aria-label="Drawer">
+        <div class="drawer-hero">
+          <img src="../logo.png" alt="" />
+          <h2>Selera Lemuni Cafe</h2>
+          <p>Makanan Berpantang</p>
+          <span class="pill">Sungai Petani · Kedah</span>
+        </div>
+        <nav id="mkDrawerNav"></nav>
+      </aside>
+      <div class="mk-note hint-banner" data-t="drawerNote">"Stok" duduk bawah Senarai Masak (kumpulan Pesanan). Badge = bilangan bahan yang perlu dibeli untuk hari masak seterusnya. Tiada push / bell / WhatsApp.</div>
+    </div>
+  </section>
+
+  <script>
+  (function () {
+    var lang = "ms";
+    var T = {
+      ms: { stock: "Stok", tabCount: "Kiraan malam", tabBuy: "Perlu beli", tabSettings: "Tetapan", countDate: "Tarikh kiraan",
+        countHint: "Diisi dengan kiraan lepas (Jumaat, 04/12/2026). Ubah yang berubah sahaja, kemudian Simpan.",
+        saveCount: "Simpan kiraan", saveHint: "Simpan semula pada tarikh sama = kemas kini kiraan malam ini.",
+        forCook: "Untuk masak", cookDay: "Isnin, 07/12/2026", ordersN: "9 pesanan", itemsToBuy: "Bahan perlu beli",
+        countAt: "Kiraan: Ahad 06/12, 9:42 PM", buyFormula: "Beli = Perlu + stok selamat − Ada. Dikira semula automatik bila pesanan baru masuk.",
+        openCook: "Lihat Senarai Masak (Isnin)", ingredients: "Bahan", addIng: "+ Tambah bahan", nameBm: "Nama (BM)", nameEn: "Nama (EN)",
+        unit: "Unit", safety: "Stok selamat", cancel: "Batal", save: "Simpan", recipes: "Resipi",
+        recipeHint: "Bahan yang dipakai untuk 1 unit menu. Diisi automatik dari menu sedia ada.", cookRules: "Ikut cara masak",
+        anyFish: "Mana-mana ikan", edit: "Ubah", noRecipe: "Tidak dikira (tiada bahan)",
+        drawerNote: "\"Stok\" duduk bawah Senarai Masak (kumpulan Pesanan). Badge = bilangan bahan yang perlu dibeli untuk hari masak seterusnya. Tiada push / bell / WhatsApp.",
+        thIng: "Bahan", thHave: "Ada", thNeed: "Perlu", thBuy: "Beli", stShort: "Tak cukup", stSafe: "Stok selamat", stOk: "Cukup",
+        safeN: "selamat {n}", lastN: "lepas: {n}", changed: "diubah", active: "Aktif", inactive: "Tak aktif", perUnit: "1 unit",
+        secOrders: "Pesanan", dash: "Papan Pemuka", orders: "Pesanan", calendar: "Kalendar", cook: "Senarai Masak", newOrder: "Pesanan Baru",
+        customers: "Pelanggan", secCustomers: "Pelanggan", secFinance: "Kewangan", expenses: "Belanja", pnl: "Untung Rugi", menu: "Menu & Harga", settings: "Tetapan", secMenu: "Menu & Resit", receipts: "Resit" },
+      en: { stock: "Stock", tabCount: "Night count", tabBuy: "To buy", tabSettings: "Settings", countDate: "Count date",
+        countHint: "Prefilled with the last count (Friday, 04/12/2026). Change only what changed, then Save.",
+        saveCount: "Save count", saveHint: "Saving again on the same date updates tonight's count.",
+        forCook: "Cooking for", cookDay: "Monday, 07/12/2026", ordersN: "9 orders", itemsToBuy: "Items to buy",
+        countAt: "Count: Sun 06/12, 9:42 PM", buyFormula: "Buy = Need + safety stock − Have. Recalculated automatically when new orders come in.",
+        openCook: "View Cook List (Monday)", ingredients: "Ingredients", addIng: "+ Add ingredient", nameBm: "Name (BM)", nameEn: "Name (EN)",
+        unit: "Unit", safety: "Safety stock", cancel: "Cancel", save: "Save", recipes: "Recipes",
+        recipeHint: "Ingredients used for 1 unit of a menu item. Prefilled from the current menu.", cookRules: "By cooking style",
+        anyFish: "Any fish", edit: "Edit", noRecipe: "Not counted (no ingredient)",
+        drawerNote: "\"Stock\" sits under Cook List (Orders group). Badge = number of ingredients to buy for the next cook day. No push / bell / WhatsApp.",
+        thIng: "Item", thHave: "Have", thNeed: "Need", thBuy: "Buy", stShort: "Short", stSafe: "Safety top-up", stOk: "Enough",
+        safeN: "safety {n}", lastN: "last: {n}", changed: "changed", active: "Active", inactive: "Inactive", perUnit: "1 unit",
+        secOrders: "Orders", dash: "Dashboard", orders: "Orders", calendar: "Calendar", cook: "Cook List", newOrder: "New Order",
+        customers: "Customers", secCustomers: "Customers", secFinance: "Finance", expenses: "Expenses", pnl: "Profit & Loss", menu: "Menu & Prices", settings: "Settings", secMenu: "Menu & Receipts", receipts: "Receipts" }
+    };
+    function t(k, v) { var s = (T[lang] && T[lang][k]) || T.ms[k] || k; if (v) Object.keys(v).forEach(function (x) { s = s.replace("{" + x + "}", v[x]); }); return s; }
+
+    /* Sample data — the 9 seeded ingredients, in order. */
+    var ING = [
+      { id: "ayam", bm: "Ayam", en: "Chicken", unit: "ketul", safe: 2, last: 4, now: 2 },
+      { id: "cb", bm: "Chicken Breast (CB)", en: "Chicken Breast (CB)", unit: "keping", safe: 2, last: 0, now: 0 },
+      { id: "siakap", bm: "Ikan Siakap", en: "Barramundi", unit: "ekor", safe: 0, last: 9, now: 7 },
+      { id: "tenggiri", bm: "Ikan Tenggiri", en: "Spanish Mackerel", unit: "ketul", safe: 0, last: 8, now: 8 },
+      { id: "merah", bm: "Ikan Merah", en: "Red Snapper", unit: "ketul", safe: 0, last: 6, now: 6 },
+      { id: "salmon", bm: "Salmon", en: "Salmon", unit: "keping", safe: 1, last: 3, now: 1 },
+      { id: "oren", bm: "Buah Oren", en: "Orange", unit: "biji", safe: 4, last: 12, now: 5 },
+      { id: "limau", bm: "Limau", en: "Lime", unit: "biji", safe: 2, last: 3, now: 3 },
+      { id: "lemon", bm: "Lemon", en: "Lemon", unit: "biji", safe: 2, last: 1, now: 0 }
+    ];
+    /* Default recipes by menu code (auto-seeded). */
+    var RCP = [
+      { code: "SLC-SET-01", bm: "Set Ayam", en: "Chicken Set", lines: [["ayam", 1], ["oren", 1]] },
+      { code: "SLC-SET-02", bm: "Set Ikan Siakap", en: "Barramundi Set", lines: [["siakap", 1], ["oren", 1]] },
+      { code: "SLC-SET-03", bm: "Set Ikan Tenggiri", en: "Spanish Mackerel Set", lines: [["tenggiri", 1], ["oren", 1]] },
+      { code: "SLC-SET-04", bm: "Set Ikan Merah", en: "Red Snapper Set", lines: [["merah", 1], ["oren", 1]] },
+      { code: "SLC-SET-05", bm: "Set Ikan Salmon", en: "Salmon Set", lines: [["salmon", 1], ["oren", 1]] },
+      { code: "SLC-GRILL-01", bm: "Butter Rice + Ayam Grilled & Buah Oren", en: "Butter Rice + Grilled Chicken & Orange", lines: [["cb", 1], ["oren", 1]] },
+      { code: "SLC-GRILL-02", bm: "Butter Rice + Salmon Grilled & Buah Oren", en: "Butter Rice + Grilled Salmon & Orange", lines: [["salmon", 1], ["oren", 1]] },
+      { code: "SLC-LAUK-01", bm: "Ayam (lauk)", en: "Chicken (side)", lines: [["ayam", 1]] },
+      { code: "SLC-LAUK-02", bm: "Siakap (lauk)", en: "Barramundi (side)", lines: [["siakap", 1]] },
+      { code: "SLC-LAUK-03", bm: "Tenggiri (lauk)", en: "Spanish Mackerel (side)", lines: [["tenggiri", 1]] },
+      { code: "SLC-LAUK-05", bm: "Ikan Merah (lauk)", en: "Red Snapper (side)", lines: [["merah", 1]] },
+      { code: "SLC-ITEM-01", bm: "Ikan Salmon (lauk)", en: "Salmon (side)", lines: [["salmon", 1]] },
+      { code: "SLC-ADD-05", bm: "Buah Oren", en: "Orange", lines: [["oren", 1]] }
+    ];
+    /* Sample orders for Monday 07/12 (status payment_confirmed+): code, qty, cook option. */
+    var ORD = [
+      ["SLC-SET-01", 3, "Bakar"], ["SLC-SET-02", 2, "Stim Limau"], ["SLC-SET-02", 1, "Stim Lemon"], ["SLC-SET-02", 1, "Bakar"],
+      ["SLC-SET-03", 2, "Masak Asam"], ["SLC-SET-05", 1, "Stim Lemon"], ["SLC-SET-05", 1, "Bakar"],
+      ["SLC-GRILL-01", 3, ""], ["SLC-LAUK-01", 2, "Sup Ayam"], ["SLC-LAUK-05", 1, "Stim Limau"],
+      ["SLC-ADD-05", 2, ""], ["SLC-ADD-01", 3, ""]
+    ];
+    var COOK_RULES = { "Stim Limau": [["limau", 1]], "Stim Lemon": [["lemon", 1]] };
+    function ingById(id) { for (var i = 0; i < ING.length; i++) if (ING[i].id === id) return ING[i]; return null; }
+    function rcpByCode(c) { for (var i = 0; i < RCP.length; i++) if (RCP[i].code === c) return RCP[i]; return null; }
+    function nm(x) { return lang === "en" ? x.en : x.bm; }
+
+    function need() {
+      var n = {}; ING.forEach(function (i) { n[i.id] = 0; });
+      ORD.forEach(function (o) {
+        var r = rcpByCode(o[0]); var q = o[1];
+        if (r) r.lines.forEach(function (l) { n[l[0]] += l[1] * q; });
+        (COOK_RULES[o[2]] || []).forEach(function (l) { n[l[0]] += l[1] * q; });
+      });
+      return n;
+    }
+
+    function renderCount() {
+      document.getElementById("cntList").innerHTML = ING.map(function (i) {
+        var ch = i.now !== i.last;
+        return '<div class="card cnt-row' + (ch ? " changed" : "") + '"><div class="nm"><strong>' + nm(i) + '</strong><span class="hint">' + i.unit +
+          ' · ' + (ch ? '<b style="color:var(--accent)">' + t("changed") + "</b> · " : "") + t("lastN", { n: i.last }) + '</span></div>' +
+          '<div class="big-step"><button type="button" aria-label="−">−</button><input type="number" inputmode="numeric" min="0" value="' + i.now + '" aria-label="' + nm(i) + '" />' +
+          '<button type="button" class="plus" aria-label="+">+</button></div></div>';
+      }).join("");
+    }
+
+    function renderBuy() {
+      var n = need();
+      var rows = '<div class="buy-tr th"><span>' + t("thIng") + '</span><span class="n">' + t("thHave") + '</span><span class="n">' + t("thNeed") + '</span><span class="b">' + t("thBuy") + "</span></div>";
+      ING.forEach(function (i) {
+        var p = n[i.id], b = Math.max(0, p + i.safe - i.now);
+        var st = b === 0 ? '<span class="spill ok">' + t("stOk") + "</span>" : (i.now < p ? '<span class="spill warn">' + t("stShort") + "</span>" : '<span class="spill amber">' + t("stSafe") + "</span>");
+        rows += '<div class="buy-tr' + (b === 0 ? " is-zero" : "") + '"><div class="nm"><strong>' + nm(i) + '</strong><span class="hint">' + i.unit + (i.safe ? " · " + t("safeN", { n: i.safe }) : "") + "</span><br>" + st + "</div>" +
+          '<span class="n">' + i.now + '</span><span class="n">' + p + '</span><span class="b"><span class="buy-num' + (b === 0 ? " zero" : "") + '">' + b + "</span></span></div>";
+      });
+      document.getElementById("buyTbl").innerHTML = rows;
+    }
+
+    function renderSettings() {
+      var list = ING.concat([{ id: "x", bm: "Telur", en: "Egg", unit: "biji", safe: 0, off: true }]);
+      document.getElementById("ingList").innerHTML = list.map(function (i, idx) {
+        return '<div class="card ing-row' + (i.off ? " off" : "") + '"><div class="ord-btns"><button type="button" aria-label="Naik" title="Naik">▲</button><button type="button" aria-label="Turun" title="Turun">▼</button></div>' +
+          '<div class="nm"><strong>' + nm(i) + '</strong><span class="hint">' + (lang === "en" ? i.bm : i.en) + " · " + i.unit + " · " + t("safeN", { n: i.safe }) + (i.off ? " · " + t("inactive") : "") + "</span></div>" +
+          '<span class="sw' + (i.off ? "" : " on") + '" role="switch" aria-checked="' + (!i.off) + '" aria-label="' + t("active") + '" title="' + t("active") + '"></span></div>';
+      }).join("");
+      document.getElementById("rcpList").innerHTML = RCP.map(function (r, idx) {
+        var open = idx === 1;
+        return '<div class="card rcp"><div class="rcp-top"><div><strong>' + nm(r) + '</strong><div class="hint">' + r.code + " · " + t("perUnit") + '</div></div><button type="button" class="btn-ghost">' + t(open ? "save" : "edit") + "</button></div>" +
+          (open
+            ? '<div class="rcp-edit">' + r.lines.map(function (l) {
+                return '<div class="rcp-line"><select class="field">' + ING.map(function (i) { return "<option" + (i.id === l[0] ? " selected" : "") + ">" + nm(i) + "</option>"; }).join("") + '</select><input class="field qty" type="number" inputmode="decimal" min="0" step="0.5" value="' + l[1] + '" aria-label="Qty" /><button type="button" class="icon-btn" aria-label="Buang" title="Buang">✕</button></div>';
+              }).join("") + '<button type="button" class="btn-ghost" style="white-space:nowrap">+ ' + t("thIng") + "</button></div>"
+            : "<ul>" + r.lines.map(function (l) { return "<li>" + l[1] + " × " + nm(ingById(l[0])) + "</li>"; }).join("") + "</ul>") + "</div>";
+      }).join("");
+    }
+
+    function svg(d) { return '<svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
+    var IC = {
+      home: '<path d="M4 11l8-7 8 7v9H4v-9z"/><path d="M10 20v-6h4v6"/>',
+      clipboard: '<rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h4"/>',
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+      rice: '<path d="M6 11c0-3 2.5-6 6-6s6 3 6 6H6z"/><path d="M6 11h12v2c0 4-2.5 6-6 6s-6-2-6-6v-2z"/>',
+      box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4V8z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      users: '<circle cx="9" cy="9" r="3"/><circle cx="16" cy="10" r="2.4"/><path d="M4 19c1-3 3.4-4.5 5-4.5S13 16 14 19M15 14.5c1.5 0 3.5 1.2 4.5 4.5"/>',
+      bag: '<path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+      bank: '<path d="M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 18h18M12 4l9 6H3l9-6z"/>'
+    };
+    function renderDrawer() {
+      var items = [
+        [null, "dash", "home", "pink"], ["secOrders", "orders", "clipboard", "yellow"], [null, "calendar", "calendar", "green"],
+        [null, "cook", "rice", "yellow"], [null, "stock", "box", "blue", 6, true], [null, "newOrder", "plus", "peach"],
+        ["secCustomers", "customers", "users", "lavender"], ["secFinance", "expenses", "bag", "peach"], [null, "pnl", "bank", "green"]
+      ];
+      var html = "", last = "";
+      items.forEach(function (it) {
+        if (it[0] && it[0] !== last) { html += '<div class="d-sec">' + t(it[0]) + "</div>"; last = it[0]; }
+        html += '<button type="button" class="d-item' + (it[5] ? " on" : "") + '"><span class="icon-tile tone-' + it[3] + '">' + svg(IC[it[2]]) + "</span><span>" + t(it[1]) + "</span>" +
+          (it[4] ? '<span class="d-count" aria-label="' + t("itemsToBuy") + '">' + it[4] + "</span>" : "") + "</button>";
+      });
+      document.getElementById("mkDrawerNav").innerHTML = html;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === "en" ? "en" : "ms";
+      document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
+      document.querySelectorAll("[data-lang-set]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lang-set") === lang); });
+      renderCount(); renderBuy(); renderSettings(); renderDrawer();
+    }
+
+    function show(name) {
+      if (["kiraan", "beli", "tetapan", "drawer"].indexOf(name) < 0) name = "kiraan";
+      document.querySelectorAll(".mk-screen").forEach(function (s) { s.classList.toggle("on", s.id === "s-" + name); });
+      document.getElementById("appShell").style.display = name === "drawer" ? "none" : "";
+      document.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === name); });
+      document.querySelectorAll("[data-go]").forEach(function (a) { a.classList.toggle("on", a.getAttribute("data-go") === name); });
+      window.scrollTo(0, 0);
+    }
+
+    document.addEventListener("click", function (e) {
+      var l = e.target.closest("[data-lang-set]");
+      if (l) { e.preventDefault(); lang = l.getAttribute("data-lang-set"); applyLang(); return; }
+      var tb = e.target.closest("[data-tab]");
+      if (tb) { location.hash = tb.getAttribute("data-tab"); return; }
+      var g = e.target.closest("[data-go-btn]");
+      if (g) { location.hash = g.getAttribute("data-go-btn"); return; }
+      var st = e.target.closest(".big-step button");
+      if (st) { var inp = st.parentNode.querySelector("input"); var v = Math.max(0, (Number(inp.value) || 0) + (st.classList.contains("plus") ? 1 : -1)); inp.value = v; }
+    });
+    window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+    if (/[?&]lang=en/.test(location.search)) lang = "en";
+    applyLang();
+    show(location.hash.slice(1));
+  })();
+  </script>
+</body>
+</html>
