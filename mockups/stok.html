@@ -185,6 +185,11 @@
               <select class="field" id="fUnit"><option>kg</option><option selected>biji</option><option>ekor</option><option>ketul</option><option>keping</option><option>pek</option></select></div>
             <div><label for="fSafe" data-t="safety">Stok selamat</label><input class="field" id="fSafe" type="number" inputmode="numeric" min="0" value="0" /></div>
           </div>
+          <div class="field-row">
+            <div><label for="fUse" data-t="useUnit">Unit guna (pilihan)</label><input class="field" id="fUse" placeholder="hiris" value="" /></div>
+            <div><label for="fPer" id="fPerLbl">1 biji = N unit guna</label><input class="field" id="fPer" type="number" inputmode="numeric" min="1" placeholder="5" value="" /></div>
+          </div>
+          <p class="hint" style="margin:0" data-t="useUnitHint">Kosongkan jika resipi guna unit kiraan terus. Contoh Limau: unit kiraan biji, unit guna hiris, 1 biji = 5 hiris.</p>
           <div class="btn-row">
             <button type="button" class="btn-ghost" data-t="cancel">Batal</button>
             <button type="button" class="btn-primary" data-t="save">Simpan</button>
@@ -200,11 +205,11 @@
       <div class="stk-list">
         <div class="card rcp">
           <div class="rcp-top"><div><strong>Stim Limau</strong><div class="hint" data-t="anyFish">Mana-mana ikan</div></div><button type="button" class="btn-ghost" data-t="edit">Ubah</button></div>
-          <ul><li>+1 Limau</li></ul>
+          <ul><li data-rule="limau"></li></ul>
         </div>
         <div class="card rcp">
           <div class="rcp-top"><div><strong>Stim Lemon</strong><div class="hint" data-t="anyFish">Mana-mana ikan</div></div><button type="button" class="btn-ghost" data-t="edit">Ubah</button></div>
-          <ul><li>+1 Lemon</li></ul>
+          <ul><li data-rule="lemon"></li></ul>
         </div>
       </div>
 
@@ -248,7 +253,7 @@
         anyFish: "Mana-mana ikan", edit: "Ubah", noRecipe: "Tidak dikira (tiada bahan)",
         drawerNote: "\"Stok\" duduk bawah Senarai Masak (kumpulan Pesanan). Badge = bilangan bahan yang perlu dibeli untuk hari masak seterusnya. Tiada push / bell / WhatsApp.",
         thIng: "Bahan", thHave: "Ada", thNeed: "Perlu", thBuy: "Beli", stShort: "Tak cukup", stSafe: "Stok selamat", stOk: "Cukup",
-        safeN: "selamat {n}", lastN: "lepas: {n}", changed: "diubah", active: "Aktif", inactive: "Tak aktif", perUnit: "1 unit",
+        safeN: "selamat {n}", useUnit: "Unit guna (pilihan)", perLbl: "1 {u} = N unit guna", useUnitHint: "Kosongkan jika resipi guna unit kiraan terus. Contoh Limau: unit kiraan biji, unit guna hiris, 1 biji = 5 hiris.", conv: "1 {u} = {n} {x}", needUse: "Perlu {p} {u} ({r} {x})", lastN: "lepas: {n}", changed: "diubah", active: "Aktif", inactive: "Tak aktif", perUnit: "1 unit",
         secOrders: "Pesanan", dash: "Papan Pemuka", orders: "Pesanan", calendar: "Kalendar", cook: "Senarai Masak", newOrder: "Pesanan Baru",
         customers: "Pelanggan", secCustomers: "Pelanggan", secFinance: "Kewangan", expenses: "Belanja", pnl: "Untung Rugi", menu: "Menu & Harga", settings: "Tetapan", secMenu: "Menu & Resit", receipts: "Resit" },
       en: { stock: "Stock", tabCount: "Night count", tabBuy: "To buy", tabSettings: "Settings", countDate: "Count date",
@@ -262,7 +267,7 @@
         anyFish: "Any fish", edit: "Edit", noRecipe: "Not counted (no ingredient)",
         drawerNote: "\"Stock\" sits under Cook List (Orders group). Badge = number of ingredients to buy for the next cook day. No push / bell / WhatsApp.",
         thIng: "Item", thHave: "Have", thNeed: "Need", thBuy: "Buy", stShort: "Short", stSafe: "Safety top-up", stOk: "Enough",
-        safeN: "safety {n}", lastN: "last: {n}", changed: "changed", active: "Active", inactive: "Inactive", perUnit: "1 unit",
+        safeN: "safety {n}", useUnit: "Use unit (optional)", perLbl: "1 {u} = N use units", useUnitHint: "Leave empty if recipes use the count unit directly. Example Lime: count unit biji, use unit hiris, 1 biji = 5 hiris.", conv: "1 {u} = {n} {x}", needUse: "Need {p} {u} ({r} {x})", lastN: "last: {n}", changed: "changed", active: "Active", inactive: "Inactive", perUnit: "1 unit",
         secOrders: "Orders", dash: "Dashboard", orders: "Orders", calendar: "Calendar", cook: "Cook List", newOrder: "New Order",
         customers: "Customers", secCustomers: "Customers", secFinance: "Finance", expenses: "Expenses", pnl: "Profit & Loss", menu: "Menu & Prices", settings: "Settings", secMenu: "Menu & Receipts", receipts: "Receipts" }
     };
@@ -277,8 +282,8 @@
       { id: "merah", bm: "Ikan Merah", en: "Red Snapper", unit: "ketul", safe: 0, last: 6, now: 6 },
       { id: "salmon", bm: "Salmon", en: "Salmon", unit: "keping", safe: 1, last: 3, now: 1 },
       { id: "oren", bm: "Buah Oren", en: "Orange", unit: "biji", safe: 4, last: 12, now: 5 },
-      { id: "limau", bm: "Limau", en: "Lime", unit: "biji", safe: 2, last: 3, now: 3 },
-      { id: "lemon", bm: "Lemon", en: "Lemon", unit: "biji", safe: 2, last: 1, now: 0 }
+      { id: "limau", bm: "Limau", en: "Lime", unit: "biji", useUnit: "hiris", per: 5, safe: 2, last: 3, now: 3 },
+      { id: "lemon", bm: "Lemon", en: "Lemon", unit: "biji", useUnit: "hiris", per: 5, safe: 2, last: 1, now: 0 }
     ];
     /* Default recipes by menu code (auto-seeded). */
     var RCP = [
@@ -303,7 +308,10 @@
       ["SLC-GRILL-01", 3, ""], ["SLC-LAUK-01", 2, "Sup Ayam"], ["SLC-LAUK-05", 1, "Stim Limau"],
       ["SLC-ADD-05", 2, ""], ["SLC-ADD-01", 3, ""]
     ];
-    var COOK_RULES = { "Stim Limau": [["limau", 1]], "Stim Lemon": [["lemon", 1]] };
+    var COOK_RULES = { "Stim Limau": [["limau", 2]], "Stim Lemon": [["lemon", 2]] };  /* qty in use unit (hiris) */
+    /* Sum raw use-unit qty for the whole cook day FIRST, then convert once: ceil(raw / per). */
+    function toCountUnit(i, raw) { return i.useUnit && i.per > 0 ? Math.ceil(raw / i.per) : raw; }
+    function qtyLabel(i, q) { return i.useUnit ? q + " " + i.useUnit + " " + nm(i) : q + " × " + nm(i); }
     function ingById(id) { for (var i = 0; i < ING.length; i++) if (ING[i].id === id) return ING[i]; return null; }
     function rcpByCode(c) { for (var i = 0; i < RCP.length; i++) if (RCP[i].code === c) return RCP[i]; return null; }
     function nm(x) { return lang === "en" ? x.en : x.bm; }
@@ -315,7 +323,8 @@
         if (r) r.lines.forEach(function (l) { n[l[0]] += l[1] * q; });
         (COOK_RULES[o[2]] || []).forEach(function (l) { n[l[0]] += l[1] * q; });
       });
-      return n;
+      var out = {}; ING.forEach(function (i) { out[i.id] = { raw: n[i.id], qty: toCountUnit(i, n[i.id]) }; });
+      return out;
     }
 
     function renderCount() {
@@ -332,9 +341,9 @@
       var n = need();
       var rows = '<div class="buy-tr th"><span>' + t("thIng") + '</span><span class="n">' + t("thHave") + '</span><span class="n">' + t("thNeed") + '</span><span class="b">' + t("thBuy") + "</span></div>";
       ING.forEach(function (i) {
-        var p = n[i.id], b = Math.max(0, p + i.safe - i.now);
+        var p = n[i.id].qty, raw = n[i.id].raw, b = Math.max(0, p + i.safe - i.now);
         var st = b === 0 ? '<span class="spill ok">' + t("stOk") + "</span>" : (i.now < p ? '<span class="spill warn">' + t("stShort") + "</span>" : '<span class="spill amber">' + t("stSafe") + "</span>");
-        rows += '<div class="buy-tr' + (b === 0 ? " is-zero" : "") + '"><div class="nm"><strong>' + nm(i) + '</strong><span class="hint">' + i.unit + (i.safe ? " · " + t("safeN", { n: i.safe }) : "") + "</span><br>" + st + "</div>" +
+        rows += '<div class="buy-tr' + (b === 0 ? " is-zero" : "") + '"><div class="nm"><strong>' + nm(i) + '</strong><span class="hint">' + (i.useUnit ? t("needUse", { p: p, u: i.unit, r: raw, x: i.useUnit }) : i.unit) + (i.safe ? " · " + t("safeN", { n: i.safe }) : "") + "</span><br>" + st + "</div>" +
           '<span class="n">' + i.now + '</span><span class="n">' + p + '</span><span class="b"><span class="buy-num' + (b === 0 ? " zero" : "") + '">' + b + "</span></span></div>";
       });
       document.getElementById("buyTbl").innerHTML = rows;
@@ -344,7 +353,7 @@
       var list = ING.concat([{ id: "x", bm: "Telur", en: "Egg", unit: "biji", safe: 0, off: true }]);
       document.getElementById("ingList").innerHTML = list.map(function (i, idx) {
         return '<div class="card ing-row' + (i.off ? " off" : "") + '"><div class="ord-btns"><button type="button" aria-label="Naik" title="Naik">▲</button><button type="button" aria-label="Turun" title="Turun">▼</button></div>' +
-          '<div class="nm"><strong>' + nm(i) + '</strong><span class="hint">' + (lang === "en" ? i.bm : i.en) + " · " + i.unit + " · " + t("safeN", { n: i.safe }) + (i.off ? " · " + t("inactive") : "") + "</span></div>" +
+          '<div class="nm"><strong>' + nm(i) + '</strong><span class="hint">' + (lang === "en" ? i.bm : i.en) + " · " + i.unit + (i.useUnit ? " · " + t("conv", { u: i.unit, n: i.per, x: i.useUnit }) : "") + " · " + t("safeN", { n: i.safe }) + (i.off ? " · " + t("inactive") : "") + "</span></div>" +
           '<span class="sw' + (i.off ? "" : " on") + '" role="switch" aria-checked="' + (!i.off) + '" aria-label="' + t("active") + '" title="' + t("active") + '"></span></div>';
       }).join("");
       document.getElementById("rcpList").innerHTML = RCP.map(function (r, idx) {
@@ -352,9 +361,9 @@
         return '<div class="card rcp"><div class="rcp-top"><div><strong>' + nm(r) + '</strong><div class="hint">' + r.code + " · " + t("perUnit") + '</div></div><button type="button" class="btn-ghost">' + t(open ? "save" : "edit") + "</button></div>" +
           (open
             ? '<div class="rcp-edit">' + r.lines.map(function (l) {
-                return '<div class="rcp-line"><select class="field">' + ING.map(function (i) { return "<option" + (i.id === l[0] ? " selected" : "") + ">" + nm(i) + "</option>"; }).join("") + '</select><input class="field qty" type="number" inputmode="decimal" min="0" step="0.5" value="' + l[1] + '" aria-label="Qty" /><button type="button" class="icon-btn" aria-label="Buang" title="Buang">✕</button></div>';
+                return '<div class="rcp-line"><select class="field">' + ING.map(function (i) { return "<option" + (i.id === l[0] ? " selected" : "") + ">" + nm(i) + "</option>"; }).join("") + '</select><input class="field qty" type="number" inputmode="decimal" min="0" step="0.5" value="' + l[1] + '" aria-label="Qty" /><span class="hint" style="flex:none;min-width:40px">' + (ingById(l[0]).useUnit || ingById(l[0]).unit) + '</span><button type="button" class="icon-btn" aria-label="Buang" title="Buang">✕</button></div>';
               }).join("") + '<button type="button" class="btn-ghost" style="white-space:nowrap">+ ' + t("thIng") + "</button></div>"
-            : "<ul>" + r.lines.map(function (l) { return "<li>" + l[1] + " × " + nm(ingById(l[0])) + "</li>"; }).join("") + "</ul>") + "</div>";
+            : "<ul>" + r.lines.map(function (l) { return "<li>" + qtyLabel(ingById(l[0]), l[1]) + "</li>"; }).join("") + "</ul>") + "</div>";
       }).join("");
     }
 
@@ -387,6 +396,8 @@
 
     function applyLang() {
       document.documentElement.lang = lang === "en" ? "en" : "ms";
+      document.querySelectorAll("[data-rule]").forEach(function (li) { var id = li.getAttribute("data-rule"); var r = COOK_RULES[id === "limau" ? "Stim Limau" : "Stim Lemon"][0]; li.textContent = "+" + qtyLabel(ingById(id), r[1]); });
+      document.getElementById("fPerLbl").textContent = t("perLbl", { u: document.getElementById("fUnit").value });
       document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
       document.querySelectorAll("[data-lang-set]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lang-set") === lang); });
       renderCount(); renderBuy(); renderSettings(); renderDrawer();
@@ -411,6 +422,8 @@
       var st = e.target.closest(".big-step button");
       if (st) { var inp = st.parentNode.querySelector("input"); var v = Math.max(0, (Number(inp.value) || 0) + (st.classList.contains("plus") ? 1 : -1)); inp.value = v; }
     });
+    /* Spec check: n Stim Limau orders x 2 hiris, per 5 -> biji. */
+    window.__stkCheck = function (nOrders) { return toCountUnit(ingById("limau"), nOrders * COOK_RULES["Stim Limau"][0][1]); };
     window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
     if (/[?&]lang=en/.test(location.search)) lang = "en";
     applyLang();
