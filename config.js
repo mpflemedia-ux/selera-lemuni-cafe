@@ -344,9 +344,19 @@ function statusMeta(id) {
   return { id: row.id, emoji: row.emoji, label: (label && label !== ("st_" + canon)) ? label : row.label };
 }
 
+/* The item name already promises the fruit ("… & Buah Oren" / "… Orange"): do not repeat it as an included side.
+   Full phrase only, so e.g. "Air Oren" still gets the "Buah Oren" line KN needs for packing. */
+function slcNameHasFruit(item) {
+  if (!item) return false;
+  const bm = [item.name, item.nameBm].filter(Boolean).join(" ");
+  const en = String(item.nameEn || "");
+  return /\bbuah\s+oren\b/i.test(bm) || /\borange\b/i.test(en);
+}
+
 function includedSides(item, lang) {
   if (!item) return "";
   if (item.category === "lauk") return "";
+  if (slcNameHasFruit(item)) return "";
   /* Sets already list the chosen vegetable in opts.sayur, so only append the fruit. */
   if (item.hasSayur || item.category === "set") {
     if (lang === "en" || lang === "ms") {
