@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=99" />
+  <link rel="stylesheet" href="styles.css?v=100" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,17 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=99"></script>
+  <script src="config.js?v=100"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=99"></script>
-  <script src="ui.js?v=99"></script>
-  <script src="proofs.js?v=99"></script>
-  <script src="expenses.js?v=99"></script>
-  <script src="stock.js?v=99"></script>
+  <script src="data.js?v=100"></script>
+  <script src="ui.js?v=100"></script>
+  <script src="proofs.js?v=100"></script>
+  <script src="expenses.js?v=100"></script>
+  <script src="stock.js?v=100"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=99"></script>
-  <script src="receipt.js?v=99"></script>
-  <script src="address.js?v=99"></script>
+  <script src="delivery.js?v=100"></script>
+  <script src="receipt.js?v=100"></script>
+  <script src="address.js?v=100"></script>
   <script>
     let view = "dash";
     /* Deep link from a notification: owner.html?order=<order uuid> opens that order's detail after sign-in. */
@@ -1280,7 +1280,7 @@
       const iso = primaryDate(o);
       const when = [iso ? formatDateMy(iso) : "", slot ? slot.label : ""].filter(Boolean).join(", ");
       /* WhatsApp text is always BM. */
-      return I18N.ms.riderWaMsg.replace(/\{(\w+)\}/g, (_, k) => ({ receipt: o.receiptNo || "", when: when, cafe: CONFIG.cafeName || "Selera Lemuni Cafe", url: riderUrl(v.token), exp: v.expiresAt ? formatDateTimeMy(v.expiresAt) : "" })[k] || "");
+      return I18N.ms.riderWaMsg.replace(/\{(\w+)\}/g, (_, k) => ({ receipt: o.receiptNo || "", when: when, cafe: CONFIG.cafeName || "Selera Lemuni Cafe", url: riderUrl(v.token), exp: v.expiresAt ? riderExpiryLabel(v.expiresAt, "ms") : "" })[k] || "");
     }
     function riderEligible(o, shown) {
       const isDel = isDeliveryOnly() || o.type === "delivery";
@@ -1320,7 +1320,7 @@
       if (r) {
         if (shown === "done" || r.doneAt) h += '<div class="rider-line">' + icon("check", 14) + " " + escapeHtml(t("riderStateDone", { time: formatDateTimeMy(r.doneAt || r.podAt || "") })) + "</div>";
         else if (r.startedAt) h += '<div class="rider-line">' + icon("truck", 14) + " " + escapeHtml(t("riderStateOtw", { time: formatDateTimeMy(r.startedAt) })) + "</div>";
-        else h += '<div class="rider-line">' + icon("clock", 14) + " " + escapeHtml(t("riderStateSent", { time: formatDateTimeMy(r.expiresAt) })) + "</div>";
+        else h += '<div class="rider-line">' + icon("clock", 14) + " " + escapeHtml(t("riderStateSent", { time: riderExpiryLabel(r.expiresAt) })) + "</div>";
         if (r.podSaved) {
           if (r.podPath) h += '<img class="rider-pod" alt="POD" data-rider-pod="' + escapeHtml(r.podPath) + '" />';
           else if (r.podDeletedAt) h += '<div class="rider-line hint">' + escapeHtml(t("riderPodDeleted")) + "</div>";

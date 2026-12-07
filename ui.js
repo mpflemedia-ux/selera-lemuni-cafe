@@ -1673,6 +1673,24 @@ function slcErrText(err) {
   return t("errGeneric") + (m ? " (" + m.slice(0, 90) + ")" : "");
 }
 
+/* Rider link expiry for people: "Rabu, 09/12/2026 · 11.59 malam" / "Wednesday, 09/12/2026 · 11.59 pm".
+   expires_at is midnight MYT (00:00) -> shown as the day before, 11.59 pm. Any other time: the real time, 12-hour,
+   same words as cutoffTimeLabel (pagi <12, tengah hari <14, petang <19, malam). Display only; the stored value is unchanged.
+   lang "ms" is always BM (WhatsApp text); "en" follows formatDateMy (the page language). */
+function riderExpiryLabel(iso, lang) {
+  if (!iso) return "";
+  const ms = new Date(iso).getTime();
+  if (!isFinite(ms)) return "";
+  lang = lang || ((typeof getLang === "function") ? getLang() : "ms");
+  let p = klParts(new Date(ms));
+  if (p.hour === 0 && p.minute === 0) p = klParts(new Date(ms - 60000));
+  const dIso = p.year + "-" + pad2(p.month) + "-" + pad2(p.day);
+  const dateTxt = lang === "en" ? formatDateMy(dIso) : waDayDateMs(dIso);
+  const h = p.hour, h12 = (h % 12) || 12, mm = pad2(p.minute);
+  const word = lang === "en" ? (h < 12 ? "am" : "pm") : (h < 12 ? "pagi" : (h < 14 ? "tengah hari" : (h < 19 ? "petang" : "malam")));
+  return dateTxt + " · " + h12 + "." + mm + " " + word;
+}
+
 function showAppToast(msg, ms) {
   let el = document.getElementById("slcToast");
   if (!el) {
