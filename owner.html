@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=94" />
+  <link rel="stylesheet" href="styles.css?v=95" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,17 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=94"></script>
+  <script src="config.js?v=95"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=94"></script>
-  <script src="ui.js?v=94"></script>
-  <script src="proofs.js?v=94"></script>
-  <script src="expenses.js?v=94"></script>
-  <script src="stock.js?v=94"></script>
+  <script src="data.js?v=95"></script>
+  <script src="ui.js?v=95"></script>
+  <script src="proofs.js?v=95"></script>
+  <script src="expenses.js?v=95"></script>
+  <script src="stock.js?v=95"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=94"></script>
-  <script src="receipt.js?v=94"></script>
-  <script src="address.js?v=94"></script>
+  <script src="delivery.js?v=95"></script>
+  <script src="receipt.js?v=95"></script>
+  <script src="address.js?v=95"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -890,14 +890,13 @@
     function manualItemsHtml() {
       const list = manualMenuItems();
       if (!list.length) return '<p class="hint">' + escapeHtml(t("manualNoItems")) + "</p>";
-      const cats = (S().categories || []).filter((c) => c.id !== "semua");
       const byCat = {};
-      list.forEach((m) => { (byCat[m.category] = byCat[m.category] || []).push(m); });
+      list.forEach((m) => { const k = String(m.category == null ? "" : m.category); (byCat[k] = byCat[k] || []).push(m); });
       let html = '<div class="mi-list" id="miList">';
-      cats.forEach((cat) => {
-        const items = byCat[cat.id] || [];
+      menuCategoryOrder(list).forEach((cat) => {
+        const items = byCat[cat] || [];
         if (!items.length) return;
-        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat.id)) + "</div>";
+        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
         items.forEach((m) => {
           const hasOpts = m.hasNB || m.hasCook || m.hasSayur || hasAddons(m);
           const dispName = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
@@ -1507,12 +1506,13 @@
     function renderMenuPage() {
       const menu = S().menu;
       const byCat = {};
-      menu.forEach((m) => { (byCat[m.category] = byCat[m.category] || []).push(m); });
+      menu.forEach((m) => { const k = String(m.category == null ? "" : m.category); (byCat[k] = byCat[k] || []).push(m); });
       let html = '<div class="list-head"><h2>' + t("menuPrices") + '</h2><button type="button" class="btn-primary" id="addMenuBtn">' + icon("plus", 16) + " " + t("addMenu") + "</button></div>" +
         '<p class="hint" style="padding:0 16px 8px">' + t("menuHint") + "</p>";
-      Object.keys(byCat).forEach((cat) => {
-        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
+      menuCategoryOrder(menu).forEach((cat) => {
         const rows = byCat[cat];
+        if (!rows || !rows.length) return;
+        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
         html += rows.map((m, ix) =>
           '<div class="mh-item"><button type="button" class="mh-row" data-edit-menu="' + m.id + '">' +
           '<span class="icon-tile sm tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 20) + "</span>" +
