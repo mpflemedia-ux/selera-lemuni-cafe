@@ -288,6 +288,11 @@ const I18N = {
     feeRm: "Caj hantar (RM)",
     generateReceipt: "Jana resit",
     printDo: "Print DO",
+    printSmall: "Cetak resit kecil",
+    printAllDo: "Cetak semua DO",
+    printAllSmall: "Cetak semua resit kecil",
+    printNow: "Cetak",
+    printNothing: "Tiada order untuk dicetak pada tarikh ini.",
     deliveryOrderTitle: "DELIVERY ORDER",
     doNoLabel: "No. DO:",
     doDeliverDate: "Tarikh hantar",
@@ -839,6 +844,11 @@ const I18N = {
     feeRm: "Delivery fee (RM)",
     generateReceipt: "Generate receipt",
     printDo: "Print DO",
+    printSmall: "Print small receipt",
+    printAllDo: "Print all DOs",
+    printAllSmall: "Print all small receipts",
+    printNow: "Print",
+    printNothing: "No orders to print for this date.",
     deliveryOrderTitle: "DELIVERY ORDER",
     doNoLabel: "DO no.:",
     doDeliverDate: "Delivery date",
@@ -1648,7 +1658,6 @@ function receiptBrandLine() {
 function applyPrintPage(kind) {
   const isDo = kind === "do";
   document.documentElement.classList.toggle("print-do", isDo);
-  document.documentElement.classList.remove("receipt-kecil");
   let el = document.getElementById("receiptPrintPage");
   if (!isDo) {
     if (el) el.textContent = "";
@@ -1727,8 +1736,10 @@ async function shareReceiptFile(order, paper, size) {
   return sharePaperFile(order, paper, size === "do" ? "do" : "a4");
 }
 
-function receiptPaperHtml(order) {
-  if (!order) return '<p class="hint">' + (typeof t === "function" ? t("orderNotFound") : "Pesanan tidak dijumpai.") + "</p>";
+/* Numbers and text shared by the A4 receipt and the small (88x126mm) receipt,
+   so both always show the same lines, fee, total and paid status. */
+function receiptModel(order) {
+  const tt = (k, d) => (typeof t === "function" ? t(k) : d);
   const s = (typeof S === "function" ? S() : (typeof CONFIG !== "undefined" ? CONFIG : {})) || {};
   const food = (typeof foodTotal === "function") ? foodTotal(order) : 0;
   const fee = (typeof lalamoveTotal === "function") ? lalamoveTotal(order) : 0;
@@ -1737,7 +1748,7 @@ function receiptPaperHtml(order) {
   const dayDate = dates.length
     ? receiptDayDate(dates[0]) + (dates.length > 1 ? " – " + receiptDayDate(dates[dates.length - 1]) : "")
     : (typeof todayISO === "function" ? receiptDayDate(todayISO()) : "");
-  const foodLines = (order.mode === "package")
+  const lines = (order.mode === "package")
     ? (order.days || []).map((d) => ({ menu: packageDayLabel(d), sub: "", qty: 1, unit: s.packagePrice, total: s.packagePrice }))
     : (order.items || []).map((l) => {
         const extra = (typeof itemOptsAndNoteText === "function")
@@ -1747,50 +1758,100 @@ function receiptPaperHtml(order) {
         const tot = typeof lineTotal === "function" ? lineTotal(l) : (Number(unit) || 0) * (Number(l.qty) || 1);
         return { menu: (typeof itemDisplayName === "function" ? itemDisplayName(l) : (l.name || "")), sub: extra, qty: l.qty, unit: unit, total: tot };
       });
-  const rows = foodLines.map((l) =>
-    "<tr><td>" + escapeHtml(String(l.menu)) + (l.sub ? '<div class="r-opt">' + escapeHtml(l.sub) + "</div>" : "") +
+  const paid = typeof paidStatus === "function" ? paidStatus(order) : !!order.paid;
+  const isDel = (typeof isDeliveryOnly === "function" && isDeliveryOnly()) || order.type === "delivery";
+  let address = "", room = "";
+  if (order.address || order.room) {
+    const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+    const r = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+    address = split.address || "";
+    if (r) room = (typeof formatRoomLabel === "function") ? formatRoomLabel(r) : ("Bilik: " + r);
+  }
+  return {
+    s: s, food: food, fee: fee, total: total, dayDate: dayDate, lines: lines, paid: paid,
+    showFee: !!(isDel && (fee > 0 || (order.distanceKm != null && order.distanceKm !== ""))),
+    feeLabel: typeof deliveryChargeLabel === "function" ? deliveryChargeLabel(order) : "Caj hantar",
+    statusLabel: tt("receiptStatus", "Status") + ": " + (paid ? tt("receiptPaid", "Dibayar") : tt("receiptUnpaid", "Belum bayar")),
+    brand: receiptBrandLine(),
+    thanks: tt("receiptThanks", "THANK YOU FOR YOUR LOVE AND SUPPORT!"),
+    signoff: tt("receiptSignoff", "~Kak Nur"),
+    name: order.name || "", phone: order.phone || "", address: address, room: room,
+    receiptNo: order.receiptNo || "—"
+  };
+}
+const RECEIPT_HEART_SVG = '<svg class="r-heart" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12.1 21.35l-1.1-1.01C5.14 15.24 2 12.39 2 8.9 2 6.1 4.24 4 7.05 4c1.74 0 3.41.81 4.45 2.09C12.54 4.81 14.21 4 15.95 4 18.76 4 21 6.1 21 8.9c0 3.49-3.14 6.34-8.9 11.44l-1 1.01z"/></svg>';
+function receiptTotalsHtml(m) {
+  const tt = (k, d) => (typeof t === "function" ? t(k) : d);
+  let totals = '<div class="r-tot-row"><span>' + escapeHtml(tt("receiptSubtotal", "Subtotal")) + "</span><span>" + money(m.food) + "</span></div>";
+  if (m.showFee) totals += '<div class="r-tot-row"><span>' + escapeHtml(m.feeLabel) + "</span><span>" + money(m.fee) + "</span></div>";
+  totals += '<div class="r-tot-row grand"><span>' + escapeHtml(tt("receiptTotal", "Jumlah")) + "</span><span>" + money(m.total) + "</span></div>";
+  return totals;
+}
+function receiptRowsHtml(m, optCls) {
+  return m.lines.map((l) =>
+    "<tr><td>" + escapeHtml(String(l.menu)) + (l.sub ? '<div class="' + optCls + '">' + escapeHtml(l.sub) + "</div>" : "") +
     '</td><td class="num">' + escapeHtml(String(l.qty)) +
     '</td><td class="num">' + money(l.unit) + '</td><td class="num">' + money(l.total) + "</td></tr>"
   ).join("");
-  const paid = typeof paidStatus === "function" ? paidStatus(order) : !!order.paid;
-  const statusLabel = (typeof t === "function" ? t("receiptStatus") : "Status") + ": " +
-    (paid ? (typeof t === "function" ? t("receiptPaid") : "Dibayar") : (typeof t === "function" ? t("receiptUnpaid") : "Belum bayar"));
-  const brand = receiptBrandLine();
-  const thanks = typeof t === "function" ? t("receiptThanks") : "THANK YOU FOR YOUR LOVE AND SUPPORT!";
-  const signoff = typeof t === "function" ? t("receiptSignoff") : "~Kak Nur";
-  const isDel = (typeof isDeliveryOnly === "function" && isDeliveryOnly()) || order.type === "delivery";
-  let billed = escapeHtml(order.name || "");
-  if (order.address || order.room) {
-    const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
-    const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
-    if (split.address) billed += "<br>" + escapeHtml(split.address);
-    if (room) billed += "<br>" + escapeHtml((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : ("Bilik: " + room));
-  }
-  if (order.phone) billed += "<br>" + escapeHtml(order.phone);
-  let totals = '<div class="r-tot-row"><span>' + escapeHtml(typeof t === "function" ? t("receiptSubtotal") : "Subtotal") + "</span><span>" + money(food) + "</span></div>";
-  if (isDel && (fee > 0 || (order.distanceKm != null && order.distanceKm !== ""))) {
-    const feeLbl = typeof deliveryChargeLabel === "function" ? deliveryChargeLabel(order) : "Caj hantar";
-    totals += '<div class="r-tot-row"><span>' + escapeHtml(feeLbl) + "</span><span>" + money(fee) + "</span></div>";
-  }
-  totals += '<div class="r-tot-row grand"><span>' + escapeHtml(typeof t === "function" ? t("receiptTotal") : "Jumlah") + "</span><span>" + money(total) + "</span></div>";
+}
+function receiptThanksHtml(m) {
+  return '<p class="r-thanks">' +
+    '<span class="r-thanks-line">' + escapeHtml(m.thanks) + "</span>" + RECEIPT_HEART_SVG +
+    '<span class="r-sign">' + escapeHtml(m.signoff) + "</span></p>";
+}
+
+function receiptPaperHtml(order) {
+  if (!order) return '<p class="hint">' + (typeof t === "function" ? t("orderNotFound") : "Pesanan tidak dijumpai.") + "</p>";
+  const m = receiptModel(order);
+  const s = m.s;
+  const rows = receiptRowsHtml(m, "r-opt");
+  let billed = escapeHtml(m.name);
+  if (m.address) billed += "<br>" + escapeHtml(m.address);
+  if (m.room) billed += "<br>" + escapeHtml(m.room);
+  if (m.phone) billed += "<br>" + escapeHtml(m.phone);
   return '<div class="receipt-paper" id="receiptPaper">' +
     '<header class="r-head">' +
       '<img class="r-logo" src="' + escapeHtml(s.logo || "logo.png") + '" alt="' + escapeHtml(s.cafeName || "Selera Lemuni Cafe") + '" />' +
-      (brand ? '<p class="r-reg">' + escapeHtml(brand) + "</p>" : "") +
+      (m.brand ? '<p class="r-reg">' + escapeHtml(m.brand) + "</p>" : "") +
       '<h1 class="r-title">' + escapeHtml(typeof t === "function" ? t("receiptTitle") : "Receipt") + "</h1>" +
     "</header>" +
     '<div class="receipt-grid"><div><h4>' + escapeHtml(typeof t === "function" ? t("billedTo") : "Billed to") + "</h4><p>" + billed + "</p></div>" +
-    '<div class="r-meta"><h4>' + escapeHtml(typeof t === "function" ? t("receiptNoLabel") : "RECEIPT NO:") + "</h4><p>" + escapeHtml(order.receiptNo || "—") + "</p>" +
-    "<h4>" + escapeHtml(typeof t === "function" ? t("dayDate") : "Day / Date") + "</h4><p>" + escapeHtml(dayDate) + "</p></div></div>" +
+    '<div class="r-meta"><h4>' + escapeHtml(typeof t === "function" ? t("receiptNoLabel") : "RECEIPT NO:") + "</h4><p>" + escapeHtml(m.receiptNo) + "</p>" +
+    "<h4>" + escapeHtml(typeof t === "function" ? t("dayDate") : "Day / Date") + "</h4><p>" + escapeHtml(m.dayDate) + "</p></div></div>" +
     '<table class="r-table"><thead><tr><th>' + escapeHtml(typeof t === "function" ? t("colMenu") : "Menu") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colQty") : "Qty") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colUnit") : "Unit") + '</th><th class="num">' + escapeHtml(typeof t === "function" ? t("colTotal") : "Total") + "</th></tr></thead><tbody>" +
     (rows || '<tr><td colspan="4">—</td></tr>') + "</tbody></table>" +
-    '<div class="r-end"><div class="r-totals">' + totals + "</div>" +
-    '<p class="r-status">' + escapeHtml(statusLabel) + "</p>" +
-    '<p class="r-thanks">' +
-      '<span class="r-thanks-line">' + escapeHtml(thanks) + "</span>" +
-      '<svg class="r-heart" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M12.1 21.35l-1.1-1.01C5.14 15.24 2 12.39 2 8.9 2 6.1 4.24 4 7.05 4c1.74 0 3.41.81 4.45 2.09C12.54 4.81 14.21 4 15.95 4 18.76 4 21 6.1 21 8.9c0 3.49-3.14 6.34-8.9 11.44l-1 1.01z"/></svg>' +
-      '<span class="r-sign">' + escapeHtml(signoff) + "</span>" +
-    "</p></div>" +
+    '<div class="r-end"><div class="r-totals">' + receiptTotalsHtml(m) + "</div>" +
+    '<p class="r-status">' + escapeHtml(m.statusLabel) + "</p>" +
+    receiptThanksHtml(m) + "</div>" +
+  "</div>";
+}
+
+/* Small receipt: same 88x126mm box and print path as the DO (applyPrintPage("do")),
+   in the receipt colours. Long receipts flow onto the next 4x6 page. */
+function receiptSmallHtml(order) {
+  if (!order) return '<p class="hint">' + (typeof t === "function" ? t("orderNotFound") : "Pesanan tidak dijumpai.") + "</p>";
+  const tt = (k, d) => (typeof t === "function" ? t(k) : d);
+  const m = receiptModel(order);
+  const s = m.s;
+  let to = '<p class="rk-name">' + escapeHtml(m.name) + "</p>";
+  if (m.phone) to += "<p>" + escapeHtml(m.phone) + "</p>";
+  if (m.address) to += "<p>" + escapeHtml(m.address) + "</p>";
+  if (m.room) to += "<p>" + escapeHtml(m.room) + "</p>";
+  const rows = receiptRowsHtml(m, "rk-opt");
+  return '<div class="do-paper rk-paper" data-oid="' + escapeHtml(String(order.id || "")) + '">' +
+    '<header class="rk-head">' +
+      '<img class="rk-logo" src="' + escapeHtml(s.logo || "logo.png") + '" alt="' + escapeHtml(s.cafeName || "Selera Lemuni Cafe") + '" />' +
+      '<div class="rk-head-txt"><h1 class="rk-title">' + escapeHtml(tt("receiptTitle", "Resit")) + "</h1>" +
+      (m.brand ? '<p class="rk-reg">' + escapeHtml(m.brand) + "</p>" : "") + "</div>" +
+    "</header>" +
+    '<div class="rk-meta"><div><h4>' + escapeHtml(tt("receiptNoLabel", "NO RESIT:")) + "</h4><p>" + escapeHtml(m.receiptNo) + "</p></div>" +
+    '<div class="rk-meta-right"><h4>' + escapeHtml(tt("dayDate", "Hari / Tarikh")) + "</h4><p>" + escapeHtml(m.dayDate) + "</p></div></div>" +
+    '<section class="rk-to"><h4>' + escapeHtml(tt("billedTo", "Kepada")) + "</h4>" + to + "</section>" +
+    '<table class="rk-table"><thead><tr><th>' + escapeHtml(tt("colMenu", "Item")) + '</th><th class="num">' + escapeHtml(tt("colQty", "Ktt")) + '</th><th class="num">' + escapeHtml(tt("colUnit", "Unit")) + '</th><th class="num">' + escapeHtml(tt("colTotal", "Jumlah")) + "</th></tr></thead><tbody>" +
+    (rows || '<tr><td colspan="4">—</td></tr>') + "</tbody></table>" +
+    '<div class="rk-end"><div class="r-totals rk-totals">' + receiptTotalsHtml(m) + "</div>" +
+    '<p class="rk-status">' + escapeHtml(m.statusLabel) + "</p>" +
+    receiptThanksHtml(m) + "</div>" +
   "</div>";
 }
 

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=93" />
+  <link rel="stylesheet" href="styles.css?v=94" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,17 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=93"></script>
+  <script src="config.js?v=94"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=93"></script>
-  <script src="ui.js?v=93"></script>
-  <script src="proofs.js?v=93"></script>
-  <script src="expenses.js?v=93"></script>
-  <script src="stock.js?v=93"></script>
+  <script src="data.js?v=94"></script>
+  <script src="ui.js?v=94"></script>
+  <script src="proofs.js?v=94"></script>
+  <script src="expenses.js?v=94"></script>
+  <script src="stock.js?v=94"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=93"></script>
-  <script src="receipt.js?v=93"></script>
-  <script src="address.js?v=93"></script>
+  <script src="delivery.js?v=94"></script>
+  <script src="receipt.js?v=94"></script>
+  <script src="address.js?v=94"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -1622,7 +1622,16 @@
         '<div class="list-head"><h2>' + t("cookList") + "</h2></div>" +
         '<div class="cook-head"><label for="cookDate">' + t("cookDate") + '</label><input class="field" id="cookDate" type="date" value="' + escapeHtml(cookDate) + '" />' +
         '<p class="hint">' + escapeHtml(formatDateMy(cookDate)) + " · " + escapeHtml(tn(res.orders, "cookOrdersOne", "cookOrdersMany")) + "</p>" +
-        '<p class="hint">' + t("cookHint") + "</p></div>" + body;
+        '<p class="hint">' + t("cookHint") + "</p>" +
+        '<div class="cook-print">' +
+          '<button type="button" class="btn-ghost" id="printAllDo"' + (res.orders ? "" : " disabled") + ">" + t("printAllDo") + "</button>" +
+          '<button type="button" class="btn-ghost" id="printAllSmall"' + (res.orders ? "" : " disabled") + ">" + t("printAllSmall") + "</button>" +
+        "</div>" +
+        (res.orders ? "" : '<p class="hint" id="printNothingHint">' + t("printNothing") + "</p>") +
+        "</div>" + body;
+      const openPack = (kind) => showView("do", { kind: kind, ids: printPackIds(cookDate), date: cookDate, back: "cook" });
+      document.getElementById("printAllDo").onclick = () => openPack("do");
+      document.getElementById("printAllSmall").onclick = () => openPack("rk");
       const inp = document.getElementById("cookDate");
       if (inp) inp.addEventListener("change", () => { if (/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) { cookDate = inp.value; renderCook(); } });
     }
@@ -1973,12 +1982,55 @@
       return lines;
     }
     function renderReceipt(id) {
-      ReceiptView.mount(document.getElementById("view-receipt"), DataAPI.getOrder(id), { onBack: () => showView("receipts") });
+      ReceiptView.mount(document.getElementById("view-receipt"), DataAPI.getOrder(id), {
+        onBack: () => showView("receipts"),
+        onSmall: (o) => showView("do", { kind: "rk", ids: [o.id], back: "receipt", backId: o.id })
+      });
+    }
+
+    /* Print pack in view "do": one or many small receipts (kind "rk") or DOs (kind "do"),
+       one 88x126mm box per order, each order starting a new 4x6 page. Same print path as the DO. */
+    function printPackIds(iso) {
+      return cookOrdersFor(iso, DataAPI.listOrders())
+        .slice()
+        .sort((a, b) => String(a.receiptNo || "").localeCompare(String(b.receiptNo || ""), undefined, { numeric: true }) || String(a.id).localeCompare(String(b.id)))
+        .map((o) => o.id);
+    }
+    function renderPrintPack(pk) {
+      const el = document.getElementById("view-do");
+      el.setAttribute("data-back", pk.back || "");
+      el.setAttribute("data-back-id", pk.backId || "");
+      el.removeAttribute("data-oid");
+      if (typeof applyPrintPage === "function") applyPrintPage("do");
+      const orders = (pk.ids || []).map((id) => DataAPI.getOrder(id)).filter(Boolean);
+      const isRk = pk.kind === "rk";
+      document.getElementById("pageTitle").textContent = t(isRk ? "printSmall" : "printDo");
+      const info = (pk.date ? formatDateMy(pk.date) + " · " : "") + tn(orders.length, "cookOrdersOne", "cookOrdersMany");
+      const papers = orders.map((o) => isRk ? receiptSmallHtml(o) : deliveryOrderHtml(o).replace(' id="doPaper"', "")).join("");
+      el.innerHTML = '<div class="no-print r-toolbar">' +
+        '<button type="button" class="btn-ghost" id="backPack">← ' + t("back") + "</button>" +
+        '<button type="button" class="btn-dark" id="printPack"' + (orders.length ? "" : " disabled") + ">" + t("printNow") + "</button>" +
+        '<span class="pp-info">' + escapeHtml(info) + "</span></div>" +
+        '<div class="pp-pack" data-kind="' + (isRk ? "rk" : "do") + '">' +
+        (papers || '<p class="hint" style="padding:0 16px">' + t("printNothing") + "</p>") + "</div>";
+      document.getElementById("backPack").onclick = () => printPackBack();
+      document.getElementById("printPack").onclick = () => {
+        if (typeof applyPrintPage === "function") applyPrintPage("do");
+        window.print();
+      };
+    }
+    function printPackBack() {
+      const el = document.getElementById("view-do");
+      const back = el.getAttribute("data-back"), id = el.getAttribute("data-back-id");
+      if (back === "receipt" && id) showView("receipt", id);
+      else showView("cook");
     }
 
     function renderDo(id) {
+      if (id && typeof id === "object") { renderPrintPack(id); return; }
       const order = DataAPI.getOrder(id);
       const el = document.getElementById("view-do");
+      el.removeAttribute("data-back");
       if (!order) { el.innerHTML = '<p class="hint">' + t("orderNotFound") + "</p>"; return; }
       if (typeof applyPrintPage === "function") applyPrintPage("do");
       const no = (typeof deliveryOrderNo === "function") ? deliveryOrderNo(order) : ("DO-" + (order.receiptNo || order.id || ""));
@@ -2020,6 +2072,7 @@
       closeTop: function () {
         if (slcCloseTopOverlay()) return true;
         if (view === "receipt") { showView("receipts"); return true; }
+        if (view === "do" && document.getElementById("view-do").getAttribute("data-back")) { printPackBack(); return true; }
         if (view === "do") {
           const oid = (document.getElementById("doPaper") && document.getElementById("view-do").getAttribute("data-oid")) || openOrderId;
           showView("orders");
