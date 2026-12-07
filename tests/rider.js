@@ -74,7 +74,8 @@ const OWNER_ORDERS = [
   ORD(U('106'), 'done', { paid: true, rider: { linkId: 'L6', expiresAt: '2026-12-09T16:00:00Z', startedAt: '2026-12-08T03:00:00Z', doneAt: '2026-12-08T04:00:00Z',
     podSaved: true, podPath: null, podDeletedAt: '2026-12-11T04:17:00Z', podAt: '2026-12-08T04:00:00Z', podDistM: 41, podAccM: 9 } }),
   ORD(U('107'), 'done', { paid: true }),                                                // done without POD (after launch)
-  ORD(U('108'), 'done', { paid: true, date: '2026-11-20' })                             // before launch: not in the filter
+  ORD(U('108'), 'done', { paid: true, date: '2026-11-20' }),                            // before launch: not in the filter
+  ORD(U('109'), 'done', { paid: true, date: '2026-12-07' })                             // 07/12 done before go-live (v99): not in the filter
 ];
 
 async function ownerPage(b, lang, w, q) {
@@ -244,7 +245,7 @@ async function ownerPage(b, lang, w, q) {
     chk(new RegExp(L('Link dihantar', 'Link sent')).test(list.c3), 'list badge "Link dihantar"', list.c3);
     chk(new RegExp(L('Masalah rider', 'Rider issue')).test(list.c4), 'list badge rider issue', list.c4);
     chk(/POD ✓/.test(list.c5), 'list badge "POD ✓"', list.c5);
-    chk(list.chip === L('Selesai tanpa POD', 'Done without POD') + ' · 1', 'filter chip counts 1 (pre-launch order excluded)', list.chip);
+    chk(list.chip === L('Selesai tanpa POD', 'Done without POD') + ' · 1', 'filter chip counts 1 (orders before 08/12 excluded)', list.chip);
     await pg.click('[data-orders-filter="nopod"]');
     await sleep(150);
     const fl = await pg.evaluate(() => [...document.querySelectorAll('#view-orders [data-open]')].map((e) => e.getAttribute('data-open')));
