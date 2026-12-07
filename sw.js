@@ -6,6 +6,7 @@ const CACHE_NAME = "slc-v" + CACHE_VERSION;
 const PRECACHE = [
   "./index.html",
   "./track.html",
+  "./rider.html",
   "./owner.html",
   "./offline.html",
   "./styles.css?v=97",
