@@ -556,6 +556,7 @@
         { id: "lauk", name: t("laukSahaja") },
         { id: "tambahan", name: t("tambahan") }
       ];
+      if (activeMenu().some((m) => m.category === "frozen")) cats.splice(1, 0, { id: "frozen", name: categoryLabel("frozen") });
       if (isPackageEnabled()) cats.push({ id: "package", name: t("package") });
       if (state.category === "package" && !isPackageEnabled()) state.category = "semua";
       document.getElementById("catRow").innerHTML = cats.map((c) => {
@@ -598,12 +599,17 @@
       const groupSemua = state.category === "semua";
       if (groupSemua) {
         let html = "";
-        const mainItems = items.filter((m) => m.category !== "lauk" && m.category !== "tambahan");
+        const mainItems = items.filter((m) => m.category !== "lauk" && m.category !== "tambahan" && m.category !== "frozen");
         if (mainItems.length) html += mainItems.map(cardHtml).join("");
         const lauk = items.filter((m) => m.category === "lauk");
         if (lauk.length) {
           html += '<div class="group-h">' + escapeHtml(categoryLabel("lauk")) + "</div>";
           html += lauk.map(cardHtml).join("");
+        }
+        const frozen = items.filter((m) => m.category === "frozen");
+        if (frozen.length) {
+          html += '<div class="group-h">' + escapeHtml(categoryLabel("frozen")) + "</div>";
+          html += frozen.map(cardHtml).join("");
         }
         const tambahan = items.filter((m) => m.category === "tambahan");
         if (tambahan.length) {
@@ -672,7 +678,7 @@
       const s = S();
       const cook = cookOptionsFor(item);
       document.getElementById("optTitle").textContent = (typeof itemDisplayName === "function") ? itemDisplayName(item) : item.name;
-      const optDesc = (item.desc || "").trim();
+      const optDesc = (typeof itemDisplayDesc === "function" ? itemDisplayDesc(item) : (item.desc || "")).trim();
       let html = '<p class="hint">' + (optDesc ? escapeHtml(optDesc) + " · " : "") + money(item.price) + "</p>";
       if (item.hasNB) {
         html += "<label>" + optionGroupLabel("nb") + "</label><div class='chips' id='optNB'>" +
@@ -686,6 +692,7 @@
         html += "<label>" + optionGroupLabel("sayur") + "</label><div class='chips' id='optSayur'>" +
           s.options.sayur.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + k + '">' + k + "</button>").join("") + "</div>";
       }
+      html += addonChipsHtml(item);
       html += "<label>" + t("note") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
       html += '<button type="button" class="btn-primary" id="confirmAdd" style="width:100%;margin-top:12px">' + t("add") + "</button>";
       document.getElementById("optBody").innerHTML = html;
@@ -696,7 +703,7 @@
       const key = JSON.stringify(opts || {});
       const ex = state.cart.find((l) => String(l.id) === String(item.id) && JSON.stringify(l.opts || {}) === key && (l.note || "") === (note || ""));
       if (ex) ex.qty += 1;
-      else state.cart.push({ id: item.id, code: item.code || (typeof slcMenuCode === "function" ? slcMenuCode(item) : ""), name: item.name, price: item.price, qty: 1, opts: opts || {}, note: note || "" });
+      else state.cart.push({ id: item.id, code: item.code || (typeof slcMenuCode === "function" ? slcMenuCode(item) : ""), name: item.name, price: lineUnitPrice(item, opts), qty: 1, opts: opts || {}, note: note || "" });
       persistCart();
       renderMenu(); renderEstimate();
     }
@@ -871,7 +878,7 @@
       if (!item) return;
       if (btn.getAttribute("data-act") === "dec") { decItem(id); return; }
       if (!document.getElementById("orderDate").value) { alert(t("pickDateFirst")); return; }
-      if (item.hasNB || item.hasCook || item.hasSayur) openOptions(item);
+      if (item.hasNB || item.hasCook || item.hasSayur || hasAddons(item)) openOptions(item);
       else addLine(item, {}, "");
     });
     document.getElementById("optBody").addEventListener("click", (e) => {
@@ -887,6 +894,7 @@
         if (item.hasNB) opts.nb = pick("optNB") || S().options.nb.defaults;
         if (item.hasCook) opts.cook = pick("optCook") || (cookOptionsFor(item) || {}).defaults;
         if (item.hasSayur) opts.sayur = pick("optSayur") || S().options.sayur.defaults;
+        if (hasAddons(item)) opts.addons = pickedAddons();
         addLine(item, opts, (document.getElementById("optNote") || {}).value || "");
         closeUiSheets();
       }

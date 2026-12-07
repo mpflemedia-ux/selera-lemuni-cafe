@@ -372,8 +372,39 @@ function includedSides(item, lang) {
   return "";
 }
 
+/* Paid add-ons per menu item (e.g. Ketupat "Siap kukus" +RM 5). The server re-prices from its own menu. */
+function itemAddons(item) {
+  const a = item && Array.isArray(item.addons) ? item.addons : [];
+  return a.filter((x) => x && typeof x === "object" && String(x.key || "").trim() && isFinite(Number(x.price)) && Number(x.price) >= 0);
+}
+function hasAddons(item) { return itemAddons(item).length > 0; }
+function selectedAddons(opts, item) {
+  const keys = opts && typeof opts === "object" && Array.isArray(opts.addons) ? opts.addons : [];
+  const list = itemAddons(item);
+  return keys.map((k) => list.find((x) => String(x.key) === String(k))).filter(Boolean);
+}
+function addonLabel(a, lang) {
+  const L = lang || (typeof getLang === "function" ? getLang() : "ms");
+  return (L === "en" && a.nameEn) ? a.nameEn : (a.name || a.key);
+}
+/* Unit price = item price + selected add-ons, rounded to sen. */
+function lineUnitPrice(item, opts) {
+  const base = Number(item && item.price) || 0;
+  const add = selectedAddons(opts, item).reduce((s, a) => s + Number(a.price), 0);
+  return Math.round((base + add) * 100) / 100;
+}
+function addonText(opts, item, lang) {
+  if (!hasAddons(item)) return "";
+  const sel = selectedAddons(opts, item);
+  if (sel.length) return sel.map((a) => addonLabel(a, lang)).join(", ");
+  if (item.category !== "frozen") return "";
+  const L = lang || (typeof getLang === "function" ? getLang() : "ms");
+  const dict = (typeof I18N !== "undefined" && I18N[L]) ? I18N[L] : null;
+  return (dict && dict.addonBaseFrozen) || "Frozen";
+}
+
 function optsText(opts, item, lang) {
-  if (!opts) return item ? includedSides(item, lang) : "";
+  if (!opts) return item ? [addonText(null, item, lang), includedSides(item, lang)].filter(Boolean).join(", ") : "";
   if (typeof opts === "string") {
     const base = opts.trim();
     const extra = item ? includedSides(item, lang) : "";
@@ -382,6 +413,8 @@ function optsText(opts, item, lang) {
     return base;
   }
   const parts = [opts.nb, opts.cook, opts.sayur].filter(Boolean);
+  const ad = item ? addonText(opts, item, lang) : "";
+  if (ad) parts.push(ad);
   const extra = item ? includedSides(item, lang) : "";
   if (extra) parts.push(extra);
   return parts.join(", ");
@@ -436,7 +469,7 @@ function itemSubHtml(line) {
 
 function lineTotal(line) {
   const item = menuById(line.id);
-  const price = line.price != null ? line.price : (item ? item.price : 0);
+  const price = line.price != null ? line.price : (item ? lineUnitPrice(item, line.opts) : 0);
   return price * (line.qty || 0);
 }
 
