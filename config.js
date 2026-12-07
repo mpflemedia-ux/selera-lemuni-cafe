@@ -194,8 +194,8 @@ const STATUSES = [
 ];
 
 const STATUS_FLOW = {
-  delivery: ["awaiting_quote", "awaiting_payment", "payment_confirmed", "ready", "rider_collect", "on_the_way", "done"],
-  pickup: ["awaiting_quote", "awaiting_payment", "payment_confirmed", "ready", "done"]
+  delivery: ["awaiting_quote", "awaiting_payment", "payment_confirmed", "on_the_way", "done"],
+  pickup: ["awaiting_quote", "awaiting_payment", "payment_confirmed", "done"]
 };
 
 /* awaiting_quote (start: delivery fee not quoted yet) and cancelled (terminal)
@@ -214,7 +214,10 @@ const STATUS_ALIAS = {
   proof_submitted: "awaiting_payment",
   in_calendar: "payment_confirmed",
   cooking: "payment_confirmed",
-  rider_booked: "ready"
+  /* v96: Siap / Rider Ambil retired (KN: one "on the way" update is enough). */
+  ready: "payment_confirmed",
+  rider_booked: "payment_confirmed",
+  rider_collect: "on_the_way"
 };
 
 function canonicalStatus(id) {
@@ -897,12 +900,6 @@ function customerWaTemplates(order, kind, extra) {
   if (kind === "proof_rejected") {
     const reason = extra.reason || order.proofRejectReason || "—";
     return "Salam, " + name + ".\n\nBukti bayaran" + (order.receiptNo ? " (" + order.receiptNo + ")" : "") + " tidak dapat disahkan.\nSebab: " + reason + ".\n\nSila muat naik semula bukti yang jelas melalui link ini:\n" + trackUrl(order) + "\n\nAtau hantar slip dalam WhatsApp ini.\n\nTerima kasih.\nKak Nur";
-  }
-  if (kind === "ready") {
-    if (isDeliveryOnly() || order.type === "delivery") {
-      return "Salam, " + name + ".\n\nMakanan dah siap. Rider Lalamove akan diatur sebentar lagi.\n\nTerima kasih.\nKak Nur";
-    }
-    return "Salam, " + name + ".\n\nMakanan dah siap dan boleh diambil" + (when ? " (" + when + ")" : "") + ".\n\nTerima kasih.\nKak Nur";
   }
   if (kind === "rider") {
     return "Salam, " + name + ".\n\nRider Lalamove sudah dalam perjalanan menghantar pesanan.\n\nTerima kasih.\nKak Nur";
