@@ -2,6 +2,9 @@
 // Usage: serve the repo root, then: node tests/owner-auth.js http://127.0.0.1:8765/
 // Supabase is fully mocked with page.route (no network, no credentials): the JWTs below are fake, built at runtime.
 // Not referenced by any app page and not in the service-worker PRECACHE.
+// v96 hardening: lockOwner() reloads the page on sign-out / dead session, so every page read retries across that
+// reload, each step has a time limit with a clear message, page + console errors are collected, and a crash in one
+// scenario is reported as a FAIL for that scenario instead of killing the whole run.
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:8765/';
 const shots = process.argv[3] || '';
@@ -54,9 +57,35 @@ async function mk(b, o) {
   const pg = await ctx.newPage();
   const errs = [];
   pg.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
+  pg.on('console', (m) => { if (m.type() === 'error' && !/supabase|Failed to load resource|ERR_FAILED|ERR_INTERNET_DISCONNECTED|net::/i.test(m.text())) errs.push('CONSOLE ' + m.text()); });
   return { ctx, pg, errs, net };
 }
-const st = (pg) => pg.evaluate(() => {
+// pg.evaluate that survives the app's own reload (lockOwner): retry while the old document is being replaced.
+const NAV_ERR = /Execution context was destroyed|navigation|Target closed|Cannot find context|frame was detached/i;
+async function ev(pg, fn, arg, label) {
+  let last;
+  for (let i = 0; i < 20; i++) {
+    try { return await pg.evaluate(fn, arg); } catch (e) {
+      last = e;
+      if (!NAV_ERR.test(e.message)) throw new Error((label || 'evaluate') + ': ' + e.message.split('\n')[0]);
+      await pg.waitForLoadState('load', { timeout: 5000 }).catch(() => {});
+      await sleep(150);
+    }
+  }
+  throw new Error((label || 'evaluate') + ': page kept reloading (' + last.message.split('\n')[0] + ')');
+}
+// Time limit per step with a readable message.
+async function step(label, ms, fn) {
+  let tm;
+  const guard = new Promise((_, rej) => { tm = setTimeout(() => rej(new Error('STEP TIMEOUT after ' + ms + 'ms: ' + label)), ms); });
+  try { return await Promise.race([fn(), guard]); } finally { clearTimeout(tm); }
+}
+// Run one scenario: any throw becomes one FAIL line naming the scenario; the context is always closed.
+async function scenario(label, ctx, fn) {
+  try { await step(label, 60000, fn); } catch (e) { chk(false, label + ' — crashed: ' + e.message); }
+  finally { await ctx.close().catch(() => {}); }
+}
+const st = (pg) => ev(pg, () => {
   const vis = (id) => { const e = document.getElementById(id); return !!(e && e.offsetParent !== null); };
   const toast = document.querySelector('.app-toast, #appToast, .toast');
   return {
@@ -66,11 +95,17 @@ const st = (pg) => pg.evaluate(() => {
     stored: !!localStorage.getItem('slc-owner-auth'),
     toast: toast ? toast.innerText.trim() : ''
   };
-});
+}, undefined, 'read screen state');
 const waitFor = async (pg, fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await pg.evaluate(fn).catch(() => false)) return Date.now() - t0; await sleep(100); } return -1; };
 const appUp = () => !document.getElementById('app').classList.contains('hidden');
 const authUp = () => { const e = document.getElementById('authForm'); return !!(e && e.offsetParent !== null); };
-const T = (pg, k) => pg.evaluate((key) => t(key), k);
+const T = (pg, k) => ev(pg, (key) => t(key), k, 'i18n ' + k);
+// Sign-out reloads the page: wait for the NEW document to show the email form (fallback: form shown at all).
+const markDoc = (pg) => ev(pg, () => { window.__oldDoc = 1; }, undefined, 'mark document');
+const waitAuthAfterReload = async (pg, ms) => {
+  const t = await waitFor(pg, () => !window.__oldDoc && document.readyState === 'complete' && (function () { const e = document.getElementById('authForm'); return !!(e && e.offsetParent !== null); })(), ms);
+  return t >= 0 ? t : waitFor(pg, authUp, 2000);
+};
 const toastHas = async (pg, txt, ms) => {
   const t0 = Date.now();
   while (Date.now() - t0 < (ms || 4000)) {
@@ -87,10 +122,11 @@ const toastHas = async (pg, txt, ms) => {
 
     // 1) no PIN leftovers (DOM, i18n, settings) + legacy keys cleaned + legacy sl-owner-ok does not unlock
     { const { ctx, pg, errs } = await mk(b, { lang, w, legacy: true });
+      await scenario(lang + ' ' + w + ' ' + '1 no PIN leftovers', ctx, async () => {
       await pg.goto(base + 'owner.html');
-      await waitFor(pg, authUp, 9000);
+      if (await waitFor(pg, authUp, 9000) < 0) throw new Error('sign-in form did not show within 9s');
       const s = await st(pg);
-      const r = await pg.evaluate(() => ({
+      const r = await ev(pg, () => ({
         ids: ['pinPad', 'pinDots', 'pinErr', 'authOffline', 'newPin', 'pinDefaultWarn'].filter((i) => document.getElementById(i)),
         keys: ['enterPin', 'pinHint', 'pinDefaultTitle', 'pinDefaultMsg', 'pinDefaultYes', 'pinDefaultWarn', 'pinNotDefault', 'pinTooShort', 'pinUpdated', 'changePin', 'wrongPin', 'offlineMode', 'offlinePinHint', 'secPin', 'fldNewPin']
           .filter((k) => (I18N.ms && k in I18N.ms) || (I18N.en && k in I18N.en)),
@@ -107,37 +143,40 @@ const toastHas = async (pg, txt, ms) => {
       chk(!s.app && s.auth, 'legacy sl-owner-ok without session -> sign-in, not the app');
       chk(!/\bPIN\b/i.test(s.lockText), 'lock screen text has no "PIN"');
       chk(errs.length === 0, '0 page errors', errs);
-      await ctx.close(); }
+      }); }
 
     // 2) stored valid session -> dashboard directly (sign-in never shown)
     { const { ctx, pg, errs } = await mk(b, { lang, w, stored: session(false) });
+      await scenario(lang + ' ' + w + ' ' + '2 stored session -> dashboard', ctx, async () => {
       await pg.addInitScript(() => { window.__authSeen = false; const loop = () => { const e = document.getElementById('authForm'); if (e && e.offsetParent !== null) window.__authSeen = true; requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
       await pg.goto(base + 'owner.html');
       const ms = await waitFor(pg, appUp, 9000);
-      const seen = await pg.evaluate(() => window.__authSeen);
+      const seen = await ev(pg, () => window.__authSeen);
       chk(ms >= 0 && !seen, 'stored session -> dashboard, sign-in never shown', { ms });
       // settings view: no PIN section
-      await pg.evaluate(() => showView('settings'));
-      const setTxt = await pg.evaluate(() => document.getElementById('view-settings').innerText);
+      await ev(pg, () => showView('settings'));
+      const setTxt = await ev(pg, () => document.getElementById('view-settings').innerText);
       chk(!/\bPIN\b/.test(setTxt) && !(await pg.$('#newPin')), 'settings: no PIN section');
-      await pg.evaluate(() => showView('dash'));
+      await ev(pg, () => showView('dash'));
       const lbl = await pg.getAttribute('#logout', 'aria-label');
       chk(lbl === (await T(pg, 'logout')), 'topbar logout aria-label i18n', lbl);
       if (shots) await pg.screenshot({ path: shots + 'auth-dash-' + lang + '-' + w + '.png' });
       chk(errs.length === 0, '0 page errors', errs);
-      await ctx.close(); }
+      }); }
 
     // 3) revoked session -> email form (no offline notice)
     { const { ctx, pg, errs } = await mk(b, { lang, w, stored: session(true), token: 'reject' });
+      await scenario(lang + ' ' + w + ' ' + '3 revoked session', ctx, async () => {
       await pg.goto(base + 'owner.html');
       const ms = await waitFor(pg, authUp, 9000);
       const s = await st(pg);
       chk(ms >= 0 && !s.app && !s.net && !s.stored, 'revoked -> email form, session removed, no offline notice', { ms, net: s.net });
       chk(errs.length === 0, '0 page errors', errs);
-      await ctx.close(); }
+      }); }
 
     // 4) offline, no session -> email form + offline notice + Try again (no PIN); back online -> notice hides
     { const { ctx, pg, errs, net } = await mk(b, { lang, w, offline: true });
+      await scenario(lang + ' ' + w + ' ' + '4 offline no session', ctx, async () => {
       await pg.goto(base + 'owner.html');
       await waitFor(pg, authUp, 10000);
       await waitFor(pg, () => { const e = document.getElementById('authNet'); return e && e.offsetParent !== null; }, 10000);
@@ -145,33 +184,35 @@ const toastHas = async (pg, txt, ms) => {
       const want = await T(pg, 'authNetOffline'), retry = await T(pg, 'authRetry');
       chk(s.auth && s.net && !s.app, 'offline no session -> email form + notice', s);
       chk(s.lockText.indexOf(want) >= 0 && s.lockText.indexOf(retry) >= 0 && !/\bPIN\b/i.test(s.lockText), 'notice + retry text (i18n), no PIN');
-      const rb = await pg.evaluate(() => { const r = document.getElementById('authRetry').getBoundingClientRect(); const box = document.getElementById('authNet').getBoundingClientRect(); return { h: r.height, w: r.width, bw: box.width }; });
+      const rb = await ev(pg, () => { const r = document.getElementById('authRetry').getBoundingClientRect(); const box = document.getElementById('authNet').getBoundingClientRect(); return { h: r.height, w: r.width, bw: box.width }; });
       chk(rb.h < 60 && rb.w >= rb.bw - 40, 'retry button one line, full width', rb);
       if (shots) await pg.screenshot({ path: shots + 'auth-offline-' + lang + '-' + w + '.png', fullPage: true });
-      const tryUnlock = await pg.evaluate(() => { unlock(); return !document.getElementById('app').classList.contains('hidden'); });
-      chk(!tryUnlock && (await pg.evaluate(() => !DataAPI.live())), 'local mode: unlock() without session stays locked');
+      const tryUnlock = await ev(pg, () => { unlock(); return !document.getElementById('app').classList.contains('hidden'); });
+      chk(!tryUnlock && (await ev(pg, () => !DataAPI.live())), 'local mode: unlock() without session stays locked');
       net.offline = false;
       await pg.click('#authRetry');
       const gone = await waitFor(pg, () => { const e = document.getElementById('authNet'); return !(e && e.offsetParent !== null); }, 9000);
       chk(gone >= 0, 'Try again online -> notice hidden', { gone });
       chk(errs.length === 0, '0 page errors', errs);
-      await ctx.close(); }
+      }); }
 
     // 5) in-app errors with a live session
     const inApp = async (label, token, err, expectKey, expectOut, viaReject) => {
       const { ctx, pg, errs, net } = await mk(b, { lang, w, stored: session(false) });
+      await scenario(lang + ' ' + w + ' 5 ' + label, ctx, async () => {
       await pg.goto(base + 'owner.html');
-      await waitFor(pg, appUp, 9000);
+      if (await waitFor(pg, appUp, 9000) < 0) throw new Error('app did not open within 9s');
       await sleep(400);
       net.tokenMode = token;
+      if (expectOut) await markDoc(pg);
       const before = net.token;
       const want = await T(pg, expectKey);
-      await pg.evaluate(({ e, rej }) => { if (rej) Promise.reject(e); else ownerActionError(e); }, { e: err, rej: !!viaReject });
+      await ev(pg, ({ e, rej }) => { if (rej) Promise.reject(e); else ownerActionError(e); }, { e: err, rej: !!viaReject });
       const seen = await toastHas(pg, want, 12000);
       await sleep(2600);
       const s = await st(pg);
       if (expectOut) {
-        const back = await waitFor(pg, authUp, 9000);
+        const back = await waitAuthAfterReload(pg, 9000);
         const s2 = await st(pg);
         chk(seen && back >= 0 && !s2.app && !s2.stored, label + ' -> toast "' + want + '" then email form', { seen, back });
         chk(net.logout.every((u) => /scope=local/.test(u)), label + ': signOut scope=local', net.logout);
@@ -181,7 +222,7 @@ const toastHas = async (pg, txt, ms) => {
       // supabase-js retries a 5xx refresh internally; the app itself starts a single refresh flight
       if (token !== '5xx') chk(net.token - before <= 1, label + ': at most one refresh', net.token - before);
       chk(errs.length === 0, label + ': 0 page errors', errs);
-      await ctx.close();
+      });
     };
     await inApp('42501 RLS', 'ok', { code: '42501', message: 'permission denied for function slc_owner_x' }, 'errPermission', false);
     await inApp('42501 via unhandledrejection', 'ok', { code: '42501', message: 'permission denied for table slc_orders' }, 'errPermission', false, true);
@@ -191,13 +232,14 @@ const toastHas = async (pg, txt, ms) => {
 
     // 6) single-flight + already_used re-read (unit level on DataAPI.verifySession)
     { const { ctx, pg, errs, net } = await mk(b, { lang, w, stored: session(false) });
+      await scenario(lang + ' ' + w + ' ' + '6 single-flight verifySession', ctx, async () => {
       await pg.goto(base + 'owner.html');
-      await waitFor(pg, appUp, 9000);
+      if (await waitFor(pg, appUp, 9000) < 0) throw new Error('app did not open within 9s');
       await sleep(400);
       const before = net.token;
-      const res = await pg.evaluate(() => Promise.all([DataAPI.verifySession(), DataAPI.verifySession(), DataAPI.verifySession()]));
+      const res = await ev(pg, () => Promise.all([DataAPI.verifySession(), DataAPI.verifySession(), DataAPI.verifySession()]));
       chk(net.token - before === 1 && res.every((x) => x === 'refreshed'), 'single-flight: 3 callers, 1 refresh', { calls: net.token - before, res });
-      const r = await pg.evaluate(async (good) => {
+      const r = await ev(pg, async (good) => {
         const a = DataAPI._sb.auth, rs = a.refreshSession, gs = a.getSession;
         const used = { name: 'AuthApiError', status: 400, code: 'refresh_token_already_used', message: 'Invalid Refresh Token: Already Used' };
         a.refreshSession = async () => ({ data: { session: null, user: null }, error: used });
@@ -217,26 +259,28 @@ const toastHas = async (pg, txt, ms) => {
       chk(r[2] === 'offline', 'network refresh error -> keep session', r[2]);
       chk(r[3] === 'dead', 'session_not_found -> dead', r[3]);
       chk(errs.length === 0, '0 page errors', errs);
-      await ctx.close(); }
+      }); }
 
     // 7) topbar logout: confirm first, then local sign-out -> email form
     { const { ctx, pg, errs, net } = await mk(b, { lang, w, stored: session(false) });
+      await scenario(lang + ' ' + w + ' ' + '7 topbar logout', ctx, async () => {
       await pg.goto(base + 'owner.html');
-      await waitFor(pg, appUp, 9000);
+      if (await waitFor(pg, appUp, 9000) < 0) throw new Error('app did not open within 9s');
       await pg.click('#logout');
-      const modal = await pg.evaluate(() => document.getElementById('confirmModal').classList.contains('open'));
-      const stillApp = await pg.evaluate(() => !document.getElementById('app').classList.contains('hidden'));
+      const modal = await ev(pg, () => document.getElementById('confirmModal').classList.contains('open'));
+      const stillApp = await ev(pg, () => !document.getElementById('app').classList.contains('hidden'));
       chk(modal && stillApp, 'topbar logout asks to confirm first');
       await pg.click('#confirmNo');
-      chk(await pg.evaluate(() => !document.getElementById('app').classList.contains('hidden')), 'cancel keeps the owner in');
+      chk(await ev(pg, () => !document.getElementById('app').classList.contains('hidden')), 'cancel keeps the owner in');
+      await markDoc(pg);
       await pg.click('#logout'); await pg.click('#confirmYes');
-      const back = await waitFor(pg, authUp, 9000);
+      const back = await waitAuthAfterReload(pg, 9000);
       const s = await st(pg);
       chk(back >= 0 && !s.stored && net.logout.length === 1 && /scope=local/.test(net.logout[0]), 'confirm -> signOut scope=local -> email form', net.logout);
       chk(errs.length === 0, '0 page errors', errs);
-      await ctx.close(); }
+      }); }
   }
   await b.close();
   console.log(fails ? 'RESULT: ' + fails + ' FAIL' : 'RESULT: ALL PASS');
   process.exit(fails ? 1 : 0);
-})();
+})().catch((e) => { console.error('  FAIL run crashed: ' + e.message); process.exit(1); });
