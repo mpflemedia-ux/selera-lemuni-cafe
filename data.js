@@ -306,7 +306,7 @@ const DataAPI = {
     } catch (e) { return null; }
   },
 
-  /* Copy quickFees, menu and options from the live payload into the local cache, so a phone left open
+  /* Copy quickFees, menu, options and categories from the live payload into the local cache, so a phone left open
      never keeps (and later writes back) an old menu order / protein / cookGroup / options. Returns true if changed. */
   refreshSettingsCache: async function (remote) {
     const p = remote || await DataAPI._remoteSettings();
@@ -314,11 +314,12 @@ const DataAPI = {
     try {
       const raw = localStorage.getItem(CONFIG.storage.settings);
       const cur = raw ? JSON.parse(raw) : {};
-      const before = JSON.stringify([cur.quickFees, cur.menu, cur.options]);
+      const before = JSON.stringify([cur.quickFees, cur.menu, cur.options, cur.categories]);
       if (Array.isArray(p.quickFees)) cur.quickFees = p.quickFees;
       if (Array.isArray(p.menu) && p.menu.length) cur.menu = p.menu;
       if (p.options && typeof p.options === "object") cur.options = p.options;
-      const changed = JSON.stringify([cur.quickFees, cur.menu, cur.options]) !== before;
+      if (Array.isArray(p.categories) && p.categories.length) cur.categories = p.categories;
+      const changed = JSON.stringify([cur.quickFees, cur.menu, cur.options, cur.categories]) !== before;
       if (changed) localStorage.setItem(CONFIG.storage.settings, JSON.stringify(cur));
       return changed;
     } catch (e) { return false; }
@@ -554,7 +555,7 @@ const DataAPI = {
 
   syncSettings: async function (partial) {
     if (!DataAPI.live() || !DataAPI.getSession()) return;
-    /* Last-write-wins guard: menu / options come from the cache only when this save edits them;
+    /* Last-write-wins guard: menu / options / categories come from the cache only when this save edits them;
        otherwise keep what the database has now (another phone or a DB fix may have changed it). */
     const part = partial || {};
     const has = (k) => Object.prototype.hasOwnProperty.call(part, k);
@@ -562,6 +563,7 @@ const DataAPI = {
     if (remote) {
       const keep = {};
       if (!has("menu") && Array.isArray(remote.menu) && remote.menu.length) keep.menu = remote.menu;
+      if (!has("categories") && Array.isArray(remote.categories) && remote.categories.length) keep.categories = remote.categories;
       if (remote.options && typeof remote.options === "object") {
         keep.options = has("options") ? Object.assign({}, remote.options, part.options || {}) : remote.options;
       }

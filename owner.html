@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=92" />
+  <link rel="stylesheet" href="styles.css?v=93" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,17 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=92"></script>
+  <script src="config.js?v=93"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=92"></script>
-  <script src="ui.js?v=92"></script>
-  <script src="proofs.js?v=92"></script>
-  <script src="expenses.js?v=92"></script>
-  <script src="stock.js?v=92"></script>
+  <script src="data.js?v=93"></script>
+  <script src="ui.js?v=93"></script>
+  <script src="proofs.js?v=93"></script>
+  <script src="expenses.js?v=93"></script>
+  <script src="stock.js?v=93"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=92"></script>
-  <script src="receipt.js?v=92"></script>
-  <script src="address.js?v=92"></script>
+  <script src="delivery.js?v=93"></script>
+  <script src="receipt.js?v=93"></script>
+  <script src="address.js?v=93"></script>
   <script>
     let view = "dash";
     let calMonth = klTodayDate();
@@ -899,7 +899,7 @@
         if (!items.length) return;
         html += '<div class="group-h">' + escapeHtml(categoryLabel(cat.id)) + "</div>";
         items.forEach((m) => {
-          const hasOpts = m.hasNB || m.hasCook || m.hasSayur;
+          const hasOpts = m.hasNB || m.hasCook || m.hasSayur || hasAddons(m);
           const dispName = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
           const lines = manualLines.filter((l) => String(l.id) === String(m.id));
           const totalQty = lines.reduce((s, l) => s + l.qty, 0);
@@ -920,8 +920,8 @@
           html += "</div></div>";
           lines.forEach((l, i) => {
             if (!hasOpts) return;
-            const parts = [l.opts.nb, l.opts.cook, l.opts.sayur].filter(Boolean);
-            const label = l.qty + " × " + (parts.join(" · ") || dispName) + (l.note ? " · " + l.note : "");
+            const parts = [l.opts.nb, l.opts.cook, l.opts.sayur, addonText(l.opts, m)].filter(Boolean);
+            const label = l.qty + " × " + (parts.join(" · ") || dispName) + " · " + money(lineUnitPrice(m, l.opts) * l.qty) + (l.note ? " · " + l.note : "");
             html += '<div class="mi-sub" data-mi-sub="' + m.id + "-" + i + '">';
             html += '<div class="mi-sub-text">' + escapeHtml(label) + "</div>";
             html += '<div class="mi-step">';
@@ -1044,7 +1044,7 @@
       }
       manualLines = (order.items || []).map((l) => {
         const m = menuById(l.id);
-        return { id: m ? m.id : l.id, code: l.code || (m && m.code) || "", name: (m && m.name) || l.name, price: (m && m.price != null) ? m.price : l.price, qty: Number(l.qty) || 1, opts: l.opts || {}, note: l.note || "" };
+        return { id: m ? m.id : l.id, code: l.code || (m && m.code) || "", name: (m && m.name) || l.name, price: (m && m.price != null) ? lineUnitPrice(m, l.opts) : l.price, qty: Number(l.qty) || 1, opts: l.opts || {}, note: l.note || "" };
       });
       document.getElementById("view-edititems").innerHTML =
         '<div class="list-head"><h2>' + t("editItemsTitle") + '</h2><button type="button" class="btn-ghost" id="editItemsBack" style="white-space:nowrap">' + t("cancel") + "</button></div>" +
@@ -1290,13 +1290,13 @@
       const key = JSON.stringify(opts || {}) + "|" + (note || "");
       const ex = manualLines.find((l) => String(l.id) === String(item.id) && JSON.stringify(l.opts || {}) + "|" + (l.note || "") === key);
       if (ex) ex.qty += 1;
-      else manualLines.push({ id: item.id, code: item.code || "", name: item.name, price: item.price, qty: 1, opts: opts || {}, note: note || "" });
+      else manualLines.push({ id: item.id, code: item.code || "", name: item.name, price: lineUnitPrice(item, opts), qty: 1, opts: opts || {}, note: note || "" });
       refreshManualPicker();
     }
     function changeManualQty(id, delta, subIdx) {
       const item = (S().menu || []).find((m) => String(m.id) === String(id));
       if (!item) return;
-      const hasOpts = item.hasNB || item.hasCook || item.hasSayur;
+      const hasOpts = item.hasNB || item.hasCook || item.hasSayur || hasAddons(item);
       if (!hasOpts) {
         let line = manualLines.find((l) => String(l.id) === String(id) && !Object.keys(l.opts || {}).length);
         if (!line && delta > 0) { addManualLine(item, {}, ""); return; }
@@ -1547,10 +1547,49 @@
       return '<select class="field" id="emCookGroup">' + list.map((x) =>
         '<option value="' + x[0] + '"' + (g === x[0] ? " selected" : "") + ">" + escapeHtml(t(x[1])) + "</option>").join("") + "</select>";
     }
+    /* Category list from the settings (Semua excluded); an unknown current value is kept as an option. */
+    function menuCategorySelect(m) {
+      const cur = String(m.category || "set");
+      const ids = (S().categories || []).map((c) => c.id).filter((id) => id && id !== "semua");
+      if (ids.indexOf(cur) < 0) ids.push(cur);
+      return '<select class="field" id="emCat">' + ids.map((id) =>
+        '<option value="' + escapeHtml(id) + '"' + (id === cur ? " selected" : "") + ">" + escapeHtml(categoryLabel(id)) + "</option>").join("") + "</select>";
+    }
+    /* Paid add-ons (e.g. Siap kukus +RM 5). Key is kept once created; the server prices from it. */
+    function menuAddonRow(a) {
+      a = a || {};
+      return '<div class="em-addon" data-key="' + escapeHtml(a.key || "") + '">' +
+        '<input class="field" data-ad="name" placeholder="' + escapeHtml(t("addonNameBm")) + '" aria-label="' + escapeHtml(t("addonNameBm")) + '" value="' + escapeHtml(a.name || "") + '" />' +
+        '<input class="field" data-ad="nameEn" placeholder="' + escapeHtml(t("addonNameEn")) + '" aria-label="' + escapeHtml(t("addonNameEn")) + '" value="' + escapeHtml(a.nameEn || "") + '" />' +
+        '<input class="field" data-ad="price" type="number" min="0" step="0.5" placeholder="+RM" aria-label="' + escapeHtml(t("addonPrice")) + '" value="' + (a.price != null ? escapeHtml(String(a.price)) : "") + '" />' +
+        '<button type="button" class="btn-ghost" data-rm-addon aria-label="' + escapeHtml(t("removeAddon")) + '" title="' + escapeHtml(t("removeAddon")) + '">✕</button></div>';
+    }
+    function menuAddonsEditor(m) {
+      return '<label>' + t("fldAddons") + '</label><div id="emAddons">' + itemAddons(m).map(menuAddonRow).join("") + "</div>" +
+        '<button type="button" class="btn-ghost" id="emAddAddon" style="white-space:nowrap">' + icon("plus", 14) + " " + t("addAddon") + "</button>";
+    }
+    function readMenuAddons() {
+      const out = [];
+      const used = {};
+      document.querySelectorAll("#emAddons .em-addon").forEach((row) => {
+        const v = (k) => ((row.querySelector('[data-ad="' + k + '"]') || {}).value || "").trim();
+        const name = v("name");
+        const price = Math.round(Number(v("price")) * 100) / 100;
+        if (!name || !isFinite(price) || price < 0) return;
+        let key = row.getAttribute("data-key") || name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20) || "opt";
+        let k = key, n = 2;
+        while (used[k]) k = key + n++;
+        used[k] = true;
+        const a = { key: k, name: name, price: price };
+        if (v("nameEn")) a.nameEn = v("nameEn");
+        out.push(a);
+      });
+      return out;
+    }
     function menuEditForm(m) {
       return '<label>' + t("name") + '</label><input class="field" id="emName" value="' + escapeHtml(m.name) + '" />' +
         '<label>' + t("priceRm") + '</label><input class="field" id="emPrice" type="number" value="' + m.price + '" />' +
-        '<label>' + t("category") + '</label><input class="field" id="emCat" value="' + escapeHtml(m.category || "set") + '" />' +
+        '<label for="emCat">' + t("category") + '</label>' + menuCategorySelect(m) +
         '<label>' + t("description") + '</label><input class="field" id="emDesc" value="' + escapeHtml(m.desc || "") + '" />' +
         '<label for="emProt">' + t("fldProtein") + '</label>' + menuProteinSelect(m) +
         '<label for="emCookGroup">' + t("fldCookGroup") + '</label>' + menuCookGroupSelect(m) +
@@ -1560,6 +1599,7 @@
         '<label><input type="checkbox" id="emNB"' + (m.hasNB ? " checked" : "") + '> ' + t("optNbChoice") + '</label>' +
         '<label><input type="checkbox" id="emCook"' + (m.hasCook ? " checked" : "") + '> ' + t("optCookChoice") + '</label>' +
         '<label><input type="checkbox" id="emSayur"' + (m.hasSayur ? " checked" : "") + '> ' + t("optVegChoice") + '</label>' +
+        menuAddonsEditor(m) +
         '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
         '<button type="button" class="btn-primary" data-save-menu="' + m.id + '">' + t("save") + "</button>" +
         '<button type="button" class="btn-ghost" data-toggle-menu="' + m.id + '">' + (m.active === false ? t("activate") : t("deactivate")) + "</button>" +
@@ -1810,6 +1850,13 @@
         const tmp = menu[i]; menu[i] = menu[j]; menu[j] = tmp;
         saveSettings({ menu: menu }); renderMenuPage(); return;
       }
+      if (e.target.closest("#emAddAddon")) {
+        const box = document.getElementById("emAddons");
+        if (box) box.insertAdjacentHTML("beforeend", menuAddonRow({}));
+        return;
+      }
+      const rmAd = e.target.closest("[data-rm-addon]");
+      if (rmAd) { const row = rmAd.closest(".em-addon"); if (row) row.remove(); return; }
       const em = e.target.closest("[data-edit-menu]");
       if (em && !e.target.closest("[data-save-menu],[data-del-menu],[data-toggle-menu]")) {
         const id = em.getAttribute("data-edit-menu");
@@ -1874,6 +1921,8 @@
         const merged = Object.assign({}, menu[i], patch);
         const cg = val("emCookGroup");
         if (cg) merged.cookGroup = cg; else delete merged.cookGroup;
+        const ads = readMenuAddons();
+        if (ads.length) merged.addons = ads; else delete merged.addons;
         if (removePhoto && !ph) delete merged.photo;
         if (merged.isNew) { merged.active = true; delete merged.isNew; }
         if (DataAPI.live && DataAPI.live() && (merged.code || merged.active !== false)) {

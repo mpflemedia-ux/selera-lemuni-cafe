@@ -1731,3 +1731,9 @@ img.exp-thumb { object-fit: cover; }
 @media (min-width: 760px) {
   .buy-tr { grid-template-columns: minmax(0, 1fr) 72px 72px 80px; }
 }
+
+/* v93 Menu & Harga: paid add-on rows (name BM / EN, +RM, remove) */
+#emAddons { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.em-addon { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border: 1.5px solid var(--line); border-radius: 12px; }
+.em-addon .field { margin: 0; min-width: 0; }
+.em-addon [data-rm-addon] { justify-self: start; min-width: 44px; min-height: 44px; }

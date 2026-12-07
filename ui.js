@@ -15,6 +15,10 @@ const I18N = {
     setDaily: "Nasi & Bubur",
     grill: "Grill",
     laukSahaja: "Lauk Sahaja",
+    frozenCat: "Ketupat Palas Frozen",
+    optPrep: "Penyediaan",
+    addonBaseFrozen: "Frozen",
+    addonBaseNone: "Biasa",
     tambahan: "Tambahan",
     package: "Pakej",
     search: "Cari menu…",
@@ -400,6 +404,12 @@ const I18N = {
     cgIkan: "Ikan",
     cgBawal: "Bawal",
     cgSalmon: "Salmon",
+    fldAddons: "Penyediaan (tambahan berbayar)",
+    addonNameBm: "Nama (BM)",
+    addonNameEn: "Nama (EN)",
+    addonPrice: "Harga tambahan (RM)",
+    addAddon: "Tambah pilihan",
+    removeAddon: "Buang pilihan",
     menuUp: "Naik",
     menuDown: "Turun",
     receiptTitle: "Resit",
@@ -556,6 +566,10 @@ const I18N = {
     setDaily: "Rice & Porridge",
     grill: "Grill",
     laukSahaja: "Lauk Only",
+    frozenCat: "Frozen Ketupat Palas",
+    optPrep: "Preparation",
+    addonBaseFrozen: "Frozen",
+    addonBaseNone: "Regular",
     tambahan: "Add-ons",
     package: "Package",
     search: "Search menu…",
@@ -941,6 +955,12 @@ const I18N = {
     cgIkan: "Fish",
     cgBawal: "Pomfret",
     cgSalmon: "Salmon",
+    fldAddons: "Preparation (paid add-ons)",
+    addonNameBm: "Name (BM)",
+    addonNameEn: "Name (EN)",
+    addonPrice: "Extra price (RM)",
+    addAddon: "Add option",
+    removeAddon: "Remove option",
     menuUp: "Move up",
     menuDown: "Move down",
     receiptTitle: "Receipt",
@@ -1217,6 +1237,7 @@ function monthNameFull(monthIndex) {
 }
 function optionGroupLabel(kind) {
   if (kind === "nb") return t("optNb");
+  if (kind === "prep") return t("optPrep");
   if (kind === "sayur") return t("optVeg");
   if (kind === "cook" || kind === "cookAyam" || kind === "cookIkan") return t("optCook");
   return kind;
@@ -1307,14 +1328,14 @@ function menuIconTone(item) {
     if (/oren|orange|buah/.test(n)) return "peach";
     return "yellow";
   }
-  if (item.category === "grill") return "green";
+  if (item.category === "grill" || item.category === "frozen") return "green";
   if (item.category === "lauk") return item.protein === "ayam" ? "peach" : "blue";
   if (item.protein === "ayam") return "yellow";
   if (item.protein === "ikan") return "blue";
   return "peach";
 }
 function categoryLabel(cat) {
-  const map = { set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), tambahan: t("tambahan"), package: t("package"), semua: t("all") };
+  const map = { set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), frozen: t("frozenCat"), tambahan: t("tambahan"), package: t("package"), semua: t("all") };
   return map[cat] || cat;
 }
 
@@ -1823,6 +1844,22 @@ function deliveryOrderHtml(order) {
 /* Shared option sheet for customer menu and owner manual form.
    onConfirm(opts, note) is called when the user taps Add.
    Chip values are always stored in BM. */
+/* "Penyediaan" chips for items with paid add-ons: base choice (default) + one chip per add-on. */
+function addonChipsHtml(item) {
+  if (typeof hasAddons !== "function" || !hasAddons(item)) return "";
+  const base = item.category === "frozen" ? t("addonBaseFrozen") : t("addonBaseNone");
+  return "<label>" + optionGroupLabel("prep") + "</label><div class='chips' id='optAddon'>" +
+    '<button type="button" class="chip on" data-v="">' + escapeHtml(base) + "</button>" +
+    itemAddons(item).map((a) => '<button type="button" class="chip" data-v="' + escapeHtml(a.key) + '">' +
+      escapeHtml(addonLabel(a) + " +" + money(Number(a.price))) + "</button>").join("") + "</div>";
+}
+function pickedAddons() {
+  const el = document.getElementById("optAddon");
+  const a = el && el.querySelector(".chip.on");
+  const k = a ? a.getAttribute("data-v") : "";
+  return k ? [k] : [];
+}
+
 function openOptionsSheet(item, onConfirm) {
   if (!item) return;
   const s = (typeof S === "function") ? S() : CONFIG;
@@ -1830,7 +1867,7 @@ function openOptionsSheet(item, onConfirm) {
   const title = (typeof itemDisplayName === "function") ? itemDisplayName(item) : item.name;
   const titleEl = document.getElementById("optTitle");
   if (titleEl) titleEl.textContent = title;
-  const optDesc = (item.desc || "").trim();
+  const optDesc = (typeof itemDisplayDesc === "function" ? itemDisplayDesc(item) : (item.desc || "")).trim();
   let html = '<p class="hint">' + (optDesc ? escapeHtml(optDesc) + " · " : "") + money(item.price) + "</p>";
   if (item.hasNB && s.options && s.options.nb) {
     html += "<label>" + ((typeof optionGroupLabel === "function") ? optionGroupLabel("nb") : "Nasi / Bubur") + "</label><div class='chips' id='optNB'>" +
@@ -1844,6 +1881,7 @@ function openOptionsSheet(item, onConfirm) {
     html += "<label>" + ((typeof optionGroupLabel === "function") ? optionGroupLabel("sayur") : "Sayur") + "</label><div class='chips' id='optSayur'>" +
       s.options.sayur.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + escapeHtml(k) + '">' + escapeHtml(k) + "</button>").join("") + "</div>";
   }
+  html += addonChipsHtml(item);
   html += "<label>" + ((typeof t === "function") ? t("note") : "Nota") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
   html += '<button type="button" class="btn-primary" id="confirmAdd" style="width:100%;margin-top:12px">' + ((typeof t === "function") ? t("add") : "Tambah") + "</button>";
   const body = document.getElementById("optBody");
@@ -1864,6 +1902,7 @@ function openOptionsSheet(item, onConfirm) {
         if (item.hasNB) opts.nb = pick("optNB") || (s.options.nb && s.options.nb.defaults) || "";
         if (item.hasCook) opts.cook = pick("optCook") || (cook && cook.defaults) || "";
         if (item.hasSayur) opts.sayur = pick("optSayur") || (s.options.sayur && s.options.sayur.defaults) || "";
+        if (typeof hasAddons === "function" && hasAddons(item)) opts.addons = pickedAddons();
         const note = (document.getElementById("optNote") || {}).value || "";
         if (typeof onConfirm === "function") onConfirm(opts, note);
         if (typeof closeUiSheets === "function") closeUiSheets();
