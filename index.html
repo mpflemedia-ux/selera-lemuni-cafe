@@ -552,11 +552,13 @@
     }
 
     function renderCats() {
-      const cats = [
-        { id: "lauk", name: t("laukSahaja") },
-        { id: "tambahan", name: t("tambahan") }
-      ];
-      if (activeMenu().some((m) => m.category === "frozen")) cats.splice(1, 0, { id: "frozen", name: categoryLabel("frozen") });
+      /* Chips follow payload.categories; Lauk and Tambahan always show, other sections only with active items. */
+      const act = activeMenu();
+      const order = menuSectionOrder(act);
+      ["lauk", "tambahan"].forEach((id) => { if (order.indexOf(id) < 0) order.push(id); });
+      const cats = order
+        .filter((id) => id === "lauk" || id === "tambahan" || act.some((m) => m.category === id))
+        .map((id) => ({ id: id, name: categoryLabel(id) }));
       if (isPackageEnabled()) cats.push({ id: "package", name: t("package") });
       if (state.category === "package" && !isPackageEnabled()) state.category = "semua";
       document.getElementById("catRow").innerHTML = cats.map((c) => {
@@ -599,23 +601,14 @@
       const groupSemua = state.category === "semua";
       if (groupSemua) {
         let html = "";
-        const mainItems = items.filter((m) => m.category !== "lauk" && m.category !== "tambahan" && m.category !== "frozen");
+        const mainItems = items.filter((m) => isMainSectionCat(m.category));
         if (mainItems.length) html += mainItems.map(cardHtml).join("");
-        const lauk = items.filter((m) => m.category === "lauk");
-        if (lauk.length) {
-          html += '<div class="group-h">' + escapeHtml(categoryLabel("lauk")) + "</div>";
-          html += lauk.map(cardHtml).join("");
-        }
-        const frozen = items.filter((m) => m.category === "frozen");
-        if (frozen.length) {
-          html += '<div class="group-h">' + escapeHtml(categoryLabel("frozen")) + "</div>";
-          html += frozen.map(cardHtml).join("");
-        }
-        const tambahan = items.filter((m) => m.category === "tambahan");
-        if (tambahan.length) {
-          html += '<div class="group-h">' + escapeHtml(categoryLabel("tambahan")) + "</div>";
-          html += tambahan.map(cardHtml).join("");
-        }
+        menuSectionOrder(items).forEach((cat) => {
+          const sec = items.filter((m) => m.category === cat);
+          if (!sec.length) return;
+          html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
+          html += sec.map(cardHtml).join("");
+        });
         root.innerHTML = html;
       } else {
         root.innerHTML = items.map(cardHtml).join("");

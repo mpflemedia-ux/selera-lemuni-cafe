@@ -1121,6 +1121,29 @@ function activeMenu() {
   return (S().menu || []).filter((m) => m.active !== false);
 }
 
+/* Section order comes from payload.categories (one source for customer menu, chips, owner Menu & Harga
+   and Tempahan Baru). Categories an item uses but the list lacks (old cache) are added at the end in menu order. */
+const MAIN_SECTION_CATS = ["set", "grill"];
+function isMainSectionCat(cat) {
+  const c = String(cat || "");
+  return !c || MAIN_SECTION_CATS.indexOf(c) >= 0;
+}
+function menuCategoryOrder(menu) {
+  const out = [];
+  const add = (id) => {
+    const c = String(id == null ? "" : id);
+    if (c === "semua" || c === "package" || out.indexOf(c) >= 0) return;
+    out.push(c);
+  };
+  ((typeof S === "function" ? S().categories : null) || []).forEach((c) => { if (c && c.id) add(c.id); });
+  (menu || (typeof S === "function" ? S().menu : []) || []).forEach((m) => { if (m) add(m.category); });
+  return out;
+}
+/* Customer sections after the untitled main block (Set + Grill), e.g. lauk, tambahan, frozen. */
+function menuSectionOrder(menu) {
+  return menuCategoryOrder(menu).filter((c) => !isMainSectionCat(c));
+}
+
 function proteinById(id) {
   return (S().packageProteins || []).find((p) => p.id === id);
 }

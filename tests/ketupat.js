@@ -22,9 +22,10 @@ const BASE_MENU = [
   M(8, 'SLC-LAUK-01', 'Ayam (Whole Leg)', 'lauk', 'ayam', 8), M(21, 'SLC-ITEM-07', 'Ikan Bawal Emas', 'lauk', 'ikan', 14),
   M(13, 'SLC-ADD-01', 'Nasi Putih', 'tambahan', '', 2, { nameEn: 'White Rice' }), M(17, 'SLC-ADD-05', 'Buah Oren', 'tambahan', '', 3, { nameEn: 'Orange' })
 ];
-const MENU = BASE_MENU.slice(0, 4).concat([KT(22, 'SLC-ITEM-08', 'Ketupat Biasa (1 kg)', 'Plain Ketupat (1 kg)', 26), KT(23, 'SLC-ITEM-09', 'Ketupat Pulut Hitam (1 kg)', 'Black Glutinous Rice Ketupat (1 kg)', 30)], BASE_MENU.slice(4));
+// v95: Ketupat Palas Frozen sits below Tambahan (menu array + categories order).
+const MENU = BASE_MENU.concat([KT(22, 'SLC-ITEM-08', 'Ketupat Biasa (1 kg)', 'Plain Ketupat (1 kg)', 26), KT(23, 'SLC-ITEM-09', 'Ketupat Pulut Hitam (1 kg)', 'Black Glutinous Rice Ketupat (1 kg)', 30)]);
 const OLD_CATS = [{ id: 'semua', name: 'Semua', emoji: '✨' }, { id: 'set', name: 'Nasi & Bubur', emoji: '🍚' }, { id: 'grill', name: 'Grill', emoji: '🥗' }, { id: 'lauk', name: 'Lauk Sahaja', emoji: '🥘' }, { id: 'tambahan', name: 'Tambahan', emoji: '➕' }];
-const CATS = OLD_CATS.slice(0, 4).concat([{ id: 'frozen', name: 'Ketupat Palas Frozen', emoji: '🍙' }], OLD_CATS.slice(4));
+const CATS = OLD_CATS.concat([{ id: 'frozen', name: 'Ketupat Palas Frozen', emoji: '🍙' }]);
 
 async function openPage(b, file, lang, w, settings, owner) {
   const ctx = await b.newContext({ viewport: { width: w, height: 800 }, serviceWorkers: 'block' });
@@ -79,12 +80,12 @@ async function openPage(b, file, lang, w, settings, owner) {
         icon: menuIconName(it), tone: menuIconTone(it), chips: Array.from(document.querySelectorAll('#catRow .cat-chip')).map((x) => x.getAttribute('data-cat')),
         overflow: document.documentElement.scrollWidth > window.innerWidth };
     });
-    const iSec = cu.seq.indexOf('#' + SEC), iLauk = cu.seq.findIndex((x) => x[0] === '#' && x !== '#' + SEC && cu.seq.indexOf(x) < iSec), iTam = cu.seq.findIndex((x, i) => x[0] === '#' && i > iSec);
-    chk(iSec > 0 && iLauk >= 0 && iLauk < iSec && iTam > iSec, 'customer: section "' + SEC + '" after Lauk, before Tambahan', cu.seq);
-    chk(cu.seq[iSec + 1] === N08 && cu.seq[iSec + 2] === L('Ketupat Pulut Hitam (1 kg)', 'Black Glutinous Rice Ketupat (1 kg)') && iTam === iSec + 3, 'customer: 2 ketupat cards in the section (EN names)', cu.seq.slice(iSec, iSec + 4));
+    const heads = cu.seq.filter((x) => x[0] === '#'), iSec = cu.seq.indexOf('#' + SEC);
+    chk(heads.join('|') === ['#' + L('Lauk Sahaja', 'Lauk Only'), '#' + L('Tambahan', 'Add-ons'), '#' + SEC].join('|'), 'customer: sections Lauk → Tambahan → "' + SEC + '" (last)', heads);
+    chk(cu.seq[iSec + 1] === N08 && cu.seq[iSec + 2] === L('Ketupat Pulut Hitam (1 kg)', 'Black Glutinous Rice Ketupat (1 kg)') && cu.seq.length === iSec + 3, 'customer: 2 ketupat cards at the end (EN names)', cu.seq.slice(iSec));
     chk(cu.desc === L('1 kg / pek', '1 kg / pack') && cu.p8 === 'RM 26.00' && cu.p9 === 'RM 30.00', 'card: "1 kg / pek|pack", RM 26.00 / RM 30.00', [cu.desc, cu.p8, cu.p9]);
     chk(cu.icon === 'rice' && cu.tone === 'green', 'ketupat icon is an existing non-chicken/fish icon (rice, green tile)', [cu.icon, cu.tone]);
-    chk(cu.chips.join() === 'lauk,frozen,tambahan', 'customer chips: Lauk, Ketupat Palas Frozen, Tambahan', cu.chips);
+    chk(cu.chips.join() === 'lauk,tambahan,frozen', 'customer chips: Lauk, Tambahan, Ketupat Palas Frozen', cu.chips);
     chk(!cu.overflow, 'customer: no horizontal overflow');
     await c.pg.click('#catRow [data-cat="frozen"]'); await c.pg.waitForTimeout(100);
     const filt = await c.pg.evaluate(() => Array.from(document.querySelectorAll('#menuList .menu-card .name')).map((e) => e.textContent));
@@ -133,7 +134,7 @@ async function openPage(b, file, lang, w, settings, owner) {
     const { ctx, pg, errs } = await openPage(b, 'owner.html', lang, w, { menu: MENU, categories: CATS }, true);
     await pg.evaluate(() => showView('menu')); await pg.waitForTimeout(250);
     const mh = await pg.evaluate(() => Array.from(document.querySelectorAll('#view-menu .group-h')).map((g) => g.textContent));
-    chk(mh.indexOf(SEC) === 2, 'Menu & Harga: group "' + SEC + '" between Lauk and Tambahan', mh);
+    chk(mh.indexOf(SEC) === 3 && mh.length === 4, 'Menu & Harga: group "' + SEC + '" last, after Tambahan', mh);
     const id8 = await pg.evaluate(() => S().menu.find((m) => m.code === 'SLC-ITEM-08').id);
     await pg.click('[data-edit-menu="' + id8 + '"]'); await pg.waitForTimeout(150);
     const f = await pg.evaluate(() => {
@@ -222,11 +223,11 @@ async function openPage(b, file, lang, w, settings, owner) {
         out.cut = { cats: p.categories.map((c) => c.id).join(), menu: p.menu.filter((m) => m.category === 'frozen').map((m) => m.code + '+' + (m.addons || []).map((x) => x.key + x.price).join()).join(), cutoff: p.cutoffTime,
           cacheCats: S().categories.map((c) => c.id).join() };
         // a real categories edit still writes what it sends
-        const edited = JSON.parse(JSON.stringify(a.cats)); edited[4].name = 'Ketupat';
+        const edited = JSON.parse(JSON.stringify(a.cats)); edited[5].name = 'Ketupat';
         saveSettings({ categories: edited });
         await new Promise((r) => setTimeout(r, 150));
-        out.catEdit = db.payload.categories[4].name;
-        db.payload.categories[4].name = 'Ketupat Palas Frozen';
+        out.catEdit = db.payload.categories[5].name;
+        db.payload.categories[5].name = 'Ketupat Palas Frozen';
         stale();
         const ch1 = await DataAPI.refreshSettingsCache();
         const ch2 = await DataAPI.refreshSettingsCache();
@@ -234,9 +235,9 @@ async function openPage(b, file, lang, w, settings, owner) {
       } finally { DataAPI._sb = keep.sb; DataAPI.live = keep.live; DataAPI.getSession = keep.gs; }
       return out;
     }, { menu: MENU, cats: CATS, oldMenu: BASE_MENU, oldCats: OLD_CATS });
-    chk(sync.cut.cats === 'semua,set,grill,lauk,frozen,tambahan' && sync.cut.menu === 'SLC-ITEM-08+kukus5,SLC-ITEM-09+kukus5' && sync.cut.cutoff === '17:00',
+    chk(sync.cut.cats === 'semua,set,grill,lauk,tambahan,frozen' && sync.cut.menu === 'SLC-ITEM-08+kukus5,SLC-ITEM-09+kukus5' && sync.cut.cutoff === '17:00',
       'old cache + cut-off change: DB categories keep "frozen", ketupat + addons kept, cut-off saved', sync.cut);
-    chk(sync.cut.cacheCats === 'semua,set,grill,lauk,frozen,tambahan', 'cache categories now hold "frozen"', sync.cut.cacheCats);
+    chk(sync.cut.cacheCats === 'semua,set,grill,lauk,tambahan,frozen', 'cache categories now hold "frozen"', sync.cut.cacheCats);
     chk(sync.catEdit === 'Ketupat', 'a real categories edit still writes its categories', sync.catEdit);
     chk(sync.refresh.ch1 === true && sync.refresh.ch2 === false && sync.refresh.cats.indexOf('frozen') > 0, 'refreshSettingsCache pulls categories (no-op when same)', sync.refresh);
 

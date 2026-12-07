@@ -890,14 +890,13 @@
     function manualItemsHtml() {
       const list = manualMenuItems();
       if (!list.length) return '<p class="hint">' + escapeHtml(t("manualNoItems")) + "</p>";
-      const cats = (S().categories || []).filter((c) => c.id !== "semua");
       const byCat = {};
-      list.forEach((m) => { (byCat[m.category] = byCat[m.category] || []).push(m); });
+      list.forEach((m) => { const k = String(m.category == null ? "" : m.category); (byCat[k] = byCat[k] || []).push(m); });
       let html = '<div class="mi-list" id="miList">';
-      cats.forEach((cat) => {
-        const items = byCat[cat.id] || [];
+      menuCategoryOrder(list).forEach((cat) => {
+        const items = byCat[cat] || [];
         if (!items.length) return;
-        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat.id)) + "</div>";
+        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
         items.forEach((m) => {
           const hasOpts = m.hasNB || m.hasCook || m.hasSayur || hasAddons(m);
           const dispName = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
@@ -1507,12 +1506,13 @@
     function renderMenuPage() {
       const menu = S().menu;
       const byCat = {};
-      menu.forEach((m) => { (byCat[m.category] = byCat[m.category] || []).push(m); });
+      menu.forEach((m) => { const k = String(m.category == null ? "" : m.category); (byCat[k] = byCat[k] || []).push(m); });
       let html = '<div class="list-head"><h2>' + t("menuPrices") + '</h2><button type="button" class="btn-primary" id="addMenuBtn">' + icon("plus", 16) + " " + t("addMenu") + "</button></div>" +
         '<p class="hint" style="padding:0 16px 8px">' + t("menuHint") + "</p>";
-      Object.keys(byCat).forEach((cat) => {
-        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
+      menuCategoryOrder(menu).forEach((cat) => {
         const rows = byCat[cat];
+        if (!rows || !rows.length) return;
+        html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
         html += rows.map((m, ix) =>
           '<div class="mh-item"><button type="button" class="mh-row" data-edit-menu="' + m.id + '">' +
           '<span class="icon-tile sm tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 20) + "</span>" +
