@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
       let d = todayISO(); for (let i = 0; i < 30 && !isDateOrderable(d); i++) d = addDaysISO(d, 1);
       const set = S().menu.find(m => m.hasNB);
       let seq = 0; const r = {};
-      for (const st of ['awaiting_quote', 'awaiting_payment', 'payment_confirmed', 'ready', 'on_the_way']) {
+      for (const st of ['awaiting_quote', 'awaiting_payment', 'payment_confirmed', 'ready', 'rider_collect', 'on_the_way']) {
         const extra = { mcoreOrderId: 'w' + (++seq), status: st, deliveryFee: 6 };
         const o = Object.assign({ name: 'Puan Ujian', phone: '0123456789', type: 'delivery', mode: 'set', date: d, slot: '1013',
           items: [{ id: set.id, name: set.name, price: set.price, qty: 2, opts: { nb: 'Nasi Putih' } }],
@@ -47,15 +47,15 @@ const { chromium } = require('playwright');
         return { payInfo: !!g('waPayInfo'), waCust: !!g('waCust'), trackLink, ready: a('waReady'), rider: a('waRider'), receipt: !!g('waReceipt'), sendQuote: !!g('sendQuote'), print: !!g('openReceipt') && !!g('openDo'), del: !!g('delOrder') };
       });
       let ok = !r.payInfo && !r.waCust && !r.trackLink && r.print && r.del;
-      if (st === 'ready') ok = ok && r.ready && !r.rider && r.ready.msg.startsWith('Salam, Puan Ujian.') && /Makanan dah siap/.test(r.ready.msg) && r.ready.fits;
-      else if (st === 'on_the_way') ok = ok && r.rider && !r.ready && r.rider.msg.startsWith('Salam, Puan Ujian.') && /Rider Lalamove sudah dalam perjalanan/.test(r.rider.msg) && r.rider.fits;
+      // v96: "Siap" retired — old ready rows show as Bayaran Disahkan with no WA button; rider_collect shows as Dalam Perjalanan.
+      if (st === 'on_the_way' || st === 'rider_collect') ok = ok && r.rider && !r.ready && r.rider.msg.startsWith('Salam, Puan Ujian.') && /Rider Lalamove sudah dalam perjalanan/.test(r.rider.msg) && r.rider.fits;
       else ok = ok && !r.ready && !r.rider;
       if (!ok) fails++;
       const btn = r.ready || r.rider;
       console.log(lang, w, st.padEnd(17), ok ? 'PASS' : 'FAIL', JSON.stringify({ old: [r.payInfo, r.waCust, r.trackLink], receipt: r.receipt, quote: r.sendQuote, btn: btn && btn.text, fits: btn && btn.fits, h: btn && btn.h, w: btn && btn.wfull }));
-      if ((st === 'ready' || st === 'on_the_way') && w === 390 && lang === 'ms') console.log('  MSG:', JSON.stringify(btn.msg));
-      if (st === 'ready' || st === 'on_the_way') {
-        await pg.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'center' }), st === 'ready' ? 'waReady' : 'waRider');
+      if (st === 'on_the_way' && w === 390 && lang === 'ms') console.log('  MSG:', JSON.stringify(btn.msg));
+      if (st === 'on_the_way') {
+        await pg.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'center' }), 'waRider');
         if (out) await pg.screenshot({ path: out + 'wa-' + st + '-' + lang + '-' + w + '.png' });
       }
     }

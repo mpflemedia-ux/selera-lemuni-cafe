@@ -58,6 +58,7 @@ const { chromium } = require('playwright');
     const chips = await pg.evaluate(() => [...document.querySelectorAll('#detailBody .stage-row button')].map(b => ({ t: b.innerText.trim(), h: Math.round(b.getBoundingClientRect().height), fit: b.scrollWidth <= b.clientWidth + 1 })));
     chk(chips.length > 0 && chips.every(c => isTC(c.t)), 'stage chips Title Case', chips.map(c => c.t));
     chk(chips.every(c => c.fit), 'stage chips no clip', chips.map(c => c.h));
+    chk(chips.length === 4, 'v96: 4 stage chips (no Siap / Rider Ambil)', chips.map(c => c.t));
     await pg.evaluate(() => document.querySelector('#detailBody .stage-row').scrollIntoView({ block: 'center' }));
     if (out) await pg.screenshot({ path: out + 'tc-stages-' + lang + '-' + w + '.png' });
     // Resit list
@@ -72,6 +73,7 @@ const { chromium } = require('playwright');
       await tp.goto(base + 'track.html?id=' + encodeURIComponent(ids[k]), { waitUntil: 'load' }); await tp.waitForTimeout(1100);
       const tr = await tp.evaluate(() => ({ S: typeof S, h2: (document.querySelector('h2') || {}).innerText, tl: [...document.querySelectorAll('.tl-item strong')].map(s => s.innerText.trim()), pills: [...document.querySelectorAll('.pills .spill')].map(s => ({ t: s.innerText.trim(), h: Math.round(s.getBoundingClientRect().height) })) }));
       chk(tr.S === 'function' && tr.tl.length && tr.tl.every(isTC) && isTC(tr.h2) && tr.pills.every(p => isTC(p.t) && p.h <= 23), 'track ' + k, { h2: tr.h2, tl: tr.tl, pills: tr.pills.map(p => p.t) });
+      if (k === 'on_the_way') chk(tr.tl.length === 4 && !tr.tl.some(x => /^(Siap|Ready|Rider Ambil|Rider Collecting)$/i.test(x)), 'v96: track timeline without Siap / Rider Ambil', tr.tl);
       if (k === 'on_the_way') if (out) await tp.screenshot({ path: out + 'tc-track-' + lang + '-' + w + '.png', fullPage: true });
     }
     chk(!errs.length, 'console errors', errs);
