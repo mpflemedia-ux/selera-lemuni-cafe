@@ -1,6 +1,7 @@
 /* Shared receipt view (owner Resit page + customer track link).
    Paper markup comes from receiptPaperHtml() in ui.js; this file only adds the
-   toolbar (back / PNG / PDF / share) and its handlers. */
+   toolbar (back / PNG / PDF / share) and its handlers. opts.onSmall (owner only)
+   adds "Cetak resit kecil"; the customer track page does not pass it. */
 (function () {
   if (window.ReceiptView) return;
 
@@ -15,11 +16,13 @@
       '<button type="button" class="btn-dark" data-rv="png">' + t("downloadPng") + "</button>" +
       '<button type="button" class="btn-ghost" data-rv="pdf">' + t("printPdf") + "</button>" +
       (opts.share === false ? "" : '<button type="button" class="btn-wa" data-rv="share" style="width:auto;margin:0">' + t("shareWa") + "</button>") +
+      (opts.onSmall ? '<button type="button" class="btn-ghost" data-rv="small">' + t("printSmall") + "</button>" : "") +
       "</div>" +
       receiptPaperHtml(order);
     const paper = () => el.querySelector("#receiptPaper");
     const on = (k, fn) => { const b = el.querySelector('[data-rv="' + k + '"]'); if (b) b.onclick = fn; };
     on("back", () => opts.onBack());
+    on("small", () => opts.onSmall(order));
     on("pdf", () => {
       if (typeof applyPrintPage === "function") applyPrintPage("a4");
       window.print();

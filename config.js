@@ -1277,6 +1277,11 @@ function isCookable(order) {
   const st = (typeof canonicalStatus === "function") ? canonicalStatus(order && order.status) : (order && order.status);
   return COOK_STATUSES.indexOf(st) >= 0;
 }
+/* Orders to cook / print for one date (Senarai Masak, bulk DO and small receipts). */
+function cookOrdersFor(iso, orders) {
+  const datesOf = (o) => (typeof orderDates === "function") ? orderDates(o) : (o.mode === "package" ? (o.days || []).map((d) => d.date) : [o.date]);
+  return (orders || []).filter((o) => o && isCookable(o) && datesOf(o).indexOf(iso) >= 0);
+}
 /* Totals per item for one date: qty, option breakdown and item notes. */
 function cookListFor(iso, orders) {
   const rows = {};
@@ -1287,8 +1292,7 @@ function cookListFor(iso, orders) {
     r.opts[ok] = (r.opts[ok] || 0) + qty;
     if (note) r.notes.push({ text: note, qty: qty, who: who });
   };
-  const datesOf = (o) => (typeof orderDates === "function") ? orderDates(o) : (o.mode === "package" ? (o.days || []).map((d) => d.date) : [o.date]);
-  const list = (orders || []).filter((o) => isCookable(o) && datesOf(o).indexOf(iso) >= 0);
+  const list = cookOrdersFor(iso, orders);
   list.forEach((o) => {
     if (o.mode === "package") {
       (o.days || []).filter((d) => d && d.date === iso).forEach((d) => add("pkg", (typeof t === "function" ? t("package") : "Pakej"), 1, packageDayLabel(d), "", o.name));
