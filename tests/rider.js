@@ -127,6 +127,9 @@ async function ownerPage(b, lang, w, q) {
     chk(!/RM\s?\d/.test(tx), 'no prices on the rider page', tx.match(/RM\s?\d[^\n]*/));
     chk(!/jangan kutip|don.t collect|dah bayar|\bpaid\b|dibayar/i.test(tx), 'no paid / collect-money label');
     chk(new RegExp(L('Belum mula', 'Not started')).test(tx), 'status pill pending');
+    // v100: expiry shown as the day before 11.59 pm (expires_at = 10/12 00:00 MYT)
+    chk(tx.indexOf(L('Link tamat Rabu, 09/12/2026 · 11.59 malam', 'Link expires Wednesday, 09/12/2026 · 11.59 pm')) >= 0, 'expiry midnight -> day before 11.59 malam/pm', tx.split('\n').slice(-2));
+    chk(!/10\/12\/2026, 00:00/.test(tx), 'no 24h "10/12/2026, 00:00"');
     const links = await pg.evaluate(() => ({
       maps: document.getElementById('rdMaps').href, waze: document.getElementById('rdWaze').href,
       wa: [...document.querySelectorAll('a.btn-wa')].map((a) => decodeURIComponent(a.href)), tel: (document.querySelector('a[href^="tel:"]') || {}).href || ''
@@ -264,6 +267,15 @@ async function ownerPage(b, lang, w, q) {
     chk(wa.indexOf('https://wa.me/?text=') === 0, 'WA opens chat picker (no number)', wa.slice(0, 40));
     chk(/https:\/\/mpflemedia-ux\.github\.io\/selera-lemuni-cafe\/rider\.html#t=TOK_101_/.test(wa) && /link penghantaran pesanan/.test(wa), 'WA text: BM + rider link with token in #t=', wa);
     chk(!/RM\s?\d/.test(wa), 'rider WA text has no prices');
+    chk(/Link tamat Rabu, 09\/12\/2026 · 11\.59 malam\./.test(wa), 'WA {exp}: BM day before 11.59 malam (any UI language)', wa.split('\n').slice(-1));
+    const ex = await pg.evaluate(() => ({
+      noon: riderExpiryLabel('2026-12-09T06:37:00Z'), noonMs: riderExpiryLabel('2026-12-09T06:37:00Z', 'ms'),
+      tgh: riderExpiryLabel('2026-12-09T04:05:00Z', 'ms'), am: riderExpiryLabel('2026-12-08T16:30:00Z', 'ms'),
+      night: riderExpiryLabel('2026-12-09T12:15:00Z', 'ms'), mid: riderExpiryLabel('2026-12-09T16:00:00Z', 'ms'), bad: riderExpiryLabel('x'), none: riderExpiryLabel(null)
+    }));
+    chk(ex.noon === L('Rabu, 09/12/2026 · 2.37 petang', 'Wednesday, 09/12/2026 · 2.37 pm') && ex.noonMs === 'Rabu, 09/12/2026 · 2.37 petang', 'not midnight -> real time, 12-hour', ex);
+    chk(ex.tgh === 'Rabu, 09/12/2026 · 12.05 tengah hari' && ex.am === 'Rabu, 09/12/2026 · 12.30 pagi' && ex.night === 'Rabu, 09/12/2026 · 8.15 malam', 'pagi / tengah hari / malam words', ex);
+    chk(ex.mid === 'Rabu, 09/12/2026 · 11.59 malam' && ex.bad === '' && ex.none === '', 'midnight -> 11.59 malam; bad input -> empty', ex);
     const stored = await pg.evaluate(() => localStorage.getItem('slc-rider-tok:00000000-0000-4000-8000-000000000101'));
     chk(stored && JSON.parse(stored).linkId === 'NEW', 'token kept on this device for "Hantar semula"');
     chk(!!(await pg.$('#riderRegen')) && !!(await pg.$('#riderCopy')), 'copy link + new link buttons');
@@ -276,6 +288,7 @@ async function ownerPage(b, lang, w, q) {
     await pg.evaluate(() => openDetail('00000000-0000-4000-8000-000000000103'));
     await sleep(250);
     chk(!!(await pg.$('#riderRegen')) && !(await pg.$('#riderSend')) && !(await pg.$('#riderWa')), 'link exists (other device): "Jana semula link" only');
+    chk((await pg.textContent('#riderCard')).indexOf(L('Link dihantar · tamat Rabu, 09/12/2026 · 11.59 malam', 'Link sent · expires Wednesday, 09/12/2026 · 11.59 pm')) >= 0, 'owner card: expiry day before 11.59 malam/pm');
     // on the way + issue
     await pg.evaluate(() => openDetail('00000000-0000-4000-8000-000000000104'));
     await sleep(250);

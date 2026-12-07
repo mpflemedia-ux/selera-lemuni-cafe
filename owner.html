@@ -1280,7 +1280,7 @@
       const iso = primaryDate(o);
       const when = [iso ? formatDateMy(iso) : "", slot ? slot.label : ""].filter(Boolean).join(", ");
       /* WhatsApp text is always BM. */
-      return I18N.ms.riderWaMsg.replace(/\{(\w+)\}/g, (_, k) => ({ receipt: o.receiptNo || "", when: when, cafe: CONFIG.cafeName || "Selera Lemuni Cafe", url: riderUrl(v.token), exp: v.expiresAt ? formatDateTimeMy(v.expiresAt) : "" })[k] || "");
+      return I18N.ms.riderWaMsg.replace(/\{(\w+)\}/g, (_, k) => ({ receipt: o.receiptNo || "", when: when, cafe: CONFIG.cafeName || "Selera Lemuni Cafe", url: riderUrl(v.token), exp: v.expiresAt ? riderExpiryLabel(v.expiresAt, "ms") : "" })[k] || "");
     }
     function riderEligible(o, shown) {
       const isDel = isDeliveryOnly() || o.type === "delivery";
@@ -1320,7 +1320,7 @@
       if (r) {
         if (shown === "done" || r.doneAt) h += '<div class="rider-line">' + icon("check", 14) + " " + escapeHtml(t("riderStateDone", { time: formatDateTimeMy(r.doneAt || r.podAt || "") })) + "</div>";
         else if (r.startedAt) h += '<div class="rider-line">' + icon("truck", 14) + " " + escapeHtml(t("riderStateOtw", { time: formatDateTimeMy(r.startedAt) })) + "</div>";
-        else h += '<div class="rider-line">' + icon("clock", 14) + " " + escapeHtml(t("riderStateSent", { time: formatDateTimeMy(r.expiresAt) })) + "</div>";
+        else h += '<div class="rider-line">' + icon("clock", 14) + " " + escapeHtml(t("riderStateSent", { time: riderExpiryLabel(r.expiresAt) })) + "</div>";
         if (r.podSaved) {
           if (r.podPath) h += '<img class="rider-pod" alt="POD" data-rider-pod="' + escapeHtml(r.podPath) + '" />';
           else if (r.podDeletedAt) h += '<div class="rider-line hint">' + escapeHtml(t("riderPodDeleted")) + "</div>";

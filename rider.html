@@ -183,7 +183,7 @@
           '<p class="hint" id="rdProgress" aria-live="polite"></p></div>';
       }
       html += '<button type="button" class="btn btn-ghost rd-report" id="rdReport" style="width:100%;margin-top:12px">' + escapeHtml(t("rdReport")) + "</button>";
-      if (v.expires_at) html += '<p class="hint" style="text-align:center">' + escapeHtml(t("rdLinkExpires", { time: formatDateTimeMy(v.expires_at) })) + "</p>";
+      if (v.expires_at) html += '<p class="hint" style="text-align:center">' + escapeHtml(t("rdLinkExpires", { time: riderExpiryLabel(v.expires_at) })) + "</p>";
       main.innerHTML = html;
     }
 
