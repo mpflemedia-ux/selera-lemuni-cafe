@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=97" />
+  <link rel="stylesheet" href="styles.css?v=98" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,19 +161,36 @@
     </div>
   </div>
 
-  <script src="config.js?v=97"></script>
+  <script src="config.js?v=98"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=97"></script>
-  <script src="ui.js?v=97"></script>
-  <script src="proofs.js?v=97"></script>
-  <script src="expenses.js?v=97"></script>
-  <script src="stock.js?v=97"></script>
+  <script src="data.js?v=98"></script>
+  <script src="ui.js?v=98"></script>
+  <script src="proofs.js?v=98"></script>
+  <script src="expenses.js?v=98"></script>
+  <script src="stock.js?v=98"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=97"></script>
-  <script src="receipt.js?v=97"></script>
-  <script src="address.js?v=97"></script>
+  <script src="delivery.js?v=98"></script>
+  <script src="receipt.js?v=98"></script>
+  <script src="address.js?v=98"></script>
   <script>
     let view = "dash";
+    /* Deep link from a notification: owner.html?order=<order uuid> opens that order's detail after sign-in. */
+    let pendingOrderOpen = (function () {
+      try {
+        const v = new URLSearchParams(location.search).get("order") || "";
+        return /^[0-9a-f-]{36}$/i.test(v) ? v : "";
+      } catch (e) { return ""; }
+    })();
+    function tryOpenPendingOrder(final) {
+      if (!pendingOrderOpen) return;
+      const o = DataAPI.listOrders().find((x) => String(x.mcoreOrderId) === String(pendingOrderOpen));
+      if (!o && !final) return;
+      pendingOrderOpen = "";
+      try { history.replaceState(history.state, "", location.pathname); } catch (e) {}
+      if (!o) return;
+      showView("orders");
+      openDetail(o.id);
+    }
     let calMonth = klTodayDate();
     let calSelected = todayISO();
     let confirmCb = null;
@@ -188,6 +205,7 @@
       document.getElementById("logout").innerHTML = icon("logout", 18);
       document.getElementById("drawerLogo").src = S().logo || "logo.png";
       showView(view);
+      tryOpenPendingOrder(false);
     }
     /* Lock screen state: "boot" (loading splash) or "auth" (email sign-in). */
     let lockMode = "boot";
@@ -287,6 +305,7 @@
         DataAPI.goLive(DataAPI.getSession());
         document.getElementById("authPassword").value = "";
         unlock();
+        tryOpenPendingOrder(true);
       } catch (ex) {
         document.getElementById("authPassword").value = "";
         errEl.textContent = (ex && ex.message && !/invalid login credentials/i.test(ex.message)) ? slcErrText(ex) : t("loginFail");
@@ -627,7 +646,7 @@
         dateBadge(iso, kind) +
         "<div><div class='oname'>" + escapeHtml(o.name || t("noName")) + "</div>" +
         "<div class='ometa'>" + escapeHtml(when) + (o.mode === "package" ? " · " + t("daysSuffix", { n: dayCount(o) }) : "") + "</div>" +
-        '<div class="pills">' + statusPills(o) + "</div></div>" +
+        '<div class="pills">' + statusPills(o) + riderBadgeHtml(o) + "</div></div>" +
         "<div><div class='oamt'>" + money(orderTotal(o)) + "</div>" +
         (baki > 0 ? "<div class='obaki'>" + t("balanceShort", { amt: money(baki) }) + "</div>" : "") + "</div></button>";
     }
@@ -824,9 +843,20 @@
       openUiSheet("paySheet");
     }
 
+    let ordersFilter = "all";
     function renderOrders() {
       const list = DataAPI.listOrders();
       let html = '<div class="btn-row" style="padding:8px 16px 0"><button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button></div>";
+      const noPodRows = list.filter(riderNoPod);
+      html += '<div class="chips orders-filter" role="group">' +
+        '<button type="button" class="chip' + (ordersFilter === "all" ? " on" : "") + '" data-orders-filter="all" aria-pressed="' + (ordersFilter === "all") + '">' + escapeHtml(t("filterAll")) + "</button>" +
+        '<button type="button" class="chip' + (ordersFilter === "nopod" ? " on" : "") + '" data-orders-filter="nopod" aria-pressed="' + (ordersFilter === "nopod") + '">' + escapeHtml(t("filterNoPod")) + (noPodRows.length ? " · " + noPodRows.length : "") + "</button></div>";
+      if (ordersFilter === "nopod") {
+        const rows = noPodRows.slice().sort((a, b) => primaryDate(b).localeCompare(primaryDate(a))).slice(0, 50);
+        html += rows.length ? rows.map((o) => orderCard(o, "")).join("") : '<p class="hint" style="padding:0 16px">' + escapeHtml(t("noPodEmpty")) + "</p>";
+        document.getElementById("view-orders").innerHTML = html;
+        return;
+      }
       const groups = [
         { id: "quote", title: t("grpQuote"), kind: "overdue" },
         { id: "overdue", title: t("grpOverdue"), kind: "overdue" },
@@ -1216,6 +1246,7 @@
             '<button type="button" class="btn-danger" id="rejectProof" style="width:100%;margin-top:8px">' + t("proofReject") + "</button>"
           : "") +
         "</div>" +
+        riderCardHtml(order, shown) +
         ((paidStatus(order) && !isCancel) ? '<a class="btn-wa" id="waReceipt" href="' + buildWhatsAppUrl(phone, waReceiptText(order)) + '" target="_blank" rel="noopener">' + icon("receipt", 16) + " " + t("sendReceipt") + "</a>" : "") +
         (stages ? "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" : "") +
         ((baki > 0 && !isQuote) ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
@@ -1227,6 +1258,117 @@
         '<button type="button" class="btn btn-danger" id="delOrder" style="width:100%;margin-top:8px">' + t("delete") + "</button>";
       openUiSheet("detailSheet");
       hydrateProofThumbs(document.getElementById("detailBody"));
+      hydrateRiderPod(document.getElementById("detailBody"));
+    }
+
+    /* ---------- Link Rider (v98) ---------- */
+    const RIDER_SINCE = "2026-12-07";
+    const riderFresh = {};   /* orderId -> { token, linkId, expiresAt } just created on this device */
+    function riderTokKey(o) { return "slc-rider-tok:" + (o.mcoreOrderId || o.id); }
+    function riderStoredTok(o) {
+      try {
+        const raw = localStorage.getItem(riderTokKey(o));
+        const v = raw ? JSON.parse(raw) : null;
+        if (!v || !o.rider || String(v.linkId) !== String(o.rider.linkId)) return null;
+        if (v.expiresAt && new Date(v.expiresAt).getTime() < Date.now()) return null;
+        return v;
+      } catch (e) { return null; }
+    }
+    function riderUrl(tok) { return (CONFIG.publicBaseUrl || "").replace(/\/$/, "") + "/rider.html#t=" + tok; }
+    function riderWaText(o, v) {
+      const slot = slotById(o.slot);
+      const iso = primaryDate(o);
+      const when = [iso ? formatDateMy(iso) : "", slot ? slot.label : ""].filter(Boolean).join(", ");
+      /* WhatsApp text is always BM. */
+      return I18N.ms.riderWaMsg.replace(/\{(\w+)\}/g, (_, k) => ({ receipt: o.receiptNo || "", when: when, cafe: CONFIG.cafeName || "Selera Lemuni Cafe", url: riderUrl(v.token), exp: v.expiresAt ? formatDateTimeMy(v.expiresAt) : "" })[k] || "");
+    }
+    function riderEligible(o, shown) {
+      const isDel = isDeliveryOnly() || o.type === "delivery";
+      return isDel && o.paid === true && shown !== "cancelled" && shown !== "done" && shown !== "awaiting_quote";
+    }
+    function riderNoPod(o) {
+      const shown = (typeof canonicalStatus === "function") ? canonicalStatus(o.status) : o.status;
+      const isDel = isDeliveryOnly() || o.type === "delivery";
+      return isDel && shown === "done" && !(o.rider && o.rider.podSaved) && primaryDate(o) >= RIDER_SINCE;
+    }
+    function riderBadgeHtml(o) {
+      const r = o.rider;
+      const shown = (typeof canonicalStatus === "function") ? canonicalStatus(o.status) : o.status;
+      let h = "";
+      if (r && r.podSaved) h += '<span class="spill ok">' + escapeHtml(t("riderPodOk")) + "</span>";
+      else if (r && r.startedAt && shown !== "on_the_way" && shown !== "done") h += '<span class="spill info">' + escapeHtml(t("riderOtw")) + "</span>";
+      else if (r && !r.startedAt && shown !== "done" && shown !== "cancelled") h += '<span class="spill info">' + escapeHtml(t("riderSent")) + "</span>";
+      if ((o.riderIssues || []).length && shown !== "done" && shown !== "cancelled") h += '<span class="spill warn">' + escapeHtml(t("riderIssueBadge")) + "</span>";
+      return h;
+    }
+    function riderReasonText(note) {
+      const m = /^(address|no_answer|other):\s?(.*)$/.exec(String(note || ""));
+      if (!m) return String(note || "");
+      const lab = { address: t("rdReasonAddress"), no_answer: t("rdReasonNoAnswer"), other: t("rdReasonOther") }[m[1]];
+      return lab + (m[2] ? " · " + m[2] : "");
+    }
+    function riderCardHtml(o, shown) {
+      const isDel = isDeliveryOnly() || o.type === "delivery";
+      if (!isDel || shown === "awaiting_quote") return "";
+      const r = o.rider;
+      const elig = riderEligible(o, shown);
+      if (!r && !elig) {
+        if (shown === "done" && riderNoPod(o)) return '<div class="rider-card"><div class="k">' + escapeHtml(t("riderSection")) + '</div><div class="rider-line">' + escapeHtml(t("riderNoPod")) + "</div></div>";
+        return (shown !== "cancelled" && shown !== "done" && o.paid !== true) ? '<p class="hint">' + escapeHtml(t("riderNeedPaid")) + "</p>" : "";
+      }
+      let h = '<div class="rider-card" id="riderCard"><div class="k">' + escapeHtml(t("riderSection")) + "</div>";
+      if (r) {
+        if (shown === "done" || r.doneAt) h += '<div class="rider-line">' + icon("check", 14) + " " + escapeHtml(t("riderStateDone", { time: formatDateTimeMy(r.doneAt || r.podAt || "") })) + "</div>";
+        else if (r.startedAt) h += '<div class="rider-line">' + icon("truck", 14) + " " + escapeHtml(t("riderStateOtw", { time: formatDateTimeMy(r.startedAt) })) + "</div>";
+        else h += '<div class="rider-line">' + icon("clock", 14) + " " + escapeHtml(t("riderStateSent", { time: formatDateTimeMy(r.expiresAt) })) + "</div>";
+        if (r.podSaved) {
+          if (r.podPath) h += '<img class="rider-pod" alt="POD" data-rider-pod="' + escapeHtml(r.podPath) + '" />';
+          else if (r.podDeletedAt) h += '<div class="rider-line hint">' + escapeHtml(t("riderPodDeleted")) + "</div>";
+          if (r.podAt) h += '<div class="rider-line">' + escapeHtml(t("riderPodAt", { time: formatDateTimeMy(r.podAt) })) + "</div>";
+          if (r.podDistM != null) h += '<div class="rider-line">' + icon("pin", 14) + " " + escapeHtml(t("riderDist", { m: Math.round(r.podDistM) })) + (r.podAccM != null ? ' <span class="hint">(' + escapeHtml(t("riderAcc", { m: Math.round(r.podAccM) })) + ")</span>" : "") + "</div>";
+          else if (r.podLat == null) h += '<div class="rider-line hint">' + escapeHtml(t("riderNoGeo")) + "</div>";
+        } else if (shown === "done") h += '<div class="rider-line">' + escapeHtml(t("riderNoPod")) + "</div>";
+      }
+      const issues = o.riderIssues || [];
+      if (issues.length) {
+        h += '<div class="k" style="margin-top:10px">' + escapeHtml(t("riderIssues")) + "</div>" +
+          issues.map((x) => '<div class="rider-issue">' + escapeHtml(formatDateTimeMy(x.at)) + " · " + escapeHtml(riderReasonText(x.note)) + "</div>").join("");
+      }
+      if (elig) {
+        const fresh = riderFresh[o.mcoreOrderId || o.id] || riderStoredTok(o);
+        if (fresh) {
+          h += '<p class="hint">' + escapeHtml(t("riderReady")) + "</p>" +
+            '<a class="btn-wa" id="riderWa" style="white-space:nowrap" href="' + buildWhatsAppUrl("", riderWaText(o, fresh)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + escapeHtml(t(r && !riderFresh[o.mcoreOrderId || o.id] ? "riderResend" : "riderWaOpen")) + "</a>" +
+            '<div class="btn-row"><button type="button" class="btn-ghost" id="riderCopy">' + escapeHtml(t("riderCopyLink")) + "</button>" +
+            '<button type="button" class="btn-ghost" id="riderRegen">' + escapeHtml(t("riderRegen")) + "</button></div>";
+        } else if (r) {
+          h += '<div class="btn-row"><button type="button" class="btn-ghost" id="riderRegen">' + icon("truck", 16) + " " + escapeHtml(t("riderRegen")) + "</button></div>";
+        } else {
+          h += '<button type="button" class="btn-primary" id="riderSend" style="width:100%;margin-top:8px;white-space:nowrap">' + icon("truck", 16) + " " + escapeHtml(t("riderSend")) + "</button>";
+        }
+      }
+      return h + "</div>";
+    }
+    async function hydrateRiderPod(root) {
+      const el = root && root.querySelector("[data-rider-pod]");
+      if (!el) return;
+      const url = await DataAPI.signedPodUrl(el.getAttribute("data-rider-pod"));
+      if (url && document.body.contains(el)) { el.src = url; el.setAttribute("data-pod-url", url); }
+      else if (document.body.contains(el)) el.remove();
+    }
+    async function riderCreate(order) {
+      const btn = document.getElementById("riderSend") || document.getElementById("riderRegen");
+      if (btn) { btn.disabled = true; btn.textContent = t("riderMaking"); }
+      try {
+        const v = await DataAPI.createRiderLink(order);
+        riderFresh[order.mcoreOrderId || order.id] = v;
+        try { localStorage.setItem(riderTokKey(order), JSON.stringify(v)); } catch (e) {}
+        await DataAPI.refreshOrders();
+      } finally {
+        if (btn && document.body.contains(btn)) btn.disabled = false;
+      }
+      showView(view);
+      openDetail(order.id);
     }
 
     document.getElementById("app").addEventListener("click", (e) => {
@@ -1267,6 +1409,8 @@
         openDetail(payRow.getAttribute("data-open-pay-order"));
         return;
       }
+      const of = e.target.closest("[data-orders-filter]");
+      if (of) { ordersFilter = of.getAttribute("data-orders-filter") === "nopod" ? "nopod" : "all"; renderOrders(); return; }
       const go = e.target.closest("[data-go]");
       if (go) { showView(go.getAttribute("data-go")); return; }
       const open = e.target.closest("[data-open]");
@@ -1353,6 +1497,22 @@
         });
         return;
       }
+      if (e.target.closest("#riderSend")) { await riderCreate(order); return; }
+      if (e.target.closest("#riderRegen")) {
+        askConfirm(t("riderRegen"), t("riderRegenConfirm"), t("riderRegen"), () => { riderCreate(order).catch(ownerActionError); });
+        return;
+      }
+      if (e.target.closest("#riderCopy")) {
+        const v = riderFresh[order.mcoreOrderId || order.id] || riderStoredTok(order);
+        if (v) {
+          const url = riderUrl(v.token);
+          const ok = () => showAppToast(t("rdCopied"), 1500);
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, () => {});
+        }
+        return;
+      }
+      const podImg = e.target.closest("[data-pod-url]");
+      if (podImg) { window.open(podImg.getAttribute("data-pod-url"), "_blank", "noopener"); return; }
       if (e.target.id === "confirmProof" || e.target.closest("#confirmProof")) {
         const amt = orderBalance(order);
         const proofMethod = "duitnow";
@@ -2129,6 +2289,7 @@
       try {
         await DataAPI.refreshOrders();
         ownerRerenderSafe();
+        tryOpenPendingOrder(true);
       } catch (err) {
         /* Background read (no owner action): an expired token that refreshes is retried once, silently. */
         if (!again && slcIsAuthError(err) && !slcIsPermError(err) && DataAPI.live && DataAPI.live()) {

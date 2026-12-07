@@ -213,10 +213,68 @@ const DataAPI = {
         uploadedAt: p.created_at,
         storagePath: p.storage_path
       })),
-      statusHistory: (events || []).map((e) => ({ status: e.status, at: e.at || e.created_at, note: e.note })),
+      /* rider_issue rows are rider reports, not status stages. */
+      statusHistory: (events || []).filter((e) => e.status !== "rider_issue").map((e) => ({ status: e.status, at: e.at || e.created_at, note: e.note })),
+      riderIssues: (events || []).filter((e) => e.status === "rider_issue").map((e) => ({ at: e.at || e.created_at, note: e.note || "" }))
+        .sort((a, b) => String(a.at || "").localeCompare(String(b.at || ""))),
+      rider: DataAPI.mapRiderLink(row.slc_rider_links, row.rider),
       createdAt: row.created_at || row.createdAt,
       payments: Array.isArray(row.payments) ? row.payments : (row.paid ? [{ method: "duitnow" }] : [])
     };
+  },
+
+  RIDER_COLS: "id,created_at,expires_at,revoked_at,started_at,done_at,pod_status,pod_path,pod_at,pod_lat,pod_lng,pod_acc_m,pod_dist_m,pod_deleted_at",
+  /* Newest non-revoked rider link (one link = one order); cached objects pass through. */
+  mapRiderLink: function (links, cached) {
+    if (!Array.isArray(links)) return cached || null;
+    const l = links.filter((x) => x && !x.revoked_at).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))[0];
+    if (!l) return null;
+    const num = (v) => (v != null && v !== "" && isFinite(Number(v))) ? Number(v) : null;
+    return {
+      linkId: l.id,
+      createdAt: l.created_at,
+      expiresAt: l.expires_at,
+      startedAt: l.started_at || null,
+      doneAt: l.done_at || null,
+      podSaved: l.pod_status === "saved",
+      podPath: l.pod_status === "saved" ? (l.pod_path || null) : null,
+      podAt: l.pod_at || null,
+      podLat: num(l.pod_lat),
+      podLng: num(l.pod_lng),
+      podAccM: num(l.pod_acc_m),
+      podDistM: num(l.pod_dist_m),
+      podDeletedAt: l.pod_deleted_at || null
+    };
+  },
+
+  /* Owner: new rider link (revokes the old one). Returns { token, linkId, expiresAt }. */
+  createRiderLink: async function (order) {
+    if (!DataAPI.live() || !order || !order.mcoreOrderId) throw new Error("offline");
+    const { data, error } = await DataAPI._sb.rpc("slc_owner_rider_link", { p_order_id: order.mcoreOrderId });
+    if (error) throw error;
+    if (!data || !data.token) throw new Error("no token");
+    return { token: data.token, linkId: data.link_id, expiresAt: data.expires_at };
+  },
+  signedPodUrl: async function (path) {
+    if (!DataAPI.live() || !path || !DataAPI.getSession()) return null;
+    const { data, error } = await DataAPI._sb.storage.from("slc-delivery-pod").createSignedUrl(path, 600);
+    if (error) return null;
+    return data && data.signedUrl;
+  },
+
+  /* Rider page (no login): token from the URL fragment. */
+  riderRpc: async function (fn, args) {
+    const sb = DataAPI.initClient();
+    if (!sb) throw new Error("offline");
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw error;
+    return data;
+  },
+  riderUploadPod: async function (path, blob, mime) {
+    const sb = DataAPI.initClient();
+    const up = await sb.storage.from("slc-delivery-pod").upload(path, blob, { contentType: mime, upsert: false });
+    if (up.error) throw up.error;
+    return true;
   },
 
   listOrders: function () {
@@ -282,7 +340,7 @@ const DataAPI = {
     }
     const { data, error } = await DataAPI._sb
       .from("slc_orders")
-      .select("*, slc_order_events(*), slc_payment_proofs(*)")
+      .select("*, slc_order_events(*), slc_payment_proofs(*), slc_rider_links(" + DataAPI.RIDER_COLS + ")")
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
     if (error) throw error;

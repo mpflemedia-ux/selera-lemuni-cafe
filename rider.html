@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#B8326A" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Penghantaran — Selera Lemuni Cafe</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://wjqhhnjlgoigoagsnsen.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=98" />
+</head>
+<body class="rider-page">
+  <header class="hero">
+    <div class="hero-top"><div id="langSlot"></div></div>
+    <div class="logo-tile sm">
+      <img class="logo" id="logoImg" src="logo.png" alt="Selera Lemuni Cafe" />
+    </div>
+    <span class="pill" id="riderPill">Rider</span>
+    <h1 id="cafeTitle" class="sr-only">Selera Lemuni Cafe</h1>
+  </header>
+  <main class="wrap" style="padding:0 16px 32px" id="riderMain">
+    <div class="card"><p class="hint" id="riderLoading">Membaca penghantaran…</p></div>
+  </main>
+  <div class="overlay" id="overlay" hidden></div>
+  <section class="sheet" id="rdReportSheet" aria-hidden="true" role="dialog" aria-labelledby="rdReportH">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h2 id="rdReportH"></h2><button type="button" class="icon-btn" id="rdReportClose"></button></div>
+    <div class="sheet-body" id="rdReportBody"></div>
+  </section>
+  <script src="config.js?v=98"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
+  <script src="data.js?v=98"></script>
+  <script src="ui.js?v=98"></script>
+  <script src="proofs.js?v=98"></script>
+  <script>
+    /* Rider page: no login. The token lives in the URL fragment (#t=…) so it never reaches a server log or referrer. */
+    const token = (function () {
+      const m = /(?:^#|&)t=([A-Za-z0-9_-]{20,128})/.exec(location.hash || "");
+      return m ? m[1] : "";
+    })();
+    const main = document.getElementById("riderMain");
+    const s = S();
+    document.getElementById("logoImg").src = s.logo || "logo.png";
+    const cafeWa = buildWhatsAppUrl("Salam " + (s.contactName || "Kak Nur") + ", saya rider. Link penghantaran tak boleh dibuka.");
+    let view = null;           /* last slc_rider_view answer */
+    let pod = null;            /* { blob, mime, size, url } prepared photo */
+    let geoP = null;           /* Promise<{lat,lng,acc}|null> started when a photo is picked */
+    let busy = false;
+    let lastErr = "";
+
+    function chrome() {
+      setAppTitle(t("titleRider"));
+      document.documentElement.lang = getLang() === "en" ? "en" : "ms";
+      document.getElementById("langSlot").innerHTML = langToggleHtml();
+      document.getElementById("riderPill").textContent = t("rdPill");
+      const l = document.getElementById("riderLoading");
+      if (l) l.textContent = t("rdLoading");
+    }
+    chrome();
+
+    function errText(code) {
+      const map = { rate: "rdErrRate", type: "rdErrType", size: "rdErrSize", invalid: "rdInvalid", expired: "rdExpired", cancelled: "rdCancelled", note: "rdReportNeedNote", reason: "rdReportNeedReason", no_pod: "rdFinishNeedPod" };
+      return t(map[code] || "rdErrGeneric");
+    }
+    function cafeName() { return (typeof CONFIG !== "undefined" && CONFIG.cafeName) || "Selera Lemuni Cafe"; }
+    function addrOf(v) {
+      const o = { address: v.delivery_address || "", addressParts: (v.address_parts && typeof v.address_parts === "object") ? v.address_parts : null, room: v.room || "" };
+      const line = orderAddressText(o) || v.delivery_address || "";
+      const room = (typeof orderRoomValue === "function") ? orderRoomValue(o) : (o.room || "");
+      return { line: line, room: room, nota: orderLocationNote(o) };
+    }
+    function hasCoords(v) {
+      return v.delivery_lat != null && v.delivery_lng != null && isFinite(Number(v.delivery_lat)) && isFinite(Number(v.delivery_lng));
+    }
+    function mapsUrl(v, a) {
+      if (hasCoords(v)) return "https://www.google.com/maps/search/?api=1&query=" + Number(v.delivery_lat) + "," + Number(v.delivery_lng);
+      return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(a.line);
+    }
+    function wazeUrl(v, a) {
+      if (hasCoords(v)) return "https://waze.com/ul?ll=" + Number(v.delivery_lat) + "," + Number(v.delivery_lng) + "&navigate=yes";
+      return "https://waze.com/ul?q=" + encodeURIComponent(a.line) + "&navigate=yes";
+    }
+    function waOtw(v) {
+      return buildWhatsAppUrl(v.customer_phone || "", t("rdWaOtwMsg", { name: v.customer_name || "", cafe: cafeName(), receipt: v.receipt_no || "" }).replace(/\s+\./g, "."));
+    }
+    function waArrived(v, a) {
+      const nota = a.nota ? " (" + t("rdNota").toLowerCase() + ": " + a.nota + ")" : "";
+      return buildWhatsAppUrl(v.customer_phone || "", t("rdWaArrivedMsg", { name: v.customer_name || "", cafe: cafeName(), receipt: v.receipt_no || "", nota: nota }));
+    }
+    function itemsHtml(v) {
+      const rows = (v.items || []).map((it) => {
+        const line = { id: (typeof slcMenuIdFromCode === "function") ? slcMenuIdFromCode(it.code) : it.code, code: it.code, name: it.name, qty: Number(it.qty) || 1, opts: it.opts || {}, note: it.note || "" };
+        let extra = "";
+        try { extra = itemOptsAndNoteText(line); } catch (e) { extra = line.note; }
+        return '<li><strong>' + line.qty + "×</strong> " + escapeHtml(line.name || "") + (extra ? '<div class="hint">' + escapeHtml(extra) + "</div>" : "") + "</li>";
+      }).join("");
+      if (rows) return '<ul class="rd-items">' + rows + "</ul>";
+      return v.mode === "package" ? '<p class="hint">' + escapeHtml(t("rdPackage")) + "</p>" : '<p class="hint">—</p>';
+    }
+    function stateMsg(msgKey, extra) {
+      main.innerHTML = '<div class="card rd-state"><p>' + escapeHtml(t(msgKey)) + "</p>" + (extra || "") +
+        '<a class="btn-wa" href="' + cafeWa + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + escapeHtml(t("rdContactCafe")) + "</a></div>";
+    }
+    function copyText(text) {
+      const done = () => showAppToast(t("rdCopied"), 1500);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, () => legacyCopy(text, done));
+      } else legacyCopy(text, done);
+    }
+    function legacyCopy(text, done) {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      ta.remove();
+    }
+
+    function render() {
+      chrome();
+      const v = view;
+      if (!v) return;
+      if (v.state === "invalid") return stateMsg("rdInvalid");
+      if (v.state === "expired") return stateMsg("rdExpired");
+      if (v.state === "rate") return stateMsg("rdRate");
+      if (v.state === "cancelled") return stateMsg("rdCancelled", v.receipt_no ? '<p class="hint">' + escapeHtml(v.receipt_no) + "</p>" : "");
+      const a = addrOf(v);
+      const slot = slotById(v.slot);
+      const when = [v.primary_date ? formatDateMy(v.primary_date) : "", slot ? slotLabel(slot) : ""].filter(Boolean).join(" · ");
+      const st = v.state;
+      const stPill = st === "done" ? '<span class="spill ok">' + escapeHtml(t("rdStDone")) + "</span>"
+        : (st === "on_the_way" ? '<span class="spill info">' + escapeHtml(t("rdStOtw")) + "</span>" : '<span class="spill warn">' + escapeHtml(t("rdStPending")) + "</span>");
+      const phone = v.customer_phone || "";
+      let html = '<div class="card rd-head"><div class="k">' + escapeHtml(t("rdOrder")) + '</div><div class="rd-no">' + escapeHtml(v.receipt_no || "—") + "</div>" +
+        '<div class="hint">' + escapeHtml(when) + '</div><div class="pills">' + stPill + "</div></div>";
+      if (st === "done") {
+        html += '<div class="card rd-done">' + iconTile("check", "green") + "<h2>" + escapeHtml(t("rdDoneTitle")) + "</h2>" +
+          (v.done_at ? '<p class="hint">' + escapeHtml(t("rdDoneAt", { time: formatDateTimeMy(v.done_at) })) + "</p>" : "") +
+          "<p>" + escapeHtml(t(v.pod_saved ? "rdDonePod" : "rdDoneNoPod")) + "</p></div>";
+        main.innerHTML = html;
+        return;
+      }
+      html +=
+        '<div class="card"><div class="k">' + escapeHtml(t("rdCustomer")) + '</div><div class="rd-name">' + escapeHtml(v.customer_name || "—") + "</div>" +
+        (phone ? '<button type="button" class="rd-copy" data-copy="' + escapeHtml(phone) + '">' + escapeHtml(phone) + '<span class="hint">' + escapeHtml(t("rdTapCopy")) + "</span></button>" : "") +
+        '<div class="rd-actions">' +
+        (phone ? '<a class="btn-ghost" href="tel:' + escapeHtml(phone.replace(/[^\d+]/g, "")) + '">' + icon("phone", 16) + " " + escapeHtml(t("rdCall")) + "</a>" : "") +
+        (phone ? '<a class="btn-wa" id="rdWaOtw" href="' + waOtw(v) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + escapeHtml(t("rdWaOtw")) + "</a>" : "") +
+        (phone ? '<a class="btn-wa" href="' + waArrived(v, a) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + escapeHtml(t("rdWaArrived")) + "</a>" : "") +
+        "</div></div>" +
+        '<div class="card"><div class="k">' + escapeHtml(t("rdAddress")) + "</div>" +
+        '<button type="button" class="rd-copy rd-addr" data-copy="' + escapeHtml([a.line, a.room ? formatRoomLabel(a.room) : ""].filter(Boolean).join(", ")) + '">' + escapeHtml(a.line || "—") +
+        (a.room ? '<strong class="rd-room">' + escapeHtml(formatRoomLabel(a.room)) + "</strong>" : "") +
+        '<span class="hint">' + escapeHtml(t("rdTapCopy")) + "</span></button>" +
+        (a.nota ? '<div class="k" style="margin-top:10px">' + escapeHtml(t("rdNota")) + '</div><button type="button" class="rd-copy rd-nota" data-copy="' + escapeHtml(a.nota) + '">' + escapeHtml(a.nota) + '<span class="hint">' + escapeHtml(t("rdTapCopy")) + "</span></button>" : "") +
+        '<div class="rd-actions">' +
+        '<a class="btn-ghost" id="rdMaps" href="' + mapsUrl(v, a) + '" target="_blank" rel="noopener">' + icon("pin", 16) + " " + escapeHtml(t("rdMaps")) + "</a>" +
+        '<a class="btn-ghost" id="rdWaze" href="' + wazeUrl(v, a) + '" target="_blank" rel="noopener">' + icon("truck", 16) + " " + escapeHtml(t("rdWaze")) + "</a></div>" +
+        (hasCoords(v) ? "" : '<p class="hint">' + escapeHtml(t("rdNoCoords")) + "</p>") +
+        "</div>" +
+        '<div class="card"><div class="k">' + escapeHtml(t("rdItems")) + "</div>" + itemsHtml(v) + "</div>";
+      if (st === "pending") {
+        html += '<div class="card rd-start"><p class="hint" style="margin:0 0 8px">' + escapeHtml(t("rdStartHint")) + "</p>" +
+          '<button type="button" class="btn-primary" id="rdStart" style="width:100%">' + icon("truck", 16) + " " + escapeHtml(t("rdStartBtn")) + "</button></div>";
+      } else {
+        html += '<div class="card rd-pod"><div class="k">' + escapeHtml(t("rdPodTitle")) + "</div>" +
+          '<p class="hint" style="margin:4px 0 10px">' + escapeHtml(t("rdPodHint")) + "</p>" +
+          (pod ? '<img class="rd-pod-img" src="' + pod.url + '" alt="POD" />' : "") +
+          '<div class="rd-actions">' +
+          '<label class="btn-ghost rd-file">' + icon("camera", 16) + " " + escapeHtml(t(pod ? "rdPodChange" : "rdPodCamera")) +
+          '<input type="file" accept="image/*" capture="environment" id="rdCam" hidden /></label>' +
+          '<label class="btn-ghost rd-file">' + icon("image", 16) + " " + escapeHtml(t("rdPodGallery")) +
+          '<input type="file" accept="image/*" id="rdGal" hidden /></label></div>' +
+          '<p class="err' + (lastErr ? " show" : "") + '" id="rdErr">' + escapeHtml(lastErr) + "</p>" +
+          '<button type="button" class="btn-primary" id="rdFinish" style="width:100%;margin-top:8px"' + (pod && !busy ? "" : " disabled") + ">" +
+          icon("check", 16) + " " + escapeHtml(lastErr && pod ? t("rdRetry") : t("rdFinish")) + "</button>" +
+          '<p class="hint" id="rdProgress" aria-live="polite"></p></div>';
+      }
+      html += '<button type="button" class="btn btn-ghost rd-report" id="rdReport" style="width:100%;margin-top:12px">' + escapeHtml(t("rdReport")) + "</button>";
+      if (v.expires_at) html += '<p class="hint" style="text-align:center">' + escapeHtml(t("rdLinkExpires", { time: formatDateTimeMy(v.expires_at) })) + "</p>";
+      main.innerHTML = html;
+    }
+
+    async function load() {
+      if (!token) { view = { state: "invalid" }; render(); return; }
+      try {
+        view = await DataAPI.riderRpc("slc_rider_view", { p_token: token });
+      } catch (e) {
+        main.innerHTML = '<div class="card"><p>' + escapeHtml(t("rdErrGeneric")) + '</p><button type="button" class="btn-primary" id="rdReload" style="width:100%">' + escapeHtml(t("rdRetry")) + "</button></div>";
+        return;
+      }
+      render();
+    }
+
+    async function startTrip() {
+      if (!view || view.state !== "pending") return;
+      try {
+        const r = await DataAPI.riderRpc("slc_rider_start", { p_token: token });
+        if (r && r.ok) { view.state = "on_the_way"; render(); showAppToast(t("rdStarted"), 2500); }
+        else if (r && r.error) { showAppToast(errText(r.error), 3000); load(); }
+      } catch (e) { showAppToast(t("rdErrGeneric"), 2500); }
+    }
+
+    function getGeo() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve(null);
+        let done = false;
+        const fin = (v) => { if (!done) { done = true; resolve(v); } };
+        setTimeout(() => fin(null), 9000);
+        try {
+          navigator.geolocation.getCurrentPosition(
+            (p) => fin({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+            () => fin(null),
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+          );
+        } catch (e) { fin(null); }
+      });
+    }
+
+    async function pickFile(file) {
+      if (!file) return;
+      lastErr = "";
+      geoP = getGeo();
+      const prog = document.getElementById("rdProgress");
+      if (prog) prog.textContent = t("rdPreparing");
+      try {
+        const prep = await compressProofFile(file);
+        if (prep.mime === "application/pdf") throw new Error(t("rdErrType"));
+        if (pod && pod.url) try { URL.revokeObjectURL(pod.url); } catch (e) {}
+        pod = { blob: prep.blob, mime: prep.mime, size: prep.size || prep.blob.size, url: URL.createObjectURL(prep.blob) };
+      } catch (e) {
+        lastErr = (e && e.message) || t("rdErrType");
+      }
+      render();
+    }
+
+    async function finish() {
+      if (busy) return;
+      if (!pod) { lastErr = t("rdFinishNeedPod"); render(); return; }
+      busy = true; lastErr = "";
+      const btn = document.getElementById("rdFinish");
+      if (btn) btn.disabled = true;
+      const prog = (msg) => { const p = document.getElementById("rdProgress"); if (p) p.textContent = msg; };
+      try {
+        const begin = await DataAPI.riderRpc("slc_rider_begin_pod", { p_token: token, p_mime: pod.mime, p_size: pod.size });
+        if (!begin || !begin.ok) {
+          if (begin && begin.error === "pod_saved") { await load(); return; }
+          throw new Error(errText(begin && begin.error));
+        }
+        let upErr = null;
+        for (let i = 1; i <= 3; i++) {
+          prog(t("rdUploading", { n: i }));
+          try { await DataAPI.riderUploadPod(begin.path, pod.blob, pod.mime); upErr = null; break; }
+          catch (e) { upErr = e; if (i < 3) await new Promise((r) => setTimeout(r, 1200 * i)); }
+        }
+        if (upErr) throw new Error(t("rdUploadFail"));
+        prog(t("rdSaving"));
+        const g = geoP ? await geoP : null;
+        const fin = await DataAPI.riderRpc("slc_rider_finish", { p_token: token, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null, p_acc: g ? Math.round(g.acc) : null });
+        if (!fin || !fin.ok) throw new Error(errText(fin && fin.error));
+        if (pod.url) try { URL.revokeObjectURL(pod.url); } catch (e) {}
+        pod = null;
+        busy = false;
+        await load();
+        return;
+      } catch (e) {
+        lastErr = (e && e.message && !/fetch|network/i.test(e.message)) ? e.message : t("rdUploadFail");
+      }
+      busy = false;
+      render();
+    }
+
+    /* Report sheet */
+    let reportReason = "";
+    function openReport() {
+      reportReason = "";
+      document.getElementById("rdReportH").textContent = t("rdReportTitle");
+      const close = document.getElementById("rdReportClose");
+      close.innerHTML = icon("close", 18);
+      close.setAttribute("aria-label", t("close"));
+      renderReport();
+      openUiSheet("rdReportSheet");
+    }
+    function renderReport() {
+      const opt = (id, key) => '<button type="button" class="chip' + (reportReason === id ? " on" : "") + '" data-reason="' + id + '" aria-pressed="' + (reportReason === id) + '">' + escapeHtml(t(key)) + "</button>";
+      const prev = document.getElementById("rdNote");
+      const note = prev ? prev.value : "";
+      document.getElementById("rdReportBody").innerHTML =
+        '<div class="chips rd-reasons" role="group">' + opt("address", "rdReasonAddress") + opt("no_answer", "rdReasonNoAnswer") + opt("other", "rdReasonOther") + "</div>" +
+        '<label for="rdNote">' + escapeHtml(t("rdReportNote")) + '</label><textarea class="field" id="rdNote" maxlength="200" rows="3"></textarea>' +
+        '<p class="err" id="rdReportErr"></p>' +
+        '<button type="button" class="btn-primary" id="rdReportSend" style="width:100%;margin-top:8px">' + escapeHtml(t("rdReportSend")) + "</button>";
+      document.getElementById("rdNote").value = note;
+    }
+    async function sendReport() {
+      const errEl = document.getElementById("rdReportErr");
+      const note = (document.getElementById("rdNote").value || "").trim();
+      const fail = (msg) => { errEl.textContent = msg; errEl.classList.add("show"); };
+      if (!reportReason) return fail(t("rdReportNeedReason"));
+      if (reportReason === "other" && !note) return fail(t("rdReportNeedNote"));
+      const btn = document.getElementById("rdReportSend");
+      btn.disabled = true;
+      try {
+        const r = await DataAPI.riderRpc("slc_rider_report", { p_token: token, p_reason: reportReason, p_note: note });
+        if (!r || !r.ok) { btn.disabled = false; return fail(errText(r && r.error)); }
+        closeUiSheets();
+        showAppToast(t("rdReportSent"), 2500);
+      } catch (e) { btn.disabled = false; fail(t("rdErrGeneric")); }
+    }
+
+    document.addEventListener("click", (e) => {
+      const c = e.target.closest("[data-copy]");
+      if (c) { copyText(c.getAttribute("data-copy")); return; }
+      if (e.target.closest("#rdStart")) { startTrip(); return; }
+      if (e.target.closest("#rdWaOtw")) { if (view && view.state === "pending") startTrip(); return; }
+      if (e.target.closest("#rdFinish")) { finish(); return; }
+      if (e.target.closest("#rdReport")) { openReport(); return; }
+      if (e.target.closest("#rdReportClose") || e.target.id === "overlay") { closeUiSheets(); return; }
+      if (e.target.closest("#rdReportSend")) { sendReport(); return; }
+      if (e.target.closest("#rdReload")) { load(); return; }
+      const r = e.target.closest("[data-reason]");
+      if (r) { reportReason = r.getAttribute("data-reason"); renderReport(); return; }
+    });
+    document.addEventListener("change", (e) => {
+      if (e.target && (e.target.id === "rdCam" || e.target.id === "rdGal")) {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = "";
+        pickFile(f);
+      }
+    });
+    bindLangToggle(() => {
+      if (document.getElementById("rdReportSheet").classList.contains("open")) renderReport();
+      if (view) render(); else chrome();
+    });
+    window.slcPageBusy = function () { return busy || !!pod; };
+    load();
+  </script>
+  <script>
+    slcSwInit();
+  </script>
+</body>
+</html>
