@@ -10,6 +10,7 @@
     if (!el) return;
     if (!order) { el.innerHTML = '<p class="hint">' + t("orderNotFound") + "</p>"; return; }
     if (typeof applyPrintPage === "function") applyPrintPage("a4");
+    setPrintName(docFileName(order, "a4"));
     const shareText = t("shareReceiptLead") + " " + (order.receiptNo || "") + " — " + S().cafeName + "\n" + (order.name || "") + "\n" + t("total") + ": " + money(orderTotal(order));
     el.innerHTML = '<div class="no-print r-toolbar">' +
       (opts.onBack ? '<button type="button" class="btn-ghost" data-rv="back">← ' + t("back") + "</button>" : "") +
@@ -25,16 +26,16 @@
     on("small", () => opts.onSmall(order));
     on("pdf", () => {
       if (typeof applyPrintPage === "function") applyPrintPage("a4");
-      window.print();
+      printAs(docFileName(order, "a4"));
     });
     on("png", async () => {
       try {
         const canvas = await receiptPaperCanvas(paper(), "a4");
         const a = document.createElement("a");
         a.href = canvas.toDataURL("image/png");
-        a.download = "resit-selera-lemuni.png";
+        a.download = docFileName(order, "a4") + ".png";
         a.click();
-      } catch (err) { window.print(); }
+      } catch (err) { printAs(docFileName(order, "a4")); }
     });
     on("share", async () => {
       try {

@@ -476,6 +476,7 @@
     const paperViews = { receipt: 1, do: 1 };
     function showView(name, extra) {
       applyOwnerChrome();
+      setPrintName("");
       if (paperViews[name] && typeof closeUiSheets === "function") closeUiSheets();
       if (typeof applyPrintPage === "function") applyPrintPage(name === "do" ? "do" : "a4");
       else if (typeof applyReceiptPrintPage === "function") applyReceiptPrintPage("a4");
@@ -515,7 +516,7 @@
     }
 
     function applyOwnerChrome() {
-      document.title = t("titleOwner");
+      setAppTitle(t("titleOwner"));
       document.documentElement.lang = getLang() === "en" ? "en" : "ms";
       const pinSlot = document.getElementById("pinLangSlot");
       if (pinSlot) pinSlot.innerHTML = langToggleHtml();
@@ -2013,9 +2014,11 @@
         '<div class="pp-pack" data-kind="' + (isRk ? "rk" : "do") + '">' +
         (papers || '<p class="hint" style="padding:0 16px">' + t("printNothing") + "</p>") + "</div>";
       document.getElementById("backPack").onclick = () => printPackBack();
+      const packName = packFileName(isRk ? "rk" : "do", pk.date, orders);
+      if (orders.length) setPrintName(packName);
       document.getElementById("printPack").onclick = () => {
         if (typeof applyPrintPage === "function") applyPrintPage("do");
-        window.print();
+        printAs(packName);
       };
     }
     function printPackBack() {
@@ -2041,10 +2044,11 @@
         '<button type="button" class="btn-wa" id="shareDo" style="width:auto;margin:0">' + t("shareWa") + "</button></div>" +
         deliveryOrderHtml(order);
       el.setAttribute("data-oid", order.id);
+      setPrintName(docFileName(order, "do"));
       document.getElementById("backDo").onclick = () => { showView("orders"); if (typeof openDetail === "function") openDetail(order.id); };
       document.getElementById("dlDoPdf").onclick = () => {
         if (typeof applyPrintPage === "function") applyPrintPage("do");
-        window.print();
+        printAs(docFileName(order, "do"));
       };
       document.getElementById("dlDoPng").onclick = async () => {
         const paper = document.getElementById("doPaper");
@@ -2052,9 +2056,9 @@
           const canvas = await receiptPaperCanvas(paper, "do");
           const a = document.createElement("a");
           a.href = canvas.toDataURL("image/png");
-          a.download = "do-selera-lemuni.png";
+          a.download = docFileName(order, "do") + ".png";
           a.click();
-        } catch (err) { window.print(); }
+        } catch (err) { printAs(docFileName(order, "do")); }
       };
       document.getElementById("shareDo").onclick = async () => {
         const paper = document.getElementById("doPaper");

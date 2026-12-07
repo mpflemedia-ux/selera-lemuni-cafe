@@ -435,6 +435,8 @@ const I18N = {
     orderLabel: "Pesanan {no}",
     titleOwner: "Pemilik — Selera Lemuni Cafe",
     titleTrack: "Jejak pesanan — Selera Lemuni Cafe",
+    packFileRk: "Resit kecil {date} ({n} order)",
+    packFileDo: "DO {date} ({n} order)",
     titleMenu: "Selera Lemuni Cafe",
     calPrev: "Bulan sebelumnya",
     calNext: "Bulan seterusnya",
@@ -990,6 +992,8 @@ const I18N = {
     orderLabel: "Order {no}",
     titleOwner: "Owner — Selera Lemuni Cafe",
     titleTrack: "Track order — Selera Lemuni Cafe",
+    packFileRk: "Small receipts {date} ({n} orders)",
+    packFileDo: "DO {date} ({n} orders)",
     titleMenu: "Selera Lemuni Cafe",
     calPrev: "Previous month",
     calNext: "Next month",
@@ -1681,6 +1685,68 @@ function deliveryOrderNo(order) {
   if (/^DO-/i.test(raw)) return raw;
   return "DO-" + raw;
 }
+/* v97: file names follow the document number (Save as PDF uses document.title; PNG uses a.download).
+   docFileName: SLC-2612-0114 / DO-2612-0114; no number -> old generic name.
+   printAs(name): title = name while the print dialog is open; window.__printTitle stops
+   setAppTitle() (owner/track chrome) from overwriting it. Restore on afterprint / focus /
+   tab visible, never earlier than 2s after printAs (Android print does not block), 60s backstop. */
+function safeFileName(s) {
+  return String(s == null ? "" : s).replace(/[^\p{L}\p{N}\- ()]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+}
+function docFileName(order, kind) {
+  const isDo = kind === "do";
+  const rno = String((order && order.receiptNo) || "").trim();
+  const name = /\d/.test(rno) ? safeFileName(isDo ? deliveryOrderNo(order) : rno) : "";
+  return name || (isDo ? "do-selera-lemuni" : "resit-selera-lemuni");
+}
+function packFileName(kind, iso, orders) {
+  const list = orders || [];
+  if (list.length === 1) return docFileName(list[0], kind === "rk" ? "a4" : "do");
+  const d = String(iso || (typeof todayISO === "function" ? todayISO() : "")).split("-");
+  const date = d.length === 3 ? d[2] + "-" + d[1] + "-" + d[0] : "";
+  return safeFileName(t(kind === "rk" ? "packFileRk" : "packFileDo", { date: date, n: list.length }));
+}
+const PRINT_TITLE_MIN_MS = 2000, PRINT_TITLE_MAX_MS = 60000;
+let printTitleState = null;
+function setAppTitle(title) {
+  if (window.__printTitle) { window.__printTitleBase = title; return; }
+  document.title = title;
+}
+function setPrintName(name) { window.__printName = name ? safeFileName(name) : ""; }
+function startPrintTitle(name) {
+  const n = safeFileName(name);
+  if (!n) return false;
+  if (!window.__printTitle) window.__printTitleBase = document.title;
+  if (printTitleState) clearTimeout(printTitleState.max);
+  window.__printTitle = n;
+  document.title = n;
+  printTitleState = { since: Date.now(), wait: 0, max: setTimeout(function () { restorePrintTitle(true); }, PRINT_TITLE_MAX_MS) };
+  return true;
+}
+function restorePrintTitle(force) {
+  const st = printTitleState;
+  if (!st || !window.__printTitle) return;
+  const left = PRINT_TITLE_MIN_MS - (Date.now() - st.since);
+  if (!force && left > 0) {
+    if (!st.wait) st.wait = setTimeout(function () { st.wait = 0; restorePrintTitle(); }, left);
+    return;
+  }
+  clearTimeout(st.max); if (st.wait) clearTimeout(st.wait);
+  printTitleState = null;
+  window.__printTitle = "";
+  document.title = window.__printTitleBase || document.title;
+}
+function printAs(name) {
+  startPrintTitle(name);
+  window.print();
+}
+if (typeof window !== "undefined" && !window.__printTitleBound) {
+  window.__printTitleBound = true;
+  window.addEventListener("beforeprint", function () { if (!window.__printTitle && window.__printName) startPrintTitle(window.__printName); });
+  window.addEventListener("afterprint", function () { restorePrintTitle(); });
+  window.addEventListener("focus", function () { restorePrintTitle(); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") restorePrintTitle(); });
+}
 function orderNoteText(order) {
   if (!order) return "";
   return String(order.notes || order.note || "").trim();
@@ -1721,7 +1787,7 @@ async function sharePaperFile(order, paper, kind) {
   if (!blob) throw new Error("no-image");
   const isDo = kind === "do";
   const no = isDo ? deliveryOrderNo(order) : ((order && order.receiptNo) || "");
-  const file = new File([blob], isDo ? "do-selera-lemuni.png" : "resit-selera-lemuni.png", { type: "image/png" });
+  const file = new File([blob], docFileName(order, isDo ? "do" : "a4") + ".png", { type: "image/png" });
   const lead = typeof t === "function" ? t(isDo ? "shareDoLead" : "shareReceiptLead") : (isDo ? "DO" : "Resit");
   const text = lead + " " + no + " — " + (((typeof S === "function" && S().cafeName) || "Selera Lemuni Cafe"));
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
