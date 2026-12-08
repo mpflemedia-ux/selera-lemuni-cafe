@@ -381,6 +381,10 @@ function itemAddons(item) {
   return a.filter((x) => x && typeof x === "object" && String(x.key || "").trim() && isFinite(Number(x.price)) && Number(x.price) >= 0);
 }
 function hasAddons(item) { return itemAddons(item).length > 0; }
+/* Menu card [+] opens the options sheet when the item has a choice, a paid add-on, or the owner's "customer note field" (hasNote). */
+function itemHasSheet(item) {
+  return !!(item && (item.hasNB || item.hasCook || item.hasSayur || hasAddons(item) || item.hasNote === true));
+}
 function selectedAddons(opts, item) {
   const keys = opts && typeof opts === "object" && Array.isArray(opts.addons) ? opts.addons : [];
   const list = itemAddons(item);

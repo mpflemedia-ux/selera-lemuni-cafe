@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=100" />
+  <link rel="stylesheet" href="styles.css?v=101" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,17 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=100"></script>
+  <script src="config.js?v=101"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=100"></script>
-  <script src="ui.js?v=100"></script>
-  <script src="proofs.js?v=100"></script>
-  <script src="expenses.js?v=100"></script>
-  <script src="stock.js?v=100"></script>
+  <script src="data.js?v=101"></script>
+  <script src="ui.js?v=101"></script>
+  <script src="proofs.js?v=101"></script>
+  <script src="expenses.js?v=101"></script>
+  <script src="stock.js?v=101"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=100"></script>
-  <script src="receipt.js?v=100"></script>
-  <script src="address.js?v=100"></script>
+  <script src="delivery.js?v=101"></script>
+  <script src="receipt.js?v=101"></script>
+  <script src="address.js?v=101"></script>
   <script>
     let view = "dash";
     /* Deep link from a notification: owner.html?order=<order uuid> opens that order's detail after sign-in. */
@@ -929,7 +929,7 @@
         if (!items.length) return;
         html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
         items.forEach((m) => {
-          const hasOpts = m.hasNB || m.hasCook || m.hasSayur || hasAddons(m);
+          const hasOpts = itemHasSheet(m);
           const dispName = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
           const lines = manualLines.filter((l) => String(l.id) === String(m.id));
           const totalQty = lines.reduce((s, l) => s + l.qty, 0);
@@ -1439,7 +1439,7 @@
     function changeManualQty(id, delta, subIdx) {
       const item = (S().menu || []).find((m) => String(m.id) === String(id));
       if (!item) return;
-      const hasOpts = item.hasNB || item.hasCook || item.hasSayur || hasAddons(item);
+      const hasOpts = itemHasSheet(item);
       if (!hasOpts) {
         let line = manualLines.find((l) => String(l.id) === String(id) && !Object.keys(l.opts || {}).length);
         if (!line && delta > 0) { addManualLine(item, {}, ""); return; }
@@ -1759,6 +1759,7 @@
         '<label><input type="checkbox" id="emNB"' + (m.hasNB ? " checked" : "") + '> ' + t("optNbChoice") + '</label>' +
         '<label><input type="checkbox" id="emCook"' + (m.hasCook ? " checked" : "") + '> ' + t("optCookChoice") + '</label>' +
         '<label><input type="checkbox" id="emSayur"' + (m.hasSayur ? " checked" : "") + '> ' + t("optVegChoice") + '</label>' +
+        '<label><input type="checkbox" id="emNote"' + (m.hasNote === true ? " checked" : "") + '> ' + t("optNoteField") + '</label>' +
         menuAddonsEditor(m) +
         '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
         '<button type="button" class="btn-primary" data-save-menu="' + m.id + '">' + t("save") + "</button>" +
@@ -2082,7 +2083,8 @@
         if (protSel && protSel.getAttribute("data-need-pick") === "1" && !protSel.value) { showAppToast(t("protRequired"), 3000); protSel.focus(); return; }
         const patch = {
           name: val("emName"), price: Number(val("emPrice")) || 0, category: val("emCat"), desc: val("emDesc"), protein: protSel ? protSel.value : val("emProt"),
-          hasNB: document.getElementById("emNB").checked, hasCook: document.getElementById("emCook").checked, hasSayur: document.getElementById("emSayur").checked
+          hasNB: document.getElementById("emNB").checked, hasCook: document.getElementById("emCook").checked, hasSayur: document.getElementById("emSayur").checked,
+          hasNote: !!(document.getElementById("emNote") && document.getElementById("emNote").checked)
         };
         const ph = document.getElementById("emPhoto").files[0];
         const removePhoto = document.getElementById("emPhoto").getAttribute("data-photo-remove") === "1";
