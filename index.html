@@ -871,7 +871,7 @@
       if (!item) return;
       if (btn.getAttribute("data-act") === "dec") { decItem(id); return; }
       if (!document.getElementById("orderDate").value) { alert(t("pickDateFirst")); return; }
-      if (item.hasNB || item.hasCook || item.hasSayur || hasAddons(item)) openOptions(item);
+      if (itemHasSheet(item)) openOptions(item);
       else addLine(item, {}, "");
     });
     document.getElementById("optBody").addEventListener("click", (e) => {

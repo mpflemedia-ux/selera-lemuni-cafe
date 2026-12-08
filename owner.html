@@ -929,7 +929,7 @@
         if (!items.length) return;
         html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
         items.forEach((m) => {
-          const hasOpts = m.hasNB || m.hasCook || m.hasSayur || hasAddons(m);
+          const hasOpts = itemHasSheet(m);
           const dispName = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
           const lines = manualLines.filter((l) => String(l.id) === String(m.id));
           const totalQty = lines.reduce((s, l) => s + l.qty, 0);
@@ -1439,7 +1439,7 @@
     function changeManualQty(id, delta, subIdx) {
       const item = (S().menu || []).find((m) => String(m.id) === String(id));
       if (!item) return;
-      const hasOpts = item.hasNB || item.hasCook || item.hasSayur || hasAddons(item);
+      const hasOpts = itemHasSheet(item);
       if (!hasOpts) {
         let line = manualLines.find((l) => String(l.id) === String(id) && !Object.keys(l.opts || {}).length);
         if (!line && delta > 0) { addManualLine(item, {}, ""); return; }
@@ -1759,6 +1759,7 @@
         '<label><input type="checkbox" id="emNB"' + (m.hasNB ? " checked" : "") + '> ' + t("optNbChoice") + '</label>' +
         '<label><input type="checkbox" id="emCook"' + (m.hasCook ? " checked" : "") + '> ' + t("optCookChoice") + '</label>' +
         '<label><input type="checkbox" id="emSayur"' + (m.hasSayur ? " checked" : "") + '> ' + t("optVegChoice") + '</label>' +
+        '<label><input type="checkbox" id="emNote"' + (m.hasNote === true ? " checked" : "") + '> ' + t("optNoteField") + '</label>' +
         menuAddonsEditor(m) +
         '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
         '<button type="button" class="btn-primary" data-save-menu="' + m.id + '">' + t("save") + "</button>" +
@@ -2082,7 +2083,8 @@
         if (protSel && protSel.getAttribute("data-need-pick") === "1" && !protSel.value) { showAppToast(t("protRequired"), 3000); protSel.focus(); return; }
         const patch = {
           name: val("emName"), price: Number(val("emPrice")) || 0, category: val("emCat"), desc: val("emDesc"), protein: protSel ? protSel.value : val("emProt"),
-          hasNB: document.getElementById("emNB").checked, hasCook: document.getElementById("emCook").checked, hasSayur: document.getElementById("emSayur").checked
+          hasNB: document.getElementById("emNB").checked, hasCook: document.getElementById("emCook").checked, hasSayur: document.getElementById("emSayur").checked,
+          hasNote: !!(document.getElementById("emNote") && document.getElementById("emNote").checked)
         };
         const ph = document.getElementById("emPhoto").files[0];
         const removePhoto = document.getElementById("emPhoto").getAttribute("data-photo-remove") === "1";
