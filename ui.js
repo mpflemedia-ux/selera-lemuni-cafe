@@ -2013,7 +2013,7 @@ function receiptModel(order) {
     : (typeof todayISO === "function" ? receiptDayDate(todayISO()) : "");
   const lines = (order.mode === "package")
     ? (order.days || []).map((d) => ({ menu: packageDayLabel(d), sub: "", qty: 1, unit: s.packagePrice, total: s.packagePrice }))
-    : (order.items || []).map((l) => {
+    : sortedOrderLines(order.items).map((l) => {
         const extra = (typeof itemOptsAndNoteText === "function")
           ? itemOptsAndNoteText(l)
           : ((typeof optsText === "function") ? optsText(l.opts, typeof menuById === "function" ? menuById(l.id) : null) : "");
@@ -2130,7 +2130,7 @@ function deliveryOrderHtml(order) {
   const slotTxt = slot ? ((typeof slotLabel === "function") ? slotLabel(slot) : (slot.label || "")) : "";
   const foodLines = (order.mode === "package")
     ? (order.days || []).map((d) => ({ menu: packageDayLabel(d), sub: "", qty: 1 }))
-    : (order.items || []).map((l) => {
+    : sortedOrderLines(order.items).map((l) => {
         const extra = (typeof itemOptsAndNoteText === "function")
           ? itemOptsAndNoteText(l)
           : ((typeof optsText === "function") ? optsText(l.opts, typeof menuById === "function" ? menuById(l.id) : null) : "");

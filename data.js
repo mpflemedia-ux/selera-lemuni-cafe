@@ -40,7 +40,11 @@ function slcApplyPublicMenu(payload) {
   /* Do not merge stale remote hourly slots; the cafe uses a fixed 10:00 am – 1:00 pm window. */
   if (typeof CONFIG !== "undefined" && CONFIG.slots && CONFIG.slots.length) merge.slots = CONFIG.slots;
   else if (st.slots != null) merge.slots = st.slots;
-  if (Array.isArray(st.menu) && st.menu.length) merge.menu = st.menu;
+  if (Array.isArray(st.menu) && st.menu.length) {
+    merge.menu = st.menu;
+    /* v102: set only when THIS payload carried a menu (rider.html sorts lines only then; a cached menu does not count). */
+    if (typeof DataAPI !== "undefined") DataAPI._menuLive = true;
+  }
   if (typeof saveSettings === "function") {
     /* write through local cache so S() sees remote prices, but avoid re-entrant remote sync loops */
     try {
@@ -107,6 +111,7 @@ const DataAPI = {
         DataAPI._offlineReason = "not-configured";
         return "local";
       }
+      DataAPI._menuLive = false;
       try {
         const { data, error } = await sb.rpc("slc_get_public_menu", { p_token: CONFIG.supabase.publicToken });
         if (error) throw error;

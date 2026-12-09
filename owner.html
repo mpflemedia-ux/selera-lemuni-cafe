@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=101" />
+  <link rel="stylesheet" href="styles.css?v=102" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,17 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=101"></script>
+  <script src="config.js?v=102"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=101"></script>
-  <script src="ui.js?v=101"></script>
-  <script src="proofs.js?v=101"></script>
-  <script src="expenses.js?v=101"></script>
-  <script src="stock.js?v=101"></script>
+  <script src="data.js?v=102"></script>
+  <script src="ui.js?v=102"></script>
+  <script src="proofs.js?v=102"></script>
+  <script src="expenses.js?v=102"></script>
+  <script src="stock.js?v=102"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=101"></script>
-  <script src="receipt.js?v=101"></script>
-  <script src="address.js?v=101"></script>
+  <script src="delivery.js?v=102"></script>
+  <script src="receipt.js?v=102"></script>
+  <script src="address.js?v=102"></script>
   <script>
     let view = "dash";
     /* Deep link from a notification: owner.html?order=<order uuid> opens that order's detail after sign-in. */
@@ -1177,7 +1177,7 @@
       if (order.mode === "package") {
         itemsHtml = (order.days || []).map((d) => '<div class="item-row"><div class="left">' + escapeHtml(packageDayLabel(d)) + '<div class="sub">' + money(S().packagePrice) + '</div></div><div>' + money(S().packagePrice) + "</div></div>").join("");
       } else {
-        itemsHtml = (order.items || []).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml((typeof itemDisplayName === "function") ? itemDisplayName(l) : (l.name || "")) + ((typeof itemSubHtml === "function") ? itemSubHtml(l) : ('<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div>")) + "</div><div>" + money(lineTotal(l)) + "</div></div>").join("");
+        itemsHtml = sortedOrderLines(order.items).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml((typeof itemDisplayName === "function") ? itemDisplayName(l) : (l.name || "")) + ((typeof itemSubHtml === "function") ? itemSubHtml(l) : ('<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div>")) + "</div><div>" + money(lineTotal(l)) + "</div></div>").join("");
       }
       const lala = lalamoveTotal(order);
       if (isDeliveryOnly() || order.type === "delivery") {
