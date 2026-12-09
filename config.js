@@ -975,7 +975,7 @@ function waOrderToCafe(order, link) {
   if (order.mode === "package") {
     (order.days || []).forEach((d) => L.push("• " + packageDayLabel(d) + " × 1 — " + money(s.packagePrice)));
   } else {
-    (order.items || []).forEach((l) => {
+    sortedOrderLines(order.items).forEach((l) => {
       const item = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : menuById(l.id);
       const name = (typeof itemNameBm === "function") ? itemNameBm(l) : ((item && item.name) || l.name || "Menu");
       L.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
@@ -1143,6 +1143,21 @@ function menuCategoryOrder(menu) {
 /* Customer sections after the untitled main block (Set + Grill), e.g. lauk, tambahan, frozen. */
 function menuSectionOrder(menu) {
   return menuCategoryOrder(menu).filter((c) => !isMainSectionCat(c));
+}
+/* Display order for an order's lines (v102): same section order as the customer menu (payload.categories),
+   then position in payload.menu, then the stored order. Lines whose item is not in the menu go last, in stored order.
+   Returns a NEW array; order.items is never changed (Edit Item / saves keep the stored order and indexes). */
+function sortedOrderLines(items) {
+  const list = Array.isArray(items) ? items : [];
+  const menu = (typeof S === "function" ? S().menu : null) || [];
+  const cats = menuCategoryOrder(menu);
+  const big = 1e6;
+  return list.map((l, i) => {
+    const it = (typeof catalogItemForLine === "function") ? catalogItemForLine(l) : null;
+    const pos = it ? menu.findIndex((m) => m && (String(m.id) === String(it.id) || (!!it.code && m.code === it.code))) : -1;
+    const ci = it ? cats.indexOf(String(it.category == null ? "" : it.category)) : -1;
+    return { l: l, i: i, c: it && ci >= 0 ? ci : big, p: pos >= 0 ? pos : big };
+  }).sort((a, b) => a.c - b.c || a.p - b.p || a.i - b.i).map((x) => x.l);
 }
 
 function proteinById(id) {

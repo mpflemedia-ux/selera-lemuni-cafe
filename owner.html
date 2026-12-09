@@ -1177,7 +1177,7 @@
       if (order.mode === "package") {
         itemsHtml = (order.days || []).map((d) => '<div class="item-row"><div class="left">' + escapeHtml(packageDayLabel(d)) + '<div class="sub">' + money(S().packagePrice) + '</div></div><div>' + money(S().packagePrice) + "</div></div>").join("");
       } else {
-        itemsHtml = (order.items || []).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml((typeof itemDisplayName === "function") ? itemDisplayName(l) : (l.name || "")) + ((typeof itemSubHtml === "function") ? itemSubHtml(l) : ('<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div>")) + "</div><div>" + money(lineTotal(l)) + "</div></div>").join("");
+        itemsHtml = sortedOrderLines(order.items).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml((typeof itemDisplayName === "function") ? itemDisplayName(l) : (l.name || "")) + ((typeof itemSubHtml === "function") ? itemSubHtml(l) : ('<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div>")) + "</div><div>" + money(lineTotal(l)) + "</div></div>").join("");
       }
       const lala = lalamoveTotal(order);
       if (isDeliveryOnly() || order.type === "delivery") {

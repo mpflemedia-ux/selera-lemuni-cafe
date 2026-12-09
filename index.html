@@ -786,7 +786,7 @@
         html += "<p><strong>" + t("package") + "</strong> — " + dayCount(order) + " × " + money(S().packagePrice) + "</p>";
         html += (order.days || []).map((d) => "<p>" + escapeHtml(packageDayLabel(d)) + "</p>").join("");
       } else {
-        html += (order.items || []).map((l) => {
+        html += sortedOrderLines(order.items).map((l) => {
           const extra = (typeof itemOptsAndNoteText === "function") ? itemOptsAndNoteText(l) : optsText(l.opts, menuById(l.id));
           const shown = (typeof itemDisplayName === "function" && menuById(l.id)) ? itemDisplayName(menuById(l.id)) : l.name;
           return "<p>" + escapeHtml(shown) + " × " + l.qty + " — " + money(lineTotal(l)) + (extra ? "<br><span class='hint'>" + escapeHtml(extra) + "</span>" : "") + "</p>";

@@ -95,11 +95,14 @@
       return buildWhatsAppUrl(v.customer_phone || "", t("rdWaArrivedMsg", { name: v.customer_name || "", cafe: cafeName(), receipt: v.receipt_no || "", nota: nota }));
     }
     function itemsHtml(v) {
-      const rows = (v.items || []).map((it) => {
-        const line = { id: (typeof slcMenuIdFromCode === "function") ? slcMenuIdFromCode(it.code) : it.code, code: it.code, name: it.name, qty: Number(it.qty) || 1, opts: it.opts || {}, note: it.note || "" };
-        let extra = "";
+      const lines = (v.items || []).map((it) => ({ id: (typeof slcMenuIdFromCode === "function") ? slcMenuIdFromCode(it.code) : it.code, code: it.code, name: it.name, qty: Number(it.qty) || 1, opts: it.opts || {}, note: it.note || "" }));
+      let sorted = lines;
+      if (menuLive) { try { sorted = sortedOrderLines(lines); } catch (e) { sorted = lines; } }
+      const rows = sorted.map((line) => {
+        let extra = "", name = line.name || "";
         try { extra = itemOptsAndNoteText(line); } catch (e) { extra = line.note; }
-        return '<li><strong>' + line.qty + "×</strong> " + escapeHtml(line.name || "") + (extra ? '<div class="hint">' + escapeHtml(extra) + "</div>" : "") + "</li>";
+        if (menuLive) { try { name = itemDisplayName(line) || name; } catch (e) {} }
+        return '<li><strong>' + line.qty + "×</strong> " + escapeHtml(name) + (extra ? '<div class="hint">' + escapeHtml(extra) + "</div>" : "") + "</li>";
       }).join("");
       if (rows) return '<ul class="rd-items">' + rows + "</ul>";
       return v.mode === "package" ? '<p class="hint">' + escapeHtml(t("rdPackage")) + "</p>" : '<p class="hint">—</p>';
@@ -187,10 +190,20 @@
       main.innerHTML = html;
     }
 
+    /* true once the live public menu loaded; until then the rider list keeps the stored order and names. */
+    let menuLive = false;
     async function load() {
       if (!token) { view = { state: "invalid" }; render(); return; }
       try {
-        view = await DataAPI.riderRpc("slc_rider_view", { p_token: token });
+        /* Live menu (v102) so items show in menu section order with live names; never blocks the rider:
+           a failed or slow menu load (max 4 s) just keeps the stored order. */
+        const menuP = Promise.race([
+          Promise.resolve().then(() => DataAPI.init()).then((r) => { if (r === "mcore") menuLive = true; }).catch(() => null),
+          new Promise((r) => setTimeout(r, 4000))
+        ]);
+        const viewP = DataAPI.riderRpc("slc_rider_view", { p_token: token });
+        view = await viewP;
+        await menuP;
       } catch (e) {
         main.innerHTML = '<div class="card"><p>' + escapeHtml(t("rdErrGeneric")) + '</p><button type="button" class="btn-primary" id="rdReload" style="width:100%">' + escapeHtml(t("rdRetry")) + "</button></div>";
         return;
