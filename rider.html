@@ -198,7 +198,7 @@
         /* Live menu (v102) so items show in menu section order with live names; never blocks the rider:
            a failed or slow menu load (max 4 s) just keeps the stored order. */
         const menuP = Promise.race([
-          Promise.resolve().then(() => DataAPI.init()).then((r) => { if (r === "mcore") menuLive = true; }).catch(() => null),
+          Promise.resolve().then(() => DataAPI.init()).then((r) => { menuLive = (r === "mcore" && DataAPI._menuLive === true); }).catch(() => null),
           new Promise((r) => setTimeout(r, 4000))
         ]);
         const viewP = DataAPI.riderRpc("slc_rider_view", { p_token: token });

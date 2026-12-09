@@ -83,7 +83,8 @@ const RVIEW = { state: 'pending', receipt_no: 'SLC-2612-0998', primary_date: '20
     { name: 'Set Ikan Bawal', code: 'SLC-ITEM-06', qty: 1, opts: {}, note: 'tanpa sambal' }],
   customer_name: 'Puan Aminah', customer_phone: '012-3456789', delivery_address: 'No 1, Jalan Mawar, 08000 Sungai Petani',
   address_parts: null, room: '', delivery_lat: 5.6471, delivery_lng: 100.4877, started_at: null, done_at: null, pod_saved: false, expires_at: '2026-12-10T16:00:00Z' };
-async function riderPage(b, lang, w, menuOk) {
+// menu: 'ok' (live menu) | 'fail' (HTTP 500) | 'nomenu' (200 without settings.menu); cache: an old cached menu in localStorage
+async function riderPage(b, lang, w, menu, cache) {
   const ctx = await b.newContext({ viewport: { width: w, height: 800 }, serviceWorkers: 'block', permissions: ['geolocation'], geolocation: { latitude: 5.6473, longitude: 100.4877, accuracy: 15 } });
   const st = { calls: [], view: JSON.parse(JSON.stringify(RVIEW)) };
   await ctx.route(/supabase\.co/, async (r) => {
@@ -91,7 +92,8 @@ async function riderPage(b, lang, w, menuOk) {
     if (!m) return r.fulfill({ status: 404, body: '{}' });
     st.calls.push(m[1]);
     if (m[1] === 'slc_get_public_menu') {
-      if (!menuOk) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' });
+      if (menu === 'fail') return r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' });
+      if (menu === 'nomenu') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ settings: { menu: MENU, categories: CATS } }) });
     }
     let out = { ok: true };
@@ -99,7 +101,14 @@ async function riderPage(b, lang, w, menuOk) {
     if (m[1] === 'slc_rider_start') { out = { ok: true, state: 'on_the_way' }; st.view = Object.assign({}, st.view, { state: 'on_the_way', started_at: '2026-12-10T03:00:00Z' }); }
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
   });
-  await ctx.addInitScript((l) => { try { localStorage.setItem('sl-lang', l); } catch (e) {} }, lang);
+  await ctx.addInitScript((a) => {
+    try {
+      if (sessionStorage.getItem('rd-init')) return;
+      sessionStorage.setItem('rd-init', '1');
+      localStorage.setItem('sl-lang', a.l);
+      if (a.cache) localStorage.setItem('selera-lemuni-settings', JSON.stringify({ menu: a.menu, categories: a.cats }));
+    } catch (e) {}
+  }, { l: lang, cache: !!cache, menu: MENU, cats: CATS });
   const pg = await ctx.newPage();
   const errs = [];
   pg.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
@@ -207,7 +216,7 @@ const riderItems = (pg) => pg.evaluate(() => Array.from(document.querySelectorAl
     await cu.ctx.close();
 
     // ================= rider: live menu =================
-    const rd = await riderPage(b, lang, w, true);
+    const rd = await riderPage(b, lang, w, 'ok');
     const ri = await riderItems(rd.pg);
     const exp = lang === 'en' ? ['Pomfret Set', 'Mustard Greens', 'Plain Ketupat'] : ['Set Ikan Bawal', 'Sayur Sawi', 'Ketupat Biasa'];
     chk(ri.join('|') === exp.join('|'), 'rider (live menu): Set Ikan Bawal → Sayur Sawi → Ketupat, live names', ri);
@@ -217,7 +226,7 @@ const riderItems = (pg) => pg.evaluate(() => Array.from(document.querySelectorAl
     await rd.ctx.close();
 
     // ================= rider: menu fails → stored order, buttons still work =================
-    const rf = await riderPage(b, lang, w, false);
+    const rf = await riderPage(b, lang, w, 'fail');
     const rfi = await riderItems(rf.pg);
     chk(rfi.join('|') === 'Sayur Sawi|Ketupat Biasa (1 kg)|Set Ikan Bawal', 'rider (menu failed): stored order + stored names', rfi);
     await rf.pg.click('#rdStart'); await rf.pg.waitForTimeout(600);
@@ -225,6 +234,19 @@ const riderItems = (pg) => pg.evaluate(() => Array.from(document.querySelectorAl
     chk(started, 'rider (menu failed): Mula hantar works → Selesai button shown', rf.st.calls);
     chk(rf.errs.length === 0, 'rider (menu failed): no page errors', rf.errs);
     await rf.ctx.close();
+
+    // ================= rider: RPC ok but no menu (a) with an old cached menu, (b) without cache =================
+    for (const [cache, lbl] of [[true, '(a) no menu in reply + OLD cached menu'], [false, '(b) no menu in reply, no cache']]) {
+      const rn = await riderPage(b, lang, w, 'nomenu', cache);
+      const rni = await riderItems(rn.pg);
+      const flag = await rn.pg.evaluate(() => DataAPI._menuLive);
+      chk(rni.join('|') === 'Sayur Sawi|Ketupat Biasa (1 kg)|Set Ikan Bawal' && flag === false, 'rider ' + lbl + ': stored order + stored names; _menuLive false', [rni, flag]);
+      await rn.pg.click('#rdStart'); await rn.pg.waitForTimeout(600);
+      const ok = rn.st.calls.indexOf('slc_rider_start') >= 0 && await rn.pg.evaluate(() => !!document.getElementById('rdFinish'));
+      chk(ok, 'rider ' + lbl + ': Mula hantar works', rn.st.calls);
+      chk(rn.errs.length === 0, 'rider ' + lbl + ': no page errors', rn.errs);
+      await rn.ctx.close();
+    }
   }
   await b.close();
   console.log(fails ? 'RESULT: ' + fails + ' FAIL' : 'RESULT: ALL PASS');
