@@ -361,6 +361,8 @@ function includedSides(item, lang) {
   if (!item) return "";
   if (item.category === "lauk") return "";
   if (slcNameHasFruit(item)) return "";
+  /* Menu flag noFruit:true = never show the included fruit (e.g. Spaghetti, stored as category "set"). */
+  if (item.noFruit === true) return "";
   /* Sets already list the chosen vegetable in opts.sayur, so only append the fruit. */
   if (item.hasSayur || item.category === "set") {
     if (lang === "en" || lang === "ms") {
