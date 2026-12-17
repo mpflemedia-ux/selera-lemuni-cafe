@@ -21,6 +21,12 @@ Object.assign(I18N.ms, {
   stkEmptyItems: "Tiada bahan aktif.",
   stkLoadFail: "Stok tak dapat dimuatkan.",
   stkRetry: "Cuba lagi",
+  stkCountForShort: "Kiraan {a} → masak {b}",
+  stkChipSaved: "Disimpan {t}",
+  stkChipPrev: "Ikut kiraan {d}",
+  stkChipNone: "Belum dikira",
+  stkTip: "Tekan nombor untuk taip · tekan lama − untuk Habis (0)",
+  stkHoldZero: "Tekan lama untuk Habis (0)",
   stkRemind: "Belum simpan kiraan malam ini",
   stkHistory: "Sejarah",
   stkBackCount: "Kembali ke kiraan",
@@ -59,6 +65,12 @@ Object.assign(I18N.en, {
   stkEmptyItems: "No active ingredients.",
   stkLoadFail: "Stock could not be loaded.",
   stkRetry: "Try again",
+  stkCountForShort: "Count {a} → cooking {b}",
+  stkChipSaved: "Saved {t}",
+  stkChipPrev: "From count {d}",
+  stkChipNone: "Not counted yet",
+  stkTip: "Tap a number to type · long-press − for Out (0)",
+  stkHoldZero: "Long-press to set Out (0)",
   stkRemind: "Tonight's count not saved yet",
   stkHistory: "History",
   stkBackCount: "Back to count",
@@ -330,14 +342,60 @@ function stockDayLabel(iso) {
 }
 
 
+function stockDmY(iso) {
+  if (!iso) return "";
+  const p = iso.split("-");
+  return p[2] + "/" + p[1] + "/" + p[0];
+}
+function stockShortDate(iso) {
+  // "Khamis 17/12" in the UI language
+  if (!iso) return "";
+  const lbl = formatDateMy(iso).split(",");
+  const p = iso.split("-");
+  return lbl[0] + " " + p[2] + "/" + p[1];
+}
+function stockChangeCount() {
+  const st = StockAPI.st;
+  if (!StockUI.draft) return 0;
+  const date = StockUI.draft.date;
+  const base = stockCountAt(st.counts, date) || stockPrevFor(date);
+  if (!base) return 0;
+  let n = 0;
+  stockActiveItems(st.items).forEach((i) => {
+    const id = String(i.id);
+    if ((Number(StockUI.draft.map[id]) || 0) !== (Number(base.map[id]) || 0)) n++;
+  });
+  return n;
+}
+function stockSaveLabel() {
+  const n = stockChangeCount();
+  return t("stkSave") + (n ? " (" + n + ")" : "");
+}
+/* Update one row + save button in place (no re-render, keeps focus). */
+function stockRefreshRow(root, id) {
+  if (!StockUI.draft) return;
+  const row = root.querySelector('[data-stk-row="' + id + '"]');
+  const v = Number(StockUI.draft.map[id]) || 0;
+  if (row) {
+    const was = row.hasAttribute("data-was") ? Number(row.getAttribute("data-was")) : null;
+    row.classList.toggle("changed", was != null && v !== was);
+    row.classList.toggle("is-zero", v === 0);
+    const tag = row.querySelector(".stk-zero-tag");
+    if (tag) tag.hidden = v !== 0;
+  }
+  const sb = root.querySelector("[data-stk-save-count]");
+  if (sb) sb.textContent = stockSaveLabel();
+  const wa = root.querySelector("[data-stk-wa]");
+  if (wa && StockUI.dirty) wa.disabled = true;
+}
+
 function stockCountHtml() {
   const st = StockAPI.st;
   const items = stockActiveItems(st.items);
   const date = StockUI.countDate || stockCountDateFor();
   StockUI.countDate = date;
   const saved = stockCountAt(st.counts, date);
-  const prevDate = stockCountDates(st.counts).filter((d) => d < date)[0] || "";
-  const prev = prevDate ? stockCountAt(st.counts, prevDate) : null;
+  const prev = stockPrevFor(date);
   const base = saved || prev;
   if (!StockUI.draft || StockUI.draft.date !== date) {
     const map = {};
@@ -345,36 +403,39 @@ function stockCountHtml() {
     StockUI.draft = { date: date, map: map };
     StockUI.dirty = false;
   }
-  const hint = saved ? t("stkHintSaved", { t: stockTime(saved.at) })
-    : (prev ? t("stkHintPrev", { d: stockDayLabel(prev.date) }) : t("stkHintFirst"));
   const rows = items.map((i) => {
     const id = String(i.id);
     const v = Number(StockUI.draft.map[id]) || 0;
     const was = base ? (Number(base.map[id]) || 0) : null;
     const ch = was != null && v !== was;
-    return '<div class="card cnt-row' + (ch ? " changed" : "") + '" data-stk-row="' + escapeHtml(id) + '"><div class="nm"><strong>' + escapeHtml(stockName(i)) + "</strong>" +
-      '<span class="hint">' + escapeHtml(stockUnitLabel(i.unit, was != null ? was : v)) + (ch ? ' · <b class="stk-ch">' + escapeHtml(t("stkChanged")) + "</b>" : "") +
-      (was != null ? " · " + escapeHtml(t("stkLast", { n: was })) : "") + "</span></div>" +
-      '<button type="button" class="stk-out" data-stk-out="' + escapeHtml(id) + '" aria-label="' + escapeHtml(t("stkOutBtn") + " " + stockName(i)) + '"' + (v === 0 ? " disabled" : "") + ">" + escapeHtml(t("stkOutBtn")) + "</button>" +
-      '<div class="big-step"><button type="button" data-stk-step="' + escapeHtml(id) + '" data-d="-1" aria-label="' + escapeHtml(t("stkMinus") + " " + stockName(i)) + '">−</button>' +
-      '<input type="number" inputmode="numeric" pattern="[0-9]*" min="0" step="1" data-stk-cnt="' + escapeHtml(id) + '" value="' + v + '" aria-label="' + escapeHtml(stockName(i) + " (" + stockUnitLabel(i.unit) + ")") + '" />' +
+    return '<div class="cnt-row' + (ch ? " changed" : "") + (v === 0 ? " is-zero" : "") + '" data-stk-row="' + escapeHtml(id) + '"' + (was != null ? ' data-was="' + was + '"' : "") + '>' +
+      '<div class="nm"><strong>' + escapeHtml(stockName(i)) + '</strong><span class="hint">' + escapeHtml(stockUnitLabel(i.unit, was != null ? was : v)) +
+      (was != null ? " · " + escapeHtml(t("stkLast", { n: was })) : "") + '</span><span class="stk-zero-tag"' + (v === 0 ? "" : " hidden") + ">" + escapeHtml(t("stkOut")) + "</span></div>" +
+      '<div class="big-step"><button type="button" data-stk-step="' + escapeHtml(id) + '" data-d="-1" aria-label="' + escapeHtml(t("stkMinus") + " " + stockName(i)) + '" title="' + escapeHtml(t("stkHoldZero")) + '">−</button>' +
+      '<input type="number" inputmode="numeric" pattern="[0-9]*" min="0" step="1" data-stk-cnt="' + escapeHtml(id) + '" value="' + v + '" title="' + escapeHtml(t("stkTip")) + '" aria-label="' + escapeHtml(stockName(i) + " (" + stockUnitLabel(i.unit) + ")") + '" />' +
       '<button type="button" class="plus" data-stk-step="' + escapeHtml(id) + '" data-d="1" aria-label="' + escapeHtml(t("stkPlus") + " " + stockName(i)) + '">+</button></div></div>';
   }).join("");
-  const sameBtn = prev ? '<button type="button" class="btn-ghost stk-same" data-stk-same>' + escapeHtml(t("stkSamePrev")) + "</button>" : "";
+  const chip = saved
+    ? '<span class="stk-chip ok">✓ ' + escapeHtml(t("stkChipSaved", { t: stockTime(saved.at).split(", ")[1] || stockTime(saved.at) })) + "</span>"
+    : '<span class="stk-chip">' + escapeHtml(prev ? t("stkChipPrev", { d: stockDmY(prev.date).slice(0, 5) }) : t("stkChipNone")) + "</span>";
+  const pills = '<div class="stk-pills">' +
+    (prev ? '<button type="button" class="stk-pill" data-stk-same>' + escapeHtml(t("stkSamePrev")) + "</button>" : "") +
+    '<button type="button" class="stk-pill" data-stk-hist-open>' + escapeHtml(t("stkHistory")) + " ›</button></div>";
+  const waOk = saved && !StockUI.dirty;
   return stockReminderHtml(false) +
-    '<div class="stk-toolbar"><button type="button" class="btn-ghost stk-hist-btn" data-stk-hist-open>' + escapeHtml(t("stkHistory")) + " ›</button></div>" +
-    '<div class="stk-head"><label for="stkDate">' + escapeHtml(t("stkCountDate")) + "</label>" +
-    '<input class="field" id="stkDate" type="date" data-stk-date value="' + escapeHtml(date) + '" />' +
-    '<p class="hint stk-for">' + escapeHtml(t("stkCountFor", { a: stockDayLabel(date), b: stockDayLabel(stockNextCookDay(date)) })) + "</p>" +
-    '<div class="stk-hint-row"><p class="hint">' + escapeHtml(hint) + "</p>" + sameBtn + "</div></div>" +
-
-    (items.length ? '<div class="stk-list stk-cnt-list">' + rows + "</div>" +
-      '<div class="stk-save"><button type="button" class="btn-primary" data-stk-save-count>' + escapeHtml(t("stkSave")) + "</button>" +
-      (saved ? '<button type="button" class="btn-ghost stk-wa" data-stk-wa="' + escapeHtml(date) + '">' + escapeHtml(t("stkShareWa")) + "</button>" : "") +
-      '<p class="hint">' + escapeHtml(t("stkSaveHint")) + "</p></div>"
+    '<div class="stk-head stk-compact">' +
+    '<div class="stk-date-row"><label class="stk-datewrap" for="stkDate"><span class="stk-datelbl">' + escapeHtml(t("stkCountDate")) + '</span>' +
+    '<span class="stk-datebox"><span class="stk-datefmt" aria-hidden="true">' + escapeHtml(stockDmY(date)) + '</span><span class="stk-datecal" aria-hidden="true">📅</span>' +
+    '<input id="stkDate" type="date" data-stk-date value="' + escapeHtml(date) + '" aria-label="' + escapeHtml(t("stkCountDate") + " " + stockDmY(date)) + '" /></span></label>' +
+    chip + "</div>" +
+    '<div class="stk-sub-row"><span class="stk-for">' + escapeHtml(t("stkCountForShort", { a: stockShortDate(date), b: stockShortDate(stockNextCookDay(date)) })) + "</span></div>" +
+    '<div class="stk-pillrow">' + pills + "</div>" +
+    "</div>" +
+    (items.length ? '<div class="stk-list stk-cnt-list"><div class="card cnt-group">' + rows + "</div></div>" +
+      '<div class="stk-save stk-save-slim"><button type="button" class="btn-primary" data-stk-save-count>' + escapeHtml(stockSaveLabel()) + "</button>" +
+      '<button type="button" class="stk-wa-ic" data-stk-wa="' + escapeHtml(date) + '" aria-label="' + escapeHtml(t("stkShareWa")) + '" title="' + escapeHtml(t("stkShareWa")) + '"' + (waOk ? "" : " disabled") + ">" + STOCK_WA_ICON + "</button></div>"
       : '<p class="hint stk-pad">' + escapeHtml(t("stkEmptyItems")) + "</p>");
 }
-
 
 /* Orders + stock data refresh while the Stok page is open (opening it, or the app coming back). */
 function stockSync(force) {
@@ -426,8 +487,7 @@ function bindStockUi() {
       const id = c.getAttribute("data-stk-cnt");
       StockUI.draft.map[id] = v;
       StockUI.dirty = true;
-      const ob = el.querySelector('[data-stk-out="' + id + '"]');
-      if (ob) ob.disabled = v === 0;
+      stockRefreshRow(el, id);
       return;
     }
   });
@@ -440,25 +500,42 @@ function bindStockUi() {
     const c = e.target.closest("[data-stk-cnt]");
     if (c) { c.value = Math.max(0, Math.round(Number(c.value) || 0)); return; }
   });
+  /* v106: long-press (550 ms) on − sets the item to 0 (Habis). */
+  let lpTimer = null, lpDone = false, lpStart = null;
+  const lpCancel = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+  el.addEventListener("pointerdown", (e) => {
+    const m = e.target.closest('[data-stk-step][data-d="-1"]');
+    lpDone = false;
+    if (!m) return;
+    lpStart = [e.clientX, e.clientY];
+    lpCancel();
+    lpTimer = setTimeout(() => {
+      lpTimer = null;
+      const id = m.getAttribute("data-stk-step");
+      const inp = el.querySelector('[data-stk-cnt="' + id + '"]');
+      if (!inp || !StockUI.draft) return;
+      lpDone = true;
+      inp.value = 0;
+      StockUI.draft.map[id] = 0;
+      StockUI.dirty = true;
+      stockRefreshRow(el, id);
+      try { if (navigator.vibrate) navigator.vibrate(30); } catch (err) {}
+    }, 550);
+  });
+  el.addEventListener("pointermove", (e) => { if (lpStart && (Math.abs(e.clientX - lpStart[0]) > 10 || Math.abs(e.clientY - lpStart[1]) > 10)) lpCancel(); });
+  el.addEventListener("pointerup", lpCancel);
+  el.addEventListener("pointercancel", lpCancel);
+  el.addEventListener("pointerleave", lpCancel);
+  el.addEventListener("contextmenu", (e) => { if (e.target.closest('[data-stk-step][data-d="-1"]')) e.preventDefault(); });
+  el.addEventListener("focusin", (e) => { const c = e.target.closest("[data-stk-cnt]"); if (c) { try { c.select(); } catch (err) {} } });
   el.addEventListener("click", async (e) => {
+    if (lpDone && e.target.closest("[data-stk-step]")) { lpDone = false; e.preventDefault(); e.stopPropagation(); return; }
     const b = (sel) => e.target.closest(sel);
     let x;
     if ((x = b("[data-stk-retry]"))) { StockAPI.err = ""; renderStok(); return; }
     if ((x = b("[data-stk-hist-open]"))) { StockUI.mode = "history"; renderStok(); window.scrollTo(0, 0); return; }
     if ((x = b("[data-stk-hist-back]"))) { StockUI.mode = "count"; renderStok(); window.scrollTo(0, 0); return; }
     if ((x = b("[data-stk-remind]"))) { StockUI.mode = "count"; if (x.getAttribute("data-stk-remind") === "dash") showView("stok"); return; }
-    if ((x = b("[data-stk-out]"))) {
-      const id = x.getAttribute("data-stk-out");
-      const inp = el.querySelector('[data-stk-cnt="' + id + '"]');
-      if (!inp || !StockUI.draft) return;
-      inp.value = 0;
-      StockUI.draft.map[id] = 0;
-      StockUI.dirty = true;
-      x.disabled = true;
-      const row = x.closest(".cnt-row");
-      if (row) row.classList.add("changed");
-      return;
-    }
     if ((x = b("[data-stk-same]"))) {
       if (!StockUI.draft) return;
       const prev = stockPrevFor(StockUI.draft.date);
@@ -482,8 +559,7 @@ function bindStockUi() {
       inp.value = v;
       StockUI.draft.map[id] = v;
       StockUI.dirty = true;
-      const ob = el.querySelector('[data-stk-out="' + id + '"]');
-      if (ob) ob.disabled = v === 0;
+      stockRefreshRow(el, id);
       const row = x.closest(".cnt-row");
       if (row) row.classList.add("changed");
       return;
@@ -498,6 +574,8 @@ function bindStockUi() {
     if (document.visibilityState === "visible" && typeof view !== "undefined" && view === "stok") stockSync(true);
   });
 }
+
+const STOCK_WA_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.9 2.9 4.6 4 .6.3 1.1.4 1.5.6.6.2 1.2.2 1.7.1.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.5-.3z"/></svg>';
 
 /* ---------- v105: units in EN, confirm sheet, reminder, history, faster entry, WhatsApp share ---------- */
 const STOCK_UNIT_EN = {

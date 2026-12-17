@@ -1,4 +1,4 @@
-// v91/v105: Stok — Kiraan malam only (Perlu beli / Tetapan tabs removed in v104; v105 adds confirm sheet, reminder, history, faster entry, WhatsApp share).
+// v91/v105/v106: Stok — Kiraan malam only (Perlu beli / Tetapan tabs removed in v104; v105 adds confirm sheet, reminder, history, faster entry, WhatsApp share).
 // Usage: serve the repo root, then: node tests/stock.js http://127.0.0.1:8765/ [screenshot-dir/]
 // Supabase is blocked (local mode, no network, no credentials): the owner page opens on a fake stored session,
 // then DataAPI + StockAPI run on localStorage (seeded like sql/stock/2026-12-06_stock.sql).
@@ -108,7 +108,7 @@ async function ownerPage(b, lang, w) {
       names: Array.from(document.querySelectorAll('.cnt-row strong')).map((e) => e.textContent),
       btn: (() => { const r = document.querySelector('[data-stk-step]').getBoundingClientRect(); return [r.width, r.height]; })(),
       inp: (() => { const r = document.querySelector('[data-stk-cnt]').getBoundingClientRect(); return r.height; })(),
-      outs: document.querySelectorAll('[data-stk-out]').length,
+      date: (document.querySelector('.stk-datefmt') || {}).textContent || '', groups: document.querySelectorAll('.cnt-group').length, footerH: Math.round(document.querySelector('.stk-save').getBoundingClientRect().height), hint: !!document.querySelector('.stk-save .hint'),
       hist: (document.querySelector('[data-stk-hist-open]') || {}).textContent || '',
       forTxt: document.querySelector('.stk-for').textContent,
       units: Array.from(document.querySelectorAll('.cnt-row .hint')).map((e) => e.textContent.trim()),
@@ -118,12 +118,14 @@ async function ownerPage(b, lang, w) {
     chk(k.tabs === 0 && k.pane === 'kiraan', 'no Perlu beli / Tetapan tabs; opening Stok shows Kiraan', [k.tabs, k.pane]);
     chk(k.drawerBadge === 0, 'no Perlu beli badge on the Stok drawer item', k.drawerBadge);
     chk(k.names[0] === (lang === 'en' ? 'Chicken' : 'Ayam') && k.names[8] === 'Lemon', 'items in seed order', k.names);
-    chk(k.btn[0] >= 52 && k.btn[1] >= 52 && k.inp >= 52, 'bigger steppers + input (>=52px)', [k.btn, k.inp]);
-    chk(k.outs === 9, 'one-tap Habis / Out button per item', k.outs);
+    chk(k.btn[0] >= 44 && k.btn[1] >= 44 && k.inp >= 44, 'compact steppers + input still >=44px', [k.btn, k.inp]);
+    chk(k.groups === 1 && k.footerH <= 64 && !k.hint, 'one grouped card, slim footer (<=64px), no footer hint text', [k.groups, k.footerH, k.hint]);
+    chk(/^\d{2}\/\d{2}\/\d{4}$/.test(k.date), 'date shown as DD/MM/YYYY', k.date);
+    
     chk(k.forTxt.indexOf('→') > 0, 'count date -> cook day line', k.forTxt);
     const enUnits = ['pieces', 'slices', 'fish', 'pieces', 'pieces', 'slices', 'pieces', 'pieces', 'pieces'];
     const bmUnits = ['ketul', 'keping', 'ekor', 'ketul', 'ketul', 'keping', 'biji', 'biji', 'biji'];
-    chk(k.units.join('|') === (lang === 'en' ? enUnits : bmUnits).join('|'), 'units in the UI language (' + lang + ')', k.units);
+    chk(k.units.map((u) => u.split(' · ')[0]).join('|') === (lang === 'en' ? enUnits : bmUnits).join('|'), 'units in the UI language (' + lang + ')', k.units);
     chk(k.hist.indexOf(lang === 'en' ? 'History' : 'Sejarah') === 0, 'History / Sejarah button', k.hist);
 
     // reminder logic (21:00 MYT rule, before-06:00 count date)
@@ -147,9 +149,10 @@ async function ownerPage(b, lang, w) {
     }
     const minus0 = await pg.evaluate((id) => { document.querySelector('[data-stk-step="' + id + '"][data-d="-1"]').click(); document.querySelector('[data-stk-step="' + id + '"][data-d="-1"]').click(); return document.querySelector('[data-stk-cnt="' + id + '"]').value; }, ids[1]);
     chk(minus0 === '0', 'minus never goes below 0', minus0);
-    await pg.click('[data-stk-out="' + ids[3] + '"]');
-    const hb = await pg.evaluate((id) => [document.querySelector('[data-stk-cnt="' + id + '"]').value, document.querySelector('[data-stk-out="' + id + '"]').disabled], ids[3]);
-    chk(hb[0] === '0' && hb[1] === true, 'Habis sets the item to 0 (button then disabled)', hb);
+    const holdZero = async (id) => { const bb = await (await pg.$('[data-stk-step="' + id + '"][data-d="-1"]')).boundingBox(); await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await pg.mouse.down(); await pg.waitForTimeout(750); await pg.mouse.up(); await pg.waitForTimeout(150); };
+    await holdZero(ids[3]);
+    const hb = await pg.evaluate((id) => { const tag = document.querySelector('[data-stk-row="' + id + '"] .stk-zero-tag'); return [document.querySelector('[data-stk-cnt="' + id + '"]').value, !!(tag && !tag.hidden), document.querySelector('[data-stk-save-count]').textContent]; }, ids[3]);
+    chk(hb[0] === '0' && hb[1], 'long-press on − sets the item to 0 (Habis/Out tag shown)', hb);
     await pg.fill('[data-stk-cnt="' + ids[3] + '"]', '8');
     await pg.dispatchEvent('[data-stk-cnt="' + ids[3] + '"]', 'input');
     chk(await pg.evaluate(() => slcPageBusy()), 'unsaved count blocks background re-render / app reload');
@@ -202,7 +205,7 @@ async function ownerPage(b, lang, w) {
     await pg.waitForTimeout(250);
     const pre = await pg.evaluate(() => ({ vals: Array.from(document.querySelectorAll('[data-stk-cnt]')).map((e) => e.value).join(), same: !!document.querySelector('[data-stk-same]') }));
     chk(pre.vals === '2,0,7,8,30,1,5,1,4' && pre.same, 'new date prefilled with the last count, "Sama macam semalam" shown', pre);
-    await pg.click('[data-stk-out="' + ids[0] + '"]');
+    await holdZero(ids[0]);
     await pg.click('[data-stk-same]');
     await pg.waitForTimeout(300);
     const sm = await pg.evaluate(() => Array.from(document.querySelectorAll('[data-stk-cnt]')).map((e) => e.value).join());
