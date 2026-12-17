@@ -1,4 +1,4 @@
-// v91: Stok — kiraan malam / perlu beli / tetapan (owner).
+// v91/v105: Stok — Kiraan malam only (Perlu beli / Tetapan tabs removed in v104; v105 adds confirm sheet, reminder, history, faster entry, WhatsApp share).
 // Usage: serve the repo root, then: node tests/stock.js http://127.0.0.1:8765/ [screenshot-dir/]
 // Supabase is blocked (local mode, no network, no credentials): the owner page opens on a fake stored session,
 // then DataAPI + StockAPI run on localStorage (seeded like sql/stock/2026-12-06_stock.sql).
@@ -43,7 +43,7 @@ async function ownerPage(b, lang, w) {
 }
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const runs = [['ms', 360], ['ms', 390], ['en', 360], ['en', 390]];
   for (const [lang, w] of runs) {
     console.log('== ' + lang + ' ' + w);
@@ -94,196 +94,153 @@ async function ownerPage(b, lang, w) {
     chk(u.cookMatch.join() === 'true,true,true,false,false', 'cooking-style match (exact / trimmed / suffix only)', u.cookMatch);
     chk(u.conv.join() === '0,1,1,2,2', 'unit conversion: ceil, float noise ignored', u.conv);
 
-    // ---------- UI: Kiraan malam ----------
+    // ---------- UI: Kiraan malam (v104: only page; v105: reminder, history, confirm sheet, faster entry, WhatsApp) ----------
     const today = await pg.evaluate(() => stockCountDateFor());
-    const cookDay = await pg.evaluate((d) => stockNextCookDay(d), today);
-    await pg.evaluate((cd) => {
-      const mk = (code, qty, cook) => ({ code, qty, opts: cook ? { cook } : {} });
-      const o = (items, st) => ({ id: 'T' + Math.random().toString(36).slice(2), mode: 'set', status: st || 'payment_confirmed', date: cd, name: 'Ujian', phone: '60123456789', items, createdAt: new Date().toISOString() });
-      DataAPI._cache = [o([mk('SLC-SET-01', 3, 'Bakar')]), o([mk('SLC-SET-02', 2, 'Stim Limau')]), o([mk('SLC-SET-02', 1, 'Stim Limau')]),
-        o([mk('SLC-GRILL-01', 2)]), o([mk('SLC-SET-01', 9)], 'awaiting_payment')];
-      DataAPI._writeLocal(DataAPI._cache);
-      showView('stok');
-    }, cookDay);
-    await pg.waitForTimeout(500);
-    await pg.click('[data-stk-tab="kiraan"]');
-    await pg.waitForTimeout(200);
+    await pg.evaluate(() => { showView('stok'); });
+    await pg.waitForTimeout(600);
+    await pg.evaluate(() => { showView('dash'); showView('stok'); });
+    await pg.waitForTimeout(400);
     const k = await pg.evaluate(() => ({
       title: document.getElementById('pageTitle').textContent,
+      tabs: document.querySelectorAll('[data-stk-tab], .stk-tabs').length,
+      pane: document.querySelector('[data-stk-pane]') ? document.querySelector('[data-stk-pane]').getAttribute('data-stk-pane') : null,
       rows: document.querySelectorAll('[data-stk-cnt]').length,
       names: Array.from(document.querySelectorAll('.cnt-row strong')).map((e) => e.textContent),
       btn: (() => { const r = document.querySelector('[data-stk-step]').getBoundingClientRect(); return [r.width, r.height]; })(),
       inp: (() => { const r = document.querySelector('[data-stk-cnt]').getBoundingClientRect(); return r.height; })(),
-      forTxt: document.querySelector('.stk-for').textContent
+      outs: document.querySelectorAll('[data-stk-out]').length,
+      hist: (document.querySelector('[data-stk-hist-open]') || {}).textContent || '',
+      forTxt: document.querySelector('.stk-for').textContent,
+      units: Array.from(document.querySelectorAll('.cnt-row .hint')).map((e) => e.textContent.trim()),
+      drawerBadge: document.querySelectorAll('[data-view="stok"] .d-count').length
     }));
-    chk(k.title === (lang === 'en' ? 'Stock' : 'Stok') && k.rows === 9, 'Stok page opens, 9 seeded items', k);
+    chk(k.title === (lang === 'en' ? 'Stock' : 'Stok') && k.rows === 9, 'Stok page opens on Kiraan malam, 9 seeded items', k.rows);
+    chk(k.tabs === 0 && k.pane === 'kiraan', 'no Perlu beli / Tetapan tabs; opening Stok shows Kiraan', [k.tabs, k.pane]);
+    chk(k.drawerBadge === 0, 'no Perlu beli badge on the Stok drawer item', k.drawerBadge);
     chk(k.names[0] === (lang === 'en' ? 'Chicken' : 'Ayam') && k.names[8] === 'Lemon', 'items in seed order', k.names);
-    chk(k.btn[0] >= 48 && k.btn[1] >= 48 && k.inp >= 48, 'thumb-size steppers + input (>=48px)', [k.btn, k.inp]);
+    chk(k.btn[0] >= 52 && k.btn[1] >= 52 && k.inp >= 52, 'bigger steppers + input (>=52px)', [k.btn, k.inp]);
+    chk(k.outs === 9, 'one-tap Habis / Out button per item', k.outs);
     chk(k.forTxt.indexOf('→') > 0, 'count date -> cook day line', k.forTxt);
+    const enUnits = ['pieces', 'slices', 'fish', 'pieces', 'pieces', 'slices', 'pieces', 'pieces', 'pieces'];
+    const bmUnits = ['ketul', 'keping', 'ekor', 'ketul', 'ketul', 'keping', 'biji', 'biji', 'biji'];
+    chk(k.units.join('|') === (lang === 'en' ? enUnits : bmUnits).join('|'), 'units in the UI language (' + lang + ')', k.units);
+    chk(k.hist.indexOf(lang === 'en' ? 'History' : 'Sejarah') === 0, 'History / Sejarah button', k.hist);
+
+    // reminder logic (21:00 MYT rule, before-06:00 count date)
+    const rem = await pg.evaluate(() => {
+      const kl = (s) => new Date(s + '+08:00');
+      const d = stockCountDateFor();
+      const o = StockAPI._readLocal(); const keep = o.counts; o.counts = []; StockAPI._writeLocal(o); StockAPI.st = o;
+      const r = [stockTonightUnsaved(kl(d + 'T20:59:00')), stockTonightUnsaved(kl(d + 'T21:00:00')), stockTonightUnsaved(kl(d + 'T23:30:00')),
+        stockTonightUnsaved(kl(addDaysISO(d, 1) + 'T03:00:00'))];
+      const o2 = StockAPI._readLocal(); o2.counts = keep; StockAPI._writeLocal(o2); StockAPI.st = o2;
+      return r;
+    });
+    chk(rem.join() === 'false,true,true,true', 'reminder window: off 20:59, on from 21:00, on after midnight before 06:00', rem);
+
     // fill: Ayam 2, CB 0, Siakap 7, Tenggiri 8, Merah 6, Salmon 1, Oren 5, Limau 1, Lemon 0
     const counts = [2, 0, 7, 8, 6, 1, 5, 1, 0];
     const ids = await pg.evaluate(() => Array.from(document.querySelectorAll('[data-stk-cnt]')).map((e) => e.getAttribute('data-stk-cnt')));
     for (let i = 0; i < ids.length; i++) {
-      if (i === 0) { await pg.click(`[data-stk-step="${ids[0]}"][data-d="1"]`); await pg.click(`[data-stk-step="${ids[0]}"][data-d="1"]`); await pg.click(`[data-stk-step="${ids[0]}"][data-d="1"]`); await pg.click(`[data-stk-step="${ids[0]}"][data-d="-1"]`); continue; }
-      await pg.fill(`[data-stk-cnt="${ids[i]}"]`, String(counts[i]));
+      if (i === 0) { await pg.click('[data-stk-step="' + ids[0] + '"][data-d="1"]'); await pg.click('[data-stk-step="' + ids[0] + '"][data-d="1"]'); await pg.click('[data-stk-step="' + ids[0] + '"][data-d="1"]'); await pg.click('[data-stk-step="' + ids[0] + '"][data-d="-1"]'); continue; }
+      await pg.fill('[data-stk-cnt="' + ids[i] + '"]', String(counts[i]));
     }
-    const minus0 = await pg.evaluate((id) => { document.querySelector(`[data-stk-step="${id}"][data-d="-1"]`).click(); document.querySelector(`[data-stk-step="${id}"][data-d="-1"]`).click(); return document.querySelector(`[data-stk-cnt="${id}"]`).value; }, ids[1]);
+    const minus0 = await pg.evaluate((id) => { document.querySelector('[data-stk-step="' + id + '"][data-d="-1"]').click(); document.querySelector('[data-stk-step="' + id + '"][data-d="-1"]').click(); return document.querySelector('[data-stk-cnt="' + id + '"]').value; }, ids[1]);
     chk(minus0 === '0', 'minus never goes below 0', minus0);
+    await pg.click('[data-stk-out="' + ids[3] + '"]');
+    const hb = await pg.evaluate((id) => [document.querySelector('[data-stk-cnt="' + id + '"]').value, document.querySelector('[data-stk-out="' + id + '"]').disabled], ids[3]);
+    chk(hb[0] === '0' && hb[1] === true, 'Habis sets the item to 0 (button then disabled)', hb);
+    await pg.fill('[data-stk-cnt="' + ids[3] + '"]', '8');
+    await pg.dispatchEvent('[data-stk-cnt="' + ids[3] + '"]', 'input');
     chk(await pg.evaluate(() => slcPageBusy()), 'unsaved count blocks background re-render / app reload');
-    // sticky Simpan never covers the last row
     await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await pg.waitForTimeout(150);
     const cover = await pg.evaluate(() => { const rows = document.querySelectorAll('.cnt-row'); const last = rows[rows.length - 1].getBoundingClientRect(); const bar = document.querySelector('.stk-save').getBoundingClientRect(); return [Math.round(last.bottom), Math.round(bar.top)]; });
     chk(cover[0] <= cover[1], 'Simpan bar does not cover the last row at the bottom', cover);
     if (shots) await pg.screenshot({ path: shots + 'stok-kiraan-' + lang + '-' + w + '.png' });
+
+    // Simpan -> confirm sheet (nothing saved yet), Kembali keeps the draft
     await pg.click('[data-stk-save-count]');
     await pg.waitForTimeout(400);
-    const saved = await pg.evaluate((d) => ({ n: StockAPI.st.counts.filter((c) => c.count_date === d).length, tab: StockUI.tab, toast: (document.getElementById('appToast') || document.querySelector('.app-toast') || {}).textContent || '' }), today);
-    chk(saved.n === 9 && saved.tab === 'beli', 'Simpan -> 9 rows for the date, opens Perlu beli', saved);
-
-    // ---------- UI: Perlu beli ----------
-    const buy = await pg.evaluate(() => {
-      const row = (c) => { const r = document.querySelector('[data-stk-buy="' + c + '"]'); return r ? [r.querySelector('[data-have]').textContent, r.querySelector('[data-need]').textContent, r.querySelector('[data-buy]').textContent, (r.querySelector('.spill') || {}).className, r.querySelector('.hint').textContent] : null; };
-      return { ayam: row('ayam'), cb: row('cb'), siakap: row('siakap'), oren: row('oren'), limau: row('limau'), lemon: row('lemon'),
-        flow: document.querySelector('.stk-flow').textContent, tabBadge: (document.querySelector('[data-stk-tab="beli"] .d-count') || {}).textContent,
-        drawerBadge: (document.querySelector('[data-view="stok"] .d-count') || {}).textContent };
-    });
-    chk(buy.ayam && buy.ayam.slice(0, 3).join() === '2,3,1' && /warn/.test(buy.ayam[3]), 'Ayam: Ada 2, Perlu 3, Beli 1, Tak cukup', buy.ayam);
-    chk(buy.cb.slice(0, 3).join() === '0,2,2', 'CB: grill x2 -> Perlu 2, Beli 2', buy.cb);
-    chk(buy.siakap.slice(0, 3).join() === '7,3,0' && /ok/.test(buy.siakap[3]), 'Siakap: enough -> Beli 0, Cukup', buy.siakap);
-    chk(buy.oren.slice(0, 3).join() === '5,8,3', 'Oren: 3+3+2 sets -> Perlu 8, Beli 3', buy.oren);
-    chk(buy.limau.slice(0, 3).join() === '1,2,1' && /\(6 hiris\)/.test(buy.limau[4]), 'Limau: 3 x Stim Limau = 6 hiris -> Perlu 2 biji (6 hiris), Beli 1', buy.limau);
-    chk(buy.lemon.slice(0, 3).join() === '0,0,0', 'Lemon: none needed', buy.lemon);
-    chk(/→/.test(buy.flow), 'header shows Kiraan -> Untuk masak', buy.flow);
-    chk(buy.tabBadge === '4' && buy.drawerBadge === '4', 'badge = items to buy (tab + drawer)', [buy.tabBadge, buy.drawerBadge]);
-    if (shots) await pg.screenshot({ path: shots + 'stok-beli-' + lang + '-' + w + '.png', fullPage: true });
-    // new order comes in -> recomputed on re-render
-    await pg.evaluate((cd) => { DataAPI._cache.push({ id: 'Tnew', mode: 'set', status: 'payment_confirmed', date: cd, items: [{ code: 'SLC-SET-04', qty: 1, opts: { cook: 'Stim Lemon' } }] }); DataAPI._writeLocal(DataAPI._cache); ownerRerenderSafe(); }, cookDay);
-    await pg.waitForTimeout(200);
-    const after = await pg.evaluate(() => { const r = document.querySelector('[data-stk-buy="lemon"]'); return [r.querySelector('[data-need]').textContent, r.querySelector('[data-buy]').textContent]; });
-    chk(after.join() === '1,1', 'new order (Stim Lemon) -> Lemon Perlu 1 Beli 1 after refresh', after);
-    // safety stock adds to Beli
-    await pg.evaluate(async () => { const it = StockAPI.st.items.find((i) => i.code === 'siakap'); await StockAPI.saveItem(Object.assign({}, it, { safety_qty: 6 })); renderStok(); });
-    const sk = await pg.evaluate(() => { const r = document.querySelector('[data-stk-buy="siakap"]'); return [r.querySelector('[data-buy]').textContent, (r.querySelector('.spill') || {}).className]; });
-    chk(sk[0] === '2' && /amber/.test(sk[1]), 'safety stock: Siakap 3 + 6 - 7 = 2, status Stok selamat', sk);
-    // Lihat Senarai Masak -> same cook day
-    await pg.click('[data-stk-cook]');
-    await pg.waitForTimeout(250);
-    const cv = await pg.evaluate(() => [view, document.getElementById('cookDate').value]);
-    chk(cv[0] === 'cook' && cv[1] === cookDay, 'Lihat Senarai Masak opens the same cook day', cv);
-    await pg.evaluate(() => showView('stok'));
-
-    // ---------- re-save same date (upsert) + prefill next date ----------
-    await pg.click('[data-stk-tab="kiraan"]');
-    await pg.waitForTimeout(150);
-    const hintSaved = await pg.evaluate(() => document.querySelectorAll('.stk-head .hint')[1].textContent);
-    await pg.fill(`[data-stk-cnt="${ids[8]}"]`, '4');
+    const cf = await pg.evaluate((d) => { const s = document.getElementById('stkConfirmSheet'); return { open: !!s && s.classList.contains('open'), rows: s ? s.querySelectorAll('.stk-cf-row').length : 0, saved: StockAPI.st.counts.filter((c) => c.count_date === d).length }; }, today);
+    chk(cf.open && cf.saved === 0, 'Simpan opens the check sheet before saving (nothing saved yet)', cf);
+    if (shots) await pg.screenshot({ path: shots + 'stok-confirm-' + lang + '-' + w + '.png' });
+    await pg.click('[data-stk-confirm-back]');
+    await pg.waitForTimeout(400);
+    const bk = await pg.evaluate((d) => ({ open: document.getElementById('stkConfirmSheet').classList.contains('open'), vals: Array.from(document.querySelectorAll('[data-stk-cnt]')).map((e) => e.value).join(), saved: StockAPI.st.counts.filter((c) => c.count_date === d).length }), today);
+    chk(!bk.open && bk.vals === counts.join() && bk.saved === 0, 'Kembali closes the sheet, keeps the draft, saves nothing', bk);
     await pg.click('[data-stk-save-count]');
-    await pg.waitForTimeout(300);
+    await pg.waitForTimeout(400);
+    await pg.click('[data-stk-confirm-save]');
+    await pg.waitForTimeout(500);
+    const saved = await pg.evaluate((d) => ({ n: StockAPI.st.counts.filter((c) => c.count_date === d).length, pane: document.querySelector('[data-stk-pane]').getAttribute('data-stk-pane'),
+      vals: Array.from(document.querySelectorAll('[data-stk-cnt]')).map((e) => e.value).join(), wa: !!document.querySelector('[data-stk-wa]'), sheet: document.getElementById('stkConfirmSheet').classList.contains('open') }), today);
+    chk(saved.n === 9 && saved.pane === 'kiraan' && saved.vals === counts.join() && !saved.sheet, 'Confirm save -> 9 rows for the date, stays on Kiraan malam', saved);
+    chk(saved.wa, 'Kongsi ke WhatsApp button shown after the date is saved');
+    const wa = await pg.evaluate((d) => ({ text: stockWaText(d), url: stockWaUrl(d) }), today);
+    chk(wa.url.indexOf('https://wa.me/') === 0 && /Kiraan malam/.test(wa.text) && /Untuk masak:/.test(wa.text) && /- Ayam: 2 ketul/.test(wa.text) && /- Ikan Siakap: 7 ekor/.test(wa.text) && !/pieces|slices|fish/.test(wa.text), 'WhatsApp text is BM with qty + BM unit', wa.text);
+
+    // change with a big jump -> highlighted in the sheet
+    await pg.fill('[data-stk-cnt="' + ids[8] + '"]', '4');
+    await pg.dispatchEvent('[data-stk-cnt="' + ids[8] + '"]', 'input');
+    await pg.fill('[data-stk-cnt="' + ids[4] + '"]', '30');
+    await pg.dispatchEvent('[data-stk-cnt="' + ids[4] + '"]', 'input');
+    await pg.click('[data-stk-save-count]');
+    await pg.waitForTimeout(400);
+    const cf2 = await pg.evaluate(() => { const s = document.getElementById('stkConfirmSheet'); return { rows: Array.from(s.querySelectorAll('.stk-cf-row')).map((r) => r.innerText.replace(/\s+/g, ' ') + (r.classList.contains('jump') ? ' [JUMP]' : '')), txt: s.innerText }; });
+    chk(cf2.rows.length === 2 && cf2.rows.some((r) => /Lemon/.test(r) && /0 → 4/.test(r) && !/JUMP/.test(r)) && cf2.rows.some((r) => /JUMP/.test(r) && /6 → 30/.test(r)), 'sheet lists changed items old -> new; big jump highlighted', cf2.rows);
+    chk(cf2.txt.indexOf(lang === 'en' ? 'Compared with the count already saved' : 'kiraan yang dah disimpan') >= 0, 'sheet compares with the saved count of this date', cf2.txt.slice(0, 200));
+    await pg.click('[data-stk-confirm-save]');
+    await pg.waitForTimeout(500);
     const up = await pg.evaluate((d) => { const c = StockAPI.st.counts.filter((x) => x.count_date === d); return [c.length, c.length ? c.reduce((n, x) => n + x.qty, 0) : 0]; }, today);
-    chk(up[0] === 9 && up[1] === 34, 'save again same date updates (still 9 rows)', { up, hintSaved });
-    await pg.click('[data-stk-tab="kiraan"]');
+    chk(up[0] === 9 && up[1] === 58, 'save again same date updates (still 9 rows)', up);
+
+    // next date prefilled with the last count + "Sama macam semalam"
     const next = await pg.evaluate((d) => addDaysISO(d, 1), today);
     await pg.fill('#stkDate', next);
     await pg.dispatchEvent('#stkDate', 'change');
-    await pg.waitForTimeout(150);
-    const pre = await pg.evaluate(() => ({ vals: Array.from(document.querySelectorAll('[data-stk-cnt]')).map((e) => e.value).join(), hint: document.querySelectorAll('.stk-head .hint')[1].textContent }));
-    chk(pre.vals === '2,0,7,8,6,1,5,1,4', 'new date prefilled with the last count', pre);
+    await pg.waitForTimeout(250);
+    const pre = await pg.evaluate(() => ({ vals: Array.from(document.querySelectorAll('[data-stk-cnt]')).map((e) => e.value).join(), same: !!document.querySelector('[data-stk-same]') }));
+    chk(pre.vals === '2,0,7,8,30,1,5,1,4' && pre.same, 'new date prefilled with the last count, "Sama macam semalam" shown', pre);
+    await pg.click('[data-stk-out="' + ids[0] + '"]');
+    await pg.click('[data-stk-same]');
+    await pg.waitForTimeout(300);
+    const sm = await pg.evaluate(() => Array.from(document.querySelectorAll('[data-stk-cnt]')).map((e) => e.value).join());
+    chk(sm === '2,0,7,8,30,1,5,1,4', '"Sama macam semalam" refills all items from the previous count', sm);
 
-    // ---------- Tetapan ----------
-    await pg.click('[data-stk-tab="tetapan"]');
-    await pg.waitForTimeout(150);
-    const ts = await pg.evaluate(() => ({
-      rules: Array.from(document.querySelectorAll('[data-stk-rule^="cook:"] li')).map((e) => e.textContent),
-      setAyam: Array.from(document.querySelectorAll('[data-stk-rule="menu:SLC-SET-01"] li')).map((e) => e.textContent),
-      salmonLauk: !!document.querySelector('[data-stk-rule="menu:SLC-ITEM-01"]'),
-      notCounted: Array.from(document.querySelectorAll('.norcp .chip')).map((e) => e.textContent)
-    }));
-    const L = lang === 'en' ? { limau: 'Lime', lemon: 'Lemon', ayam: 'Chicken', oren: 'Orange' } : { limau: 'Limau', lemon: 'Lemon', ayam: 'Ayam', oren: 'Buah Oren' };
-    chk(ts.rules.join() === '+2 hiris ' + L.lemon + ',+2 hiris ' + L.limau, 'cooking-style rules shown in use unit', ts.rules);
-    chk(ts.setAyam.join() === '1 × ' + L.ayam + ',1 × ' + L.oren && ts.salmonLauk, 'recipes by live menu code (SET-01, ITEM-01)', ts);
-    chk(ts.notCounted.length >= 4, 'menus with no ingredient listed as not counted', ts.notCounted);
-    if (shots) await pg.screenshot({ path: shots + 'stok-tetapan-' + lang + '-' + w + '.png', fullPage: true });
-    // edit Limau: change per_unit -> warning, save -> toast warning
-    const limauId = await pg.evaluate(() => String(StockAPI.st.items.find((i) => i.code === 'limau').id));
-    await pg.click(`[data-stk-item-edit="${limauId}"]`);
-    await pg.waitForTimeout(100);
-    const w0 = await pg.evaluate(() => document.querySelector('[data-stk-use-warn]').classList.contains('hidden'));
-    await pg.fill('#stkFPer', '4');
-    const w1 = await pg.evaluate(() => ({ hidden: document.querySelector('[data-stk-use-warn]').classList.contains('hidden'), txt: document.querySelector('[data-stk-use-warn]').textContent }));
-    chk(w0 && !w1.hidden && /hiris/.test(w1.txt), 'use-unit warning appears only when changed', w1);
-    if (shots) await pg.screenshot({ path: shots + 'stok-form-' + lang + '-' + w + '.png' });
-    await pg.fill('#stkFPer', '');
-    await pg.fill('#stkFUse', '');
-    const w2 = await pg.evaluate(() => !document.querySelector('[data-stk-use-warn]').classList.contains('hidden'));
-    chk(w2, 'warning also when use unit cleared');
-    await pg.fill('#stkFUse', 'hiris');
-    const bad = await pg.evaluate(() => { document.querySelector('[data-stk-item-save]').click(); return !!document.querySelector('[data-stk-form]'); });
-    chk(bad, 'use unit without "1 biji = N" is rejected (form stays)');
-    await pg.fill('#stkFPer', '4');
-    await pg.click('[data-stk-item-save]');
+    // history (read-only)
+    await pg.click('[data-stk-hist-open]');
+    await pg.waitForTimeout(300);
+    const hs = await pg.evaluate(() => ({ pane: document.querySelector('[data-stk-pane]').getAttribute('data-stk-pane'), cards: document.querySelectorAll('[data-stk-hist]').length,
+      zeros: document.querySelectorAll('.hist-tr.zero').length, inputs: document.querySelectorAll('#view-stok input, #view-stok [data-stk-step]').length, back: !!document.querySelector('[data-stk-hist-back]') }));
+    chk(hs.pane === 'history' && hs.cards === 1 && hs.zeros === 1 && hs.inputs === 0 && hs.back, 'History lists saved dates, highlights 0 (CB), read-only', hs);
+    if (shots) await pg.screenshot({ path: shots + 'stok-history-' + lang + '-' + w + '.png', fullPage: true });
+    await pg.click('[data-stk-hist-back]');
+    await pg.waitForTimeout(300);
+    chk(await pg.evaluate(() => document.querySelector('[data-stk-pane]').getAttribute('data-stk-pane')) === 'kiraan', 'back from history -> Kiraan malam');
+    await pg.fill('#stkDate', today);
+    await pg.dispatchEvent('#stkDate', 'change');
     await pg.waitForTimeout(250);
-    const lim = await pg.evaluate(() => StockAPI.st.items.find((i) => i.code === 'limau'));
-    chk(lim.use_unit === 'hiris' && Number(lim.per_unit) === 4, 'Limau saved 1 biji = 4 hiris', [lim.use_unit, lim.per_unit]);
-    // add ingredient -> appears in Kiraan + recipe choices; deactivate -> hidden
-    await pg.click('[data-stk-item-new]');
-    await pg.fill('#stkFBm', 'Kentang'); await pg.fill('#stkFEn', 'Potato'); await pg.fill('#stkFUnit', 'kg');
-    await pg.click('[data-stk-item-save]');
-    await pg.waitForTimeout(250);
-    const added = await pg.evaluate(() => StockAPI.st.items.filter((i) => !i.deleted_at).length);
-    chk(added === 10, 'new ingredient added', added);
-    // reorder: move Ayam down
-    const ayamId = await pg.evaluate(() => String(StockAPI.st.items.find((i) => i.code === 'ayam').id));
-    await pg.click(`[data-stk-move="${ayamId}"][data-d="1"]`);
-    await pg.waitForTimeout(200);
-    const order = await pg.evaluate(() => stockActiveItems(StockAPI.st.items).slice(0, 2).map((i) => i.code).join());
-    chk(order === 'cb,ayam', 'reorder (Ayam down)', order);
-    const kentId = await pg.evaluate(() => String(StockAPI.st.items.find((i) => i.name_bm === 'Kentang').id));
-    await pg.click(`[data-stk-active="${kentId}"]`);
-    await pg.waitForTimeout(200);
-    await pg.click('[data-stk-tab="kiraan"]');
-    await pg.waitForTimeout(150);
-    const kc = await pg.evaluate(() => document.querySelectorAll('[data-stk-cnt]').length);
-    chk(kc === 9, 'inactive ingredient hidden from Kiraan malam', kc);
-    // recipe edit: Set Ayam + Kentang? (inactive, not offered) -> add Lemon 1 hiris, save
-    await pg.click('[data-stk-tab="tetapan"]');
-    await pg.click('[data-stk-rule-open="menu"][data-target="SLC-SET-01"]');
-    await pg.waitForTimeout(100);
-    const offer = await pg.evaluate(() => Array.from(document.querySelectorAll('[data-stk-line-item="0"] option')).map((o) => o.textContent));
-    chk(offer.indexOf('Kentang') < 0 && offer.indexOf('Potato') < 0, 'inactive ingredient not offered in recipes', offer.length);
-    await pg.click('[data-stk-line-add]');
-    const lemonId = await pg.evaluate(() => String(StockAPI.st.items.find((i) => i.code === 'lemon').id));
-    await pg.selectOption('[data-stk-line-item="2"]', lemonId);
-    await pg.fill('[data-stk-line-qty="2"]', '1');
-    await pg.click('[data-stk-rule-save]');
-    await pg.waitForTimeout(250);
-    const sa = await pg.evaluate(() => Array.from(document.querySelectorAll('[data-stk-rule="menu:SLC-SET-01"] li')).map((e) => e.textContent));
-    chk(sa.length === 3 && sa[2] === '1 hiris Lemon', 'recipe edited (+1 hiris Lemon)', sa);
-    // new cooking-style rule
-    await pg.click('[data-stk-rule-new]');
-    await pg.selectOption('[data-stk-rule-opt]', 'Masak Asam');
-    await pg.waitForTimeout(100);
-    await pg.selectOption('[data-stk-line-item="0"]', lemonId);
-    await pg.fill('[data-stk-line-qty="0"]', '1');
-    await pg.click('[data-stk-rule-save]');
-    await pg.waitForTimeout(250);
-    const nr = await pg.evaluate(() => Array.from(document.querySelectorAll('[data-stk-rule="cook:Masak Asam"] li')).map((e) => e.textContent));
-    chk(nr.join() === '+1 hiris Lemon', 'new cooking-style rule saved', nr);
 
-    // ---------- layout / i18n / no notifications ----------
-    for (const tab of ['kiraan', 'beli', 'tetapan']) {
-      await pg.click(`[data-stk-tab="${tab}"]`);
-      await pg.waitForTimeout(120);
+    // ---------- layout / i18n ----------
+    for (const pane of ['kiraan', 'history']) {
+      if (pane === 'history') { await pg.click('[data-stk-hist-open]'); await pg.waitForTimeout(200); }
       const lay = await pg.evaluate(() => ({
         over: document.documentElement.scrollWidth > window.innerWidth,
         wrapped: Array.from(document.querySelectorAll('#view-stok button')).filter((x) => x.offsetParent && x.textContent.trim() && x.getClientRects().length && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent.trim()).slice(0, 3)
       }));
-      chk(!lay.over && lay.wrapped.length === 0, tab + ': no horizontal scroll, buttons one line', lay);
+      chk(!lay.over && lay.wrapped.length === 0, pane + ': no horizontal scroll, buttons one line', lay);
     }
-    const keys = await pg.evaluate(() => { const ks = Object.keys(I18N.ms).filter((k) => /^stk|^stock$/.test(k)); return { ms: ks.length, missingEn: ks.filter((k) => !(k in I18N.en)) }; });
-    chk(keys.ms > 50 && keys.missingEn.length === 0, 'i18n BM/EN complete', keys);
-    const nt = await pg.evaluate(async () => /new Notification|showNotification|wa\.me|whatsapp|push-send|pushManager|NT\.notify|slc_notify/i.test(await (await fetch('stock.js')).text()));
-    chk(!nt, 'no push / bell / WhatsApp in Stok code');
+    await pg.click('[data-stk-hist-back]');
+    await pg.waitForTimeout(200);
+    const keys = await pg.evaluate(() => { const ks = Object.keys(I18N.ms).filter((k) => /^stk|^stock$/.test(k)); return { ms: ks.length, missingEn: ks.filter((k) => !(k in I18N.en)), missingMs: Object.keys(I18N.en).filter((k) => /^stk|^stock$/.test(k) && !(k in I18N.ms)) }; });
+    chk(keys.ms >= 30 && keys.missingEn.length === 0 && keys.missingMs.length === 0, 'i18n BM/EN complete', keys);
+    if (lang === 'en') {
+      const en = await pg.evaluate(() => document.getElementById('view-stok').innerText);
+      chk(!/ketul|keping|ekor|biji|Simpan|kiraan|Sejarah/.test(en), 'EN Stok page has no BM words', en.slice(0, 300));
+    }
+    const nt = await pg.evaluate(async () => /new Notification|showNotification|push-send|pushManager|NT\.notify|slc_notify/i.test(await (await fetch('stock.js')).text()));
+    chk(!nt, 'no push / bell notifications in Stok code');
     if (shots && w === 390) {
       await pg.evaluate(() => { document.getElementById('drawer').classList.add('open'); });
       await pg.waitForTimeout(200);
@@ -291,23 +248,6 @@ async function ownerPage(b, lang, w) {
     }
     chk(errs.length === 0, '0 page errors', errs);
     await ctx.close();
-  }
-  // desktop shots
-  if (shots) {
-    for (const lang of ['ms', 'en']) {
-      const { ctx, pg } = await ownerPage(b, lang, 1280);
-      await pg.evaluate(async () => {
-        const st = await StockAPI.load(true);
-        const d = stockCountDateFor(), cd = stockNextCookDay(d);
-        await StockAPI.saveCount(d, Object.fromEntries(st.items.map((i, ix) => [String(i.id), [2, 0, 7, 8, 6, 1, 5, 1, 0][ix] || 0])));
-        DataAPI._cache = [{ id: 'D1', mode: 'set', status: 'payment_confirmed', date: cd, items: [{ code: 'SLC-SET-01', qty: 3, opts: {} }, { code: 'SLC-SET-02', qty: 3, opts: { cook: 'Stim Limau' } }, { code: 'SLC-GRILL-01', qty: 2, opts: {} }] }];
-        DataAPI._writeLocal(DataAPI._cache);
-        StockUI.tab = 'beli'; showView('stok');
-      });
-      await pg.waitForTimeout(400);
-      await pg.screenshot({ path: shots + 'stok-beli-' + lang + '-1280.png', fullPage: true });
-      await ctx.close();
-    }
   }
   await b.close();
   console.log(fails ? 'RESULT: ' + fails + ' FAIL' : 'RESULT: ALL PASS');

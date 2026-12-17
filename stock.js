@@ -21,6 +21,26 @@ Object.assign(I18N.ms, {
   stkEmptyItems: "Tiada bahan aktif.",
   stkLoadFail: "Stok tak dapat dimuatkan.",
   stkRetry: "Cuba lagi",
+  stkRemind: "Belum simpan kiraan malam ini",
+  stkHistory: "Sejarah",
+  stkBackCount: "Kembali ke kiraan",
+  stkHistEmpty: "Belum ada kiraan disimpan.",
+  stkOut: "habis",
+  stkSavedAt: "Disimpan {t}",
+  stkCookLine: "Untuk masak: {b}",
+  stkSamePrev: "Sama macam semalam",
+  stkSameDone: "Diisi sama macam kiraan {d}",
+  stkOutBtn: "Habis",
+  stkShareWa: "Kongsi ke WhatsApp",
+  stkConfirmTitle: "Semak kiraan sebelum simpan",
+  stkConfirmVsSaved: "Dibanding dengan kiraan yang dah disimpan untuk tarikh ini.",
+  stkConfirmVsPrev: "Dibanding dengan kiraan lepas ({d}).",
+  stkConfirmNone: "Tiada perubahan. Semua sama macam kiraan sebelum ini.",
+  stkConfirmSame: "{n} bahan lain tiada perubahan.",
+  stkBigChange: "Berubah banyak",
+  stkJumpNote: "Ada nombor yang berubah banyak. Semak sekali lagi sebelum simpan.",
+  stkBack: "Kembali",
+  stkConfirmSave: "Sahkan simpan",
 });
 Object.assign(I18N.en, {
   stock: "Stock",
@@ -39,6 +59,26 @@ Object.assign(I18N.en, {
   stkEmptyItems: "No active ingredients.",
   stkLoadFail: "Stock could not be loaded.",
   stkRetry: "Try again",
+  stkRemind: "Tonight's count not saved yet",
+  stkHistory: "History",
+  stkBackCount: "Back to count",
+  stkHistEmpty: "No saved counts yet.",
+  stkOut: "out",
+  stkSavedAt: "Saved {t}",
+  stkCookLine: "Cooking for: {b}",
+  stkSamePrev: "Same as last time",
+  stkSameDone: "Filled with the count from {d}",
+  stkOutBtn: "Out",
+  stkShareWa: "Share to WhatsApp",
+  stkConfirmTitle: "Check the count before saving",
+  stkConfirmVsSaved: "Compared with the count already saved for this date.",
+  stkConfirmVsPrev: "Compared with the last count ({d}).",
+  stkConfirmNone: "No changes. Everything is the same as the previous count.",
+  stkConfirmSame: "{n} other items unchanged.",
+  stkBigChange: "Big change",
+  stkJumpNote: "Some numbers changed a lot. Check again before saving.",
+  stkBack: "Back",
+  stkConfirmSave: "Confirm save",
 });
 
 if (typeof ICONS !== "undefined" && !ICONS.box) ICONS.box = '<path d="M4 8l8-4 8 4v8l-8 4-8-4V8z"/><path d="M4 8l8 4 8-4M12 12v8"/>';
@@ -269,7 +309,9 @@ const StockUI = {
   countDate: "",
   draft: null,
   dirty: false,
-  lastSync: 0
+  lastSync: 0,
+  mode: "count",
+  pending: null
 };
 function stockUiBusy() { return !!StockUI.dirty; }
 function stockName(i) {
@@ -311,18 +353,24 @@ function stockCountHtml() {
     const was = base ? (Number(base.map[id]) || 0) : null;
     const ch = was != null && v !== was;
     return '<div class="card cnt-row' + (ch ? " changed" : "") + '" data-stk-row="' + escapeHtml(id) + '"><div class="nm"><strong>' + escapeHtml(stockName(i)) + "</strong>" +
-      '<span class="hint">' + escapeHtml(i.unit) + (ch ? ' · <b class="stk-ch">' + escapeHtml(t("stkChanged")) + "</b>" : "") +
+      '<span class="hint">' + escapeHtml(stockUnitLabel(i.unit, was != null ? was : v)) + (ch ? ' · <b class="stk-ch">' + escapeHtml(t("stkChanged")) + "</b>" : "") +
       (was != null ? " · " + escapeHtml(t("stkLast", { n: was })) : "") + "</span></div>" +
+      '<button type="button" class="stk-out" data-stk-out="' + escapeHtml(id) + '" aria-label="' + escapeHtml(t("stkOutBtn") + " " + stockName(i)) + '"' + (v === 0 ? " disabled" : "") + ">" + escapeHtml(t("stkOutBtn")) + "</button>" +
       '<div class="big-step"><button type="button" data-stk-step="' + escapeHtml(id) + '" data-d="-1" aria-label="' + escapeHtml(t("stkMinus") + " " + stockName(i)) + '">−</button>' +
-      '<input type="number" inputmode="numeric" pattern="[0-9]*" min="0" step="1" data-stk-cnt="' + escapeHtml(id) + '" value="' + v + '" aria-label="' + escapeHtml(stockName(i) + " (" + i.unit + ")") + '" />' +
+      '<input type="number" inputmode="numeric" pattern="[0-9]*" min="0" step="1" data-stk-cnt="' + escapeHtml(id) + '" value="' + v + '" aria-label="' + escapeHtml(stockName(i) + " (" + stockUnitLabel(i.unit) + ")") + '" />' +
       '<button type="button" class="plus" data-stk-step="' + escapeHtml(id) + '" data-d="1" aria-label="' + escapeHtml(t("stkPlus") + " " + stockName(i)) + '">+</button></div></div>';
   }).join("");
-  return '<div class="stk-head"><label for="stkDate">' + escapeHtml(t("stkCountDate")) + "</label>" +
+  const sameBtn = prev ? '<button type="button" class="btn-ghost stk-same" data-stk-same>' + escapeHtml(t("stkSamePrev")) + "</button>" : "";
+  return stockReminderHtml(false) +
+    '<div class="stk-toolbar"><button type="button" class="btn-ghost stk-hist-btn" data-stk-hist-open>' + escapeHtml(t("stkHistory")) + " ›</button></div>" +
+    '<div class="stk-head"><label for="stkDate">' + escapeHtml(t("stkCountDate")) + "</label>" +
     '<input class="field" id="stkDate" type="date" data-stk-date value="' + escapeHtml(date) + '" />' +
     '<p class="hint stk-for">' + escapeHtml(t("stkCountFor", { a: stockDayLabel(date), b: stockDayLabel(stockNextCookDay(date)) })) + "</p>" +
-    '<p class="hint">' + escapeHtml(hint) + "</p></div>" +
+    '<div class="stk-hint-row"><p class="hint">' + escapeHtml(hint) + "</p>" + sameBtn + "</div></div>" +
+
     (items.length ? '<div class="stk-list stk-cnt-list">' + rows + "</div>" +
       '<div class="stk-save"><button type="button" class="btn-primary" data-stk-save-count>' + escapeHtml(t("stkSave")) + "</button>" +
+      (saved ? '<button type="button" class="btn-ghost stk-wa" data-stk-wa="' + escapeHtml(date) + '">' + escapeHtml(t("stkShareWa")) + "</button>" : "") +
       '<p class="hint">' + escapeHtml(t("stkSaveHint")) + "</p></div>"
       : '<p class="hint stk-pad">' + escapeHtml(t("stkEmptyItems")) + "</p>");
 }
@@ -358,7 +406,8 @@ async function renderStok() {
     stockSync(false);
   }
   /* v104: only Kiraan malam remains (Perlu beli + Tetapan tabs removed). */
-  el.innerHTML = '<div class="stk-body" data-stk-pane="kiraan">' + stockCountHtml() + "</div>";
+  const hist = StockUI.mode === "history";
+  el.innerHTML = '<div class="stk-body" data-stk-pane="' + (hist ? "history" : "kiraan") + '">' + (hist ? stockHistoryHtml() : stockCountHtml()) + "</div>";
   if (typeof renderDrawer === "function") renderDrawer();
 }
 
@@ -374,8 +423,11 @@ function bindStockUi() {
     const c = e.target.closest("[data-stk-cnt]");
     if (c && StockUI.draft) {
       const v = Math.max(0, Math.round(Number(c.value) || 0));
-      StockUI.draft.map[c.getAttribute("data-stk-cnt")] = v;
+      const id = c.getAttribute("data-stk-cnt");
+      StockUI.draft.map[id] = v;
       StockUI.dirty = true;
+      const ob = el.querySelector('[data-stk-out="' + id + '"]');
+      if (ob) ob.disabled = v === 0;
       return;
     }
   });
@@ -392,6 +444,36 @@ function bindStockUi() {
     const b = (sel) => e.target.closest(sel);
     let x;
     if ((x = b("[data-stk-retry]"))) { StockAPI.err = ""; renderStok(); return; }
+    if ((x = b("[data-stk-hist-open]"))) { StockUI.mode = "history"; renderStok(); window.scrollTo(0, 0); return; }
+    if ((x = b("[data-stk-hist-back]"))) { StockUI.mode = "count"; renderStok(); window.scrollTo(0, 0); return; }
+    if ((x = b("[data-stk-remind]"))) { StockUI.mode = "count"; if (x.getAttribute("data-stk-remind") === "dash") showView("stok"); return; }
+    if ((x = b("[data-stk-out]"))) {
+      const id = x.getAttribute("data-stk-out");
+      const inp = el.querySelector('[data-stk-cnt="' + id + '"]');
+      if (!inp || !StockUI.draft) return;
+      inp.value = 0;
+      StockUI.draft.map[id] = 0;
+      StockUI.dirty = true;
+      x.disabled = true;
+      const row = x.closest(".cnt-row");
+      if (row) row.classList.add("changed");
+      return;
+    }
+    if ((x = b("[data-stk-same]"))) {
+      if (!StockUI.draft) return;
+      const prev = stockPrevFor(StockUI.draft.date);
+      if (!prev) return;
+      stockActiveItems(StockAPI.st.items).forEach((i) => { StockUI.draft.map[String(i.id)] = Number(prev.map[String(i.id)]) || 0; });
+      StockUI.dirty = true;
+      renderStok();
+      showAppToast(t("stkSameDone", { d: stockDayLabel(prev.date) }), 2500);
+      return;
+    }
+    if ((x = b("[data-stk-wa]"))) {
+      const url = stockWaUrl(x.getAttribute("data-stk-wa"));
+      window.open(url, "_blank", "noopener");
+      return;
+    }
     if ((x = b("[data-stk-step]"))) {
       const id = x.getAttribute("data-stk-step");
       const inp = el.querySelector('[data-stk-cnt="' + id + '"]');
@@ -400,24 +482,199 @@ function bindStockUi() {
       inp.value = v;
       StockUI.draft.map[id] = v;
       StockUI.dirty = true;
+      const ob = el.querySelector('[data-stk-out="' + id + '"]');
+      if (ob) ob.disabled = v === 0;
       const row = x.closest(".cnt-row");
       if (row) row.classList.add("changed");
       return;
     }
     if ((x = b("[data-stk-save-count]"))) {
       if (!StockUI.draft) return;
-      x.disabled = true;
-      try {
-        await StockAPI.saveCount(StockUI.draft.date, StockUI.draft.map);
-        StockUI.dirty = false;
-        StockUI.draft = null;
-        showAppToast(t("stkSaved"), 2500);
-        renderStok();
-      } catch (err) { x.disabled = false; stockErr(err); }
+      stockOpenConfirm();
       return;
     }
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && typeof view !== "undefined" && view === "stok") stockSync(true);
   });
+}
+
+/* ---------- v105: units in EN, confirm sheet, reminder, history, faster entry, WhatsApp share ---------- */
+const STOCK_UNIT_EN = {
+  ketul: ["piece", "pieces"], keping: ["slice", "slices"], ekor: ["fish", "fish"], biji: ["piece", "pieces"],
+  pek: ["pack", "packs"], hiris: ["slice", "slices"], kg: ["kg", "kg"], g: ["g", "g"], gram: ["g", "g"],
+  bungkus: ["pack", "packs"], kotak: ["box", "boxes"], botol: ["bottle", "bottles"], ikat: ["bunch", "bunches"],
+  biji2: ["piece", "pieces"], unit: ["unit", "units"], pcs: ["pc", "pcs"], tin: ["tin", "tins"],
+  beg: ["bag", "bags"], bakul: ["basket", "baskets"], karton: ["carton", "cartons"], liter: ["litre", "litres"], l: ["litre", "litres"]
+};
+delete STOCK_UNIT_EN.biji2;
+/* Display unit: BM as stored; EN via the map (unknown units shown as stored). qty decides singular/plural. */
+function stockUnitLabel(unit, qty) {
+  const u = String(unit == null ? "" : unit);
+  const en = typeof getLang === "function" && getLang() === "en";
+  if (!en) return u;
+  const m = STOCK_UNIT_EN[u.trim().toLowerCase()];
+  if (!m) return u;
+  const q = qty == null ? 2 : Math.abs(Number(qty) || 0);
+  return q === 1 ? m[0] : m[1];
+}
+function stockIsEn() { return typeof getLang === "function" && getLang() === "en"; }
+
+/* Jump warning vs the previous value: more than 3x, +20 or more, or 0 -> 10+. */
+function stockBigJump(oldV, newV) {
+  if (oldV == null) return false;
+  const o = Number(oldV) || 0, n = Number(newV) || 0;
+  if (n <= o) return false;
+  if (o === 0) return n >= 10;
+  return n > o * 3 || n - o >= 20;
+}
+
+/* Reminder: from 21:00 MYT, if the count for tonight's count date (before-06:00 rule) is not saved. */
+const STOCK_REMIND_HOUR = 21;
+function stockTonightUnsaved(now) {
+  if (!StockAPI.loaded) return false;
+  const d = now || new Date();
+  const p = klParts(d);
+  const evening = p.hour >= STOCK_REMIND_HOUR;
+  const afterMidnight = p.hour < STOCK_DAY_START_HOUR;
+  if (!evening && !afterMidnight) return false;
+  return !stockCountAt(StockAPI.st.counts, stockCountDateFor(d));
+}
+function stockReminderHtml(forDash) {
+  if (!stockTonightUnsaved()) return "";
+  return '<button type="button" class="stk-remind"' + (forDash ? ' data-go="stok"' : '') + ' data-stk-remind="' + (forDash ? "dash" : "stok") + '">' +
+    '<span class="stk-remind-ic" aria-hidden="true">!</span><span>' + escapeHtml(t("stkRemind")) + "</span>" +
+    (forDash ? '<span class="stk-remind-go" aria-hidden="true">›</span>' : "") + "</button>";
+}
+/* Dashboard: load stock once, then re-render the dashboard so the banner can appear. */
+function stockDashReminderHtml() {
+  if (!StockAPI.loaded) {
+    if (!StockAPI.loading && (!StockAPI.err || Date.now() - StockAPI.errAt > 60000) && DataAPI.getSession && (DataAPI.getSession() || !DataAPI.live())) {
+      StockAPI.load().then(() => {
+        if (typeof view !== "undefined" && view === "dash" && typeof ownerRerenderSafe === "function") ownerRerenderSafe();
+      }).catch(() => {});
+    }
+    return "";
+  }
+  return stockReminderHtml(true);
+}
+
+function stockPrevFor(date) {
+  const prevDate = stockCountDates(StockAPI.st.counts).filter((d) => d < date)[0] || "";
+  return prevDate ? stockCountAt(StockAPI.st.counts, prevDate) : null;
+}
+
+function stockHistoryHtml() {
+  const st = StockAPI.st;
+  const dates = stockCountDates(st.counts);
+  const all = (st.items || []).filter((i) => i && !i.deleted_at)
+    .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+  const back = '<div class="stk-hist-top"><button type="button" class="btn-ghost" data-stk-hist-back>‹ ' + escapeHtml(t("stkBackCount")) + "</button></div>";
+  if (!dates.length) return back + '<p class="hint stk-pad">' + escapeHtml(t("stkHistEmpty")) + "</p>";
+  const cards = dates.map((d) => {
+    const c = stockCountAt(st.counts, d);
+    const rows = all.filter((i) => (i.active !== false) || (String(i.id) in c.map)).map((i) => {
+      const has = String(i.id) in c.map;
+      const q = has ? Number(c.map[String(i.id)]) || 0 : null;
+      const zero = has && q === 0;
+      return '<div class="hist-tr' + (zero ? " zero" : "") + '"><span class="nm">' + escapeHtml(stockName(i)) + "</span>" +
+        '<span class="q">' + (has ? q + " " + escapeHtml(stockUnitLabel(i.unit, q)) : "–") + (zero ? ' <b class="hist-zero">' + escapeHtml(t("stkOut")) + "</b>" : "") + "</span></div>";
+    }).join("");
+    return '<div class="card hist-card" data-stk-hist="' + escapeHtml(d) + '"><div class="hist-h"><strong>' + escapeHtml(stockDayLabel(d)) + "</strong>" +
+      '<span class="hint">' + escapeHtml(t("stkCookLine", { b: stockDayLabel(stockNextCookDay(d)) })) + (c.at ? " · " + escapeHtml(t("stkSavedAt", { t: stockTime(c.at) })) : "") + "</span></div>" +
+      rows + "</div>";
+  }).join("");
+  return back + '<div class="stk-list stk-hist">' + cards + "</div>";
+}
+
+/* WhatsApp text is always BM. */
+function stockWaText(date) {
+  const c = stockCountAt(StockAPI.st.counts, date);
+  if (!c) return "";
+  const items = stockActiveItems(StockAPI.st.items);
+  const lines = ["Kiraan malam " + stockDayLabelBm(date), "Untuk masak: " + stockDayLabelBm(stockNextCookDay(date)), ""];
+  items.forEach((i) => {
+    const q = String(i.id) in c.map ? Number(c.map[String(i.id)]) || 0 : 0;
+    lines.push("- " + i.name_bm + ": " + q + " " + i.unit + (q === 0 ? " (habis)" : ""));
+  });
+  return lines.join("\n");
+}
+function stockDayLabelBm(iso) { return iso ? waDayDateMs(iso) : ""; }
+function stockWaNumber() {
+  let n = "";
+  try { const s = typeof S === "function" ? S() : null; n = (s && s.whatsappNumber) || ""; } catch (e) {}
+  if (!n && typeof CONFIG !== "undefined" && !CONFIG.whatsappIsPlaceholder) n = CONFIG.whatsappNumber || "";
+  n = String(n).replace(/\D/g, "");
+  if (/^0/.test(n)) n = "6" + n;
+  return n;
+}
+function stockWaUrl(date) {
+  const n = stockWaNumber();
+  return "https://wa.me/" + (n ? n : "") + "?text=" + encodeURIComponent(stockWaText(date));
+}
+
+/* Confirm sheet before saving. */
+function stockEnsureSheet() {
+  let sh = document.getElementById("stkConfirmSheet");
+  if (sh) return sh;
+  sh = document.createElement("section");
+  sh.className = "sheet";
+  sh.id = "stkConfirmSheet";
+  sh.setAttribute("aria-hidden", "true");
+  sh.setAttribute("role", "dialog");
+  sh.innerHTML = '<div class="sheet-handle"></div><div class="sheet-head"><h2 id="stkConfirmTitle"></h2></div><div class="sheet-body" id="stkConfirmBody"></div>';
+  document.body.appendChild(sh);
+  sh.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-stk-confirm-back]")) { closeUiSheets(); return; }
+    const ok = e.target.closest("[data-stk-confirm-save]");
+    if (!ok || !StockUI.pending) return;
+    ok.disabled = true;
+    const p = StockUI.pending;
+    try {
+      await StockAPI.saveCount(p.date, p.map);
+      StockUI.pending = null;
+      StockUI.dirty = false;
+      StockUI.draft = null;
+      closeUiSheets();
+      showAppToast(t("stkSaved"), 2500);
+      renderStok();
+    } catch (err) { ok.disabled = false; stockErr(err); }
+  });
+  return sh;
+}
+function stockOpenConfirm() {
+  const st = StockAPI.st;
+  const date = StockUI.draft.date;
+  const items = stockActiveItems(st.items);
+  const saved = stockCountAt(st.counts, date);
+  const prev = stockPrevFor(date);
+  const base = saved || prev;
+  const changed = [], same = [];
+  let jumps = 0;
+  items.forEach((i) => {
+    const id = String(i.id);
+    const n = Math.max(0, Math.round(Number(StockUI.draft.map[id]) || 0));
+    const o = base ? (Number(base.map[id]) || 0) : null;
+    if (o != null && o === n) { same.push(i); return; }
+    const jump = stockBigJump(o, n);
+    if (jump) jumps++;
+    changed.push({ i: i, o: o, n: n, jump: jump });
+  });
+  StockUI.pending = { date: date, map: Object.assign({}, StockUI.draft.map) };
+  const sh = stockEnsureSheet();
+  sh.querySelector("#stkConfirmTitle").textContent = t("stkConfirmTitle");
+  const baseTxt = saved ? t("stkConfirmVsSaved") : (prev ? t("stkConfirmVsPrev", { d: stockDayLabel(prev.date) }) : "");
+  const rows = changed.map((r) =>
+    '<div class="stk-cf-row' + (r.jump ? " jump" : "") + '" data-stk-cf="' + escapeHtml(String(r.i.id)) + '"><span class="nm">' + escapeHtml(stockName(r.i)) +
+    (r.jump ? '<b class="stk-cf-warn">⚠ ' + escapeHtml(t("stkBigChange")) + "</b>" : "") + "</span>" +
+    '<span class="chg">' + (r.o == null ? "–" : r.o) + " → <b>" + r.n + "</b> " + escapeHtml(stockUnitLabel(r.i.unit, r.n)) + "</span></div>").join("");
+  sh.querySelector("#stkConfirmBody").innerHTML =
+    '<p class="hint stk-cf-for">' + escapeHtml(t("stkCountFor", { a: stockDayLabel(date), b: stockDayLabel(stockNextCookDay(date)) })) + "</p>" +
+    (baseTxt ? '<p class="hint">' + escapeHtml(baseTxt) + "</p>" : "") +
+    (changed.length ? '<div class="stk-cf-list">' + rows + "</div>" : '<p class="stk-cf-none">' + escapeHtml(t("stkConfirmNone")) + "</p>") +
+    (same.length && changed.length ? '<p class="hint">' + escapeHtml(t("stkConfirmSame", { n: same.length })) + "</p>" : "") +
+    (jumps ? '<div class="hint-banner stk-cf-jumpnote" role="alert">' + escapeHtml(t("stkJumpNote")) + "</div>" : "") +
+    '<div class="btn-row stk-cf-btns"><button type="button" class="btn-ghost" data-stk-confirm-back>' + escapeHtml(t("stkBack")) + "</button>" +
+    '<button type="button" class="btn-primary" data-stk-confirm-save>' + escapeHtml(t("stkConfirmSave")) + "</button></div>";
+  openUiSheet("stkConfirmSheet");
 }

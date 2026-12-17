@@ -1710,7 +1710,13 @@ img.exp-thumb { object-fit: cover; }
 .stk-list { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 8px; }
 .stk-cnt-list { padding-bottom: 24px; }
 .stk-last { padding-bottom: 28px; }
-.cnt-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.cnt-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; padding: 10px 12px;
+  grid-template-areas: "nm out" "step step";
+}
+.cnt-row .nm { grid-area: nm; }
+.cnt-row .stk-out { grid-area: out; justify-self: end; }
+.cnt-row .big-step { grid-area: step; justify-self: end; }
 .cnt-row .nm { flex: 1; min-width: 0; }
 .cnt-row .nm strong { display: block; font-size: 1rem; line-height: 1.2; }
 .cnt-row .nm .hint { font-size: 0.8rem; }
@@ -1837,3 +1843,56 @@ img.exp-thumb { object-fit: cover; }
 .rider-pod { display: block; margin-top: 8px; width: 100%; max-height: 260px; object-fit: contain; border-radius: 10px; background: #fff; border: 1px solid var(--line); cursor: zoom-in; }
 .rider-issue { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #FDE8E8; color: #9B2C2C; font-size: 0.85rem; }
 .orders-filter { padding: 8px 16px 0; }
+
+/* v105: Stok reminder, history, confirm sheet, faster entry */
+.stk-remind {
+  display: flex; align-items: center; gap: 10px; width: calc(100% - 28px); margin: 10px 14px 4px;
+  padding: 12px 14px; border-radius: 14px; border: 1.5px solid #E0A100; background: #FFF4D6; color: #7A4B00;
+  font-weight: 800; text-align: left; font-size: 0.98rem; min-height: 48px;
+}
+.stk-remind span:nth-of-type(2) { flex: 1; min-width: 0; }
+.stk-remind-ic {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; background: #E0A100; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 900;
+}
+.stk-remind-go { flex: none; font-size: 1.4rem; line-height: 1; }
+.stk-toolbar { display: flex; justify-content: flex-end; padding: 8px 14px 0; }
+.stk-hist-btn { min-height: 44px; padding: 6px 14px; white-space: nowrap; }
+.stk-hint-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stk-hint-row .hint { flex: 1 1 160px; }
+.stk-same { flex: none; min-height: 44px; padding: 6px 14px; white-space: nowrap; }
+.cnt-row { flex-wrap: wrap; }
+.cnt-row .nm { flex: 1 1 120px; }
+.stk-out {
+  flex: none; min-height: 44px; min-width: 58px; padding: 6px 10px; border-radius: 12px;
+  border: 1.5px solid var(--line); background: #fff; color: var(--muted); font-weight: 800; font-size: 0.85rem; white-space: nowrap;
+}
+.stk-out:disabled { opacity: 0.45; }
+.big-step button { width: 54px; height: 54px; }
+.big-step input { height: 54px; }
+.stk-save .stk-wa { width: 100%; margin-top: 8px; white-space: nowrap; min-height: 48px; }
+.stk-hist-top { padding: 10px 14px 4px; }
+.stk-hist-top .btn-ghost { min-height: 44px; white-space: nowrap; }
+.stk-hist { padding-bottom: 28px; }
+.hist-card { padding: 10px 12px; }
+.hist-h { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.hist-h .hint { font-size: 0.78rem; }
+.hist-tr { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+.hist-tr:last-child { border-bottom: 0; }
+.hist-tr .nm { min-width: 0; }
+.hist-tr .q { flex: none; font-weight: 700; white-space: nowrap; }
+.hist-tr.zero .nm, .hist-tr.zero .q { color: var(--danger); }
+.hist-zero { font-size: 0.72rem; background: #FBE3E3; color: var(--danger); border-radius: 999px; padding: 2px 7px; margin-left: 4px; }
+#stkConfirmSheet .sheet-body { padding-bottom: calc(24px + var(--safe-b)); }
+.stk-cf-for { font-weight: 700; color: var(--maroon); }
+.stk-cf-list { margin: 10px 0 6px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.stk-cf-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.stk-cf-row:first-child { border-top: 0; }
+.stk-cf-row .nm { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-weight: 700; }
+.stk-cf-row .chg { flex: none; white-space: nowrap; }
+.stk-cf-row.jump { background: #FFF4D6; box-shadow: inset 4px 0 0 #E0A100; }
+.stk-cf-warn { font-size: 0.75rem; color: #7A4B00; }
+.stk-cf-none { margin: 12px 0; font-weight: 700; }
+.stk-cf-jumpnote { margin: 8px 0 0; }
+.stk-cf-btns { margin-top: 14px; }
+.stk-cf-btns .btn-ghost, .stk-cf-btns .btn-primary { flex: 1; min-width: 42%; white-space: nowrap; min-height: 48px; }
