@@ -533,9 +533,9 @@ function bindStockUi() {
     const b = (sel) => e.target.closest(sel);
     let x;
     if ((x = b("[data-stk-retry]"))) { StockAPI.err = ""; renderStok(); return; }
-    if ((x = b("[data-stk-hist-open]"))) { StockUI.mode = "history"; renderStok(); window.scrollTo(0, 0); return; }
-    if ((x = b("[data-stk-hist-back]"))) { StockUI.mode = "count"; renderStok(); window.scrollTo(0, 0); return; }
-    if ((x = b("[data-stk-remind]"))) { StockUI.mode = "count"; if (x.getAttribute("data-stk-remind") === "dash") showView("stok"); return; }
+    if ((x = b("[data-stk-hist-open]"))) { StockUI.mode = "history"; renderStok(); window.scrollTo(0, 0); if (typeof navPushPage === "function") navPushPage(); return; }
+    if ((x = b("[data-stk-hist-back]"))) { StockUI.mode = "count"; renderStok(); window.scrollTo(0, 0); if (typeof navPushPage === "function") navPushPage(); return; }
+    if ((x = b("[data-stk-remind]"))) { StockUI.mode = "count"; if (x.getAttribute("data-stk-remind") === "dash") showView("stok"); if (typeof navSyncHash === "function") navSyncHash(); return; }
     if ((x = b("[data-stk-same]"))) {
       if (!StockUI.draft) return;
       const prev = stockPrevFor(StockUI.draft.date);

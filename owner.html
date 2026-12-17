@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=106" />
+  <link rel="stylesheet" href="styles.css?v=107" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -161,17 +161,17 @@
     </div>
   </div>
 
-  <script src="config.js?v=106"></script>
+  <script src="config.js?v=107"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=106"></script>
-  <script src="ui.js?v=106"></script>
-  <script src="proofs.js?v=106"></script>
-  <script src="expenses.js?v=106"></script>
-  <script src="stock.js?v=106"></script>
+  <script src="data.js?v=107"></script>
+  <script src="ui.js?v=107"></script>
+  <script src="proofs.js?v=107"></script>
+  <script src="expenses.js?v=107"></script>
+  <script src="stock.js?v=107"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=106"></script>
-  <script src="receipt.js?v=106"></script>
-  <script src="address.js?v=106"></script>
+  <script src="delivery.js?v=107"></script>
+  <script src="receipt.js?v=107"></script>
+  <script src="address.js?v=107"></script>
   <script>
     let view = "dash";
     /* Deep link from a notification: owner.html?order=<order uuid> opens that order's detail after sign-in. */
@@ -186,7 +186,7 @@
       const o = DataAPI.listOrders().find((x) => String(x.mcoreOrderId) === String(pendingOrderOpen));
       if (!o && !final) return;
       pendingOrderOpen = "";
-      try { history.replaceState(history.state, "", location.pathname); } catch (e) {}
+      try { history.replaceState(history.state, "", location.pathname + location.hash); } catch (e) {}
       if (!o) return;
       showView("orders");
       openDetail(o.id);
@@ -206,6 +206,7 @@
       document.getElementById("drawerLogo").src = S().logo || "logo.png";
       showView(view);
       tryOpenPendingOrder(false);
+      navStart();
     }
     /* Lock screen state: "boot" (loading splash) or "auth" (email sign-in). */
     let lockMode = "boot";
@@ -287,6 +288,7 @@
         document.getElementById("pinScreen").classList.remove("hidden");
         if (typeof showAuthForm === "function") showAuthForm();
       } catch (e) {}
+      try { history.replaceState(null, "", location.pathname); } catch (e) {}
       try { window.location.reload(); } catch (e) { window.location.href = "owner.html"; }
     }
     document.getElementById("logout").addEventListener("click", () => {
@@ -492,6 +494,7 @@
 
     const paperViews = { receipt: 1, do: 1 };
     function showView(name, extra) {
+      if (extra !== undefined) navExtra = extra; else if (name !== view) navExtra = null;
       applyOwnerChrome();
       setPrintName("");
       if (paperViews[name] && typeof closeUiSheets === "function") closeUiSheets();
@@ -522,7 +525,7 @@
       if (name === "menu") renderMenuPage();
       if (name === "receipts") renderReceipts();
       if (name === "cook") renderCook();
-      if (name === "stok") { if (prevView !== "stok" && typeof StockUI !== "undefined") StockUI.mode = "count"; renderStok(); }
+      if (name === "stok") { if (prevView !== "stok" && !navApplying && typeof StockUI !== "undefined") StockUI.mode = "count"; renderStok(); }
       if (name === "customers") renderCustomers();
       if (name === "settings") renderSettings();
       if (name === "receipt") renderReceipt(extra);
@@ -530,6 +533,7 @@
       if (name === "belanja") renderBelanja();
       if (name === "pnl") renderPnl();
       if (name === "expform") { document.getElementById("pageTitle").textContent = expFormTitle(); renderExpForm(); }
+      if (navReady && !navApplying) { if (prevView !== name) navPushPage(); else navSyncHash(); }
     }
 
     function applyOwnerChrome() {
@@ -844,6 +848,7 @@
 
     let ordersFilter = "all";
     function renderOrders() {
+      if (navDesired) setTimeout(navRetryDesired, 0);
       const list = DataAPI.listOrders();
       let html = '<div class="btn-row" style="padding:8px 16px 0"><button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button></div>";
       const noPodRows = list.filter(riderNoPod);
@@ -2232,37 +2237,190 @@
     }
 
 
-    installBackTrap({
-      closeTop: function () {
-        if (slcCloseTopOverlay()) return true;
-        if (view === "receipt") { showView("receipts"); return true; }
-        if (view === "do" && document.getElementById("view-do").getAttribute("data-back")) { printPackBack(); return true; }
-        if (view === "do") {
-          const oid = (document.getElementById("doPaper") && document.getElementById("view-do").getAttribute("data-oid")) || openOrderId;
-          showView("orders");
-          if (oid && typeof openDetail === "function") openDetail(oid);
-          return true;
-        }
-        const app = document.getElementById("app");
-        const pin = document.getElementById("pinScreen");
-        const appOpen = app && !app.classList.contains("hidden");
-        const pinOpen = pin && !pin.classList.contains("hidden");
-        if (appOpen && !pinOpen && view !== "dash") { showView("dash"); return true; }
-        return false;
-      },
-      isMain: function () {
-        const app = document.getElementById("app");
-        const pin = document.getElementById("pinScreen");
-        const appOpen = app && !app.classList.contains("hidden");
-        const pinOpen = pin && !pin.classList.contains("hidden");
-        if (pinOpen && !appOpen) return true;
-        return appOpen && view === "dash";
-      },
-      goMain: function () {
-        const app = document.getElementById("app");
-        if (app && !app.classList.contains("hidden")) showView("dash");
+
+    /* ---------- v107: hash routing (reload stays on the page) + back button goes to the previous page ---------- */
+    const NAV_VIEWS = ["dash", "orders", "calendar", "add", "menu", "receipts", "cook", "stok", "customers", "settings", "belanja", "pnl", "edititems", "receipt", "do", "expform"];
+    let navIgnorePop = 0;
+    let navApplying = false, navReady = false, navExtra = null, navDesired = null, navOverlayPushed = false;
+    function navParse(hash) {
+      const h = String(hash || "").replace(/^#/, "");
+      if (!h) return { view: "dash", sub: "" };
+      const i = h.indexOf("/");
+      const v = i < 0 ? h : h.slice(0, i);
+      const sub = i < 0 ? "" : h.slice(i + 1);
+      if (NAV_VIEWS.indexOf(v) < 0) return { view: "dash", sub: "" };
+      return { view: v, sub: sub };
+    }
+    function navDetailOpen() {
+      const d = document.getElementById("detailSheet");
+      return !!(d && d.classList.contains("open") && openOrderId);
+    }
+    function navCurrentHash() {
+      let v = view || "dash";
+      let sub = "";
+      if (v === "stok" && typeof StockUI !== "undefined" && StockUI.mode === "history") sub = "history";
+      else if (v === "orders" && navDetailOpen()) sub = String(openOrderId);
+      else if ((v === "receipt" || v === "edititems") && (typeof navExtra === "string" || typeof navExtra === "number")) sub = String(navExtra);
+      else if (v === "edititems" && typeof editOrderId !== "undefined" && editOrderId) sub = String(editOrderId);
+      else if (v === "do") {
+        const el = document.getElementById("view-do");
+        const oid = el && el.getAttribute("data-oid");
+        if (oid) sub = oid;
       }
+      return "#" + v + (sub ? "/" + encodeURIComponent(sub) : "");
+    }
+    function navTopOverlay() {
+      const viewer = document.getElementById("proofViewer");
+      if (viewer && viewer.classList.contains("open")) return "viewer";
+      if (document.querySelector(".modal.open")) return "modal";
+      if (typeof DateCal !== "undefined" && DateCal.isOpen && DateCal.isOpen()) return "cal";
+      if (document.querySelector(".sheet.open")) return "sheet";
+      const drawer = document.getElementById("drawer");
+      if (drawer && drawer.classList.contains("open")) return "drawer";
+      return "";
+    }
+    function navSyncHash() {
+      if (!navReady || navApplying) return;
+      const h = navCurrentHash();
+      if ((location.hash || "") === h || ((location.hash || "") === "" && h === "#dash")) return;
+      try { history.replaceState(history.state, "", location.pathname + location.search + (h === "#dash" ? "" : h)); } catch (e) {}
+    }
+    function navPushPage() {
+      if (!navReady || navApplying) return;
+      const h = navCurrentHash();
+      const st = history.state || {};
+      if (st.slcNav && st.slcNav.page === h && !st.slcNav.overlay) return;
+      const depth = st.slcNav ? (st.slcNav.depth || 0) + 1 : 1;
+      try { history.pushState({ slcNav: { page: h, depth: depth } }, "", location.pathname + location.search + (h === "#dash" ? "" : h)); } catch (e) {}
+    }
+    function navApply(hash) {
+      const r = navParse(hash);
+      navApplying = true;
+      try {
+        try { closeUiSheets(); } catch (e) {}
+        try { closeDrawer(); } catch (e) {}
+        openOrderId = null;
+        if (r.view === "stok" && typeof StockUI !== "undefined") StockUI.mode = r.sub === "history" ? "history" : "count";
+        let extra;
+        if (r.sub && r.view !== "stok" && r.view !== "orders") { try { extra = decodeURIComponent(r.sub); } catch (e) { extra = r.sub; } }
+        if (r.view === "do" && !extra) extra = undefined;
+        showView(r.view, extra);
+        if (r.view === "stok" && typeof StockUI !== "undefined" && r.sub === "history") { StockUI.mode = "history"; renderStok(); }
+        if (r.view === "orders" && r.sub) {
+          let id = r.sub; try { id = decodeURIComponent(r.sub); } catch (e) {}
+          const o = DataAPI.getOrder(id) || DataAPI.listOrders().find((x) => String(x.mcoreOrderId) === String(id));
+          if (o) openDetail(o.id);
+          else navDesired = { hash: hash, tries: 0 };
+        }
+      } finally { navApplying = false; }
+      navSyncHash();
+    }
+    /* Order detail from a hash may not be loaded yet: retry when orders arrive. */
+    function navRetryDesired() {
+      if (!navDesired) return;
+      const r = navParse(navDesired.hash);
+      if (view !== "orders" || r.view !== "orders") { navDesired = null; return; }
+      let id = r.sub; try { id = decodeURIComponent(r.sub); } catch (e) {}
+      const o = DataAPI.getOrder(id) || DataAPI.listOrders().find((x) => String(x.mcoreOrderId) === String(id));
+      if (o) { navDesired = null; navApplying = true; try { openDetail(o.id); } finally { navApplying = false; } navSyncHash(); }
+      else if (++navDesired.tries > 6) { navDesired = null; navSyncHash(); }
+    }
+    function navStart() {
+      if (navReady) return;
+      navReady = true;
+      const h0 = location.hash || "";
+      const st = history.state;
+      if (!(st && st.slcNav)) {
+        const r = navParse(h0);
+        try {
+          /* Bottom entry = exit base: Back from Dashboard lands here and asks "press again to exit". */
+          history.replaceState({ slcNavBase: 1 }, "", location.pathname + location.search);
+          history.pushState({ slcNav: { page: "#dash", depth: 0 } }, "", location.pathname + location.search);
+          /* Deep link / reload on a page: Dashboard sits underneath so Back goes there instead of leaving. */
+          if (!(r.view === "dash" && !r.sub)) history.pushState({ slcNav: { page: h0, depth: 1 } }, "", location.pathname + location.search + h0);
+        } catch (e) {}
+      }
+      if (h0 && h0 !== "#dash") navApply(h0);
+      else navSyncHash();
+    }
+    window.addEventListener("popstate", (e) => {
+      if (navIgnorePop > 0) { navIgnorePop--; return; }
+      const app = document.getElementById("app");
+      if (!navReady || !app || app.classList.contains("hidden")) return;
+      const st = e.state || {};
+      const top = navTopOverlay();
+      if (navOverlayPushed && top) {
+        navOverlayPushed = false;
+        slcCloseTopOverlay();
+        if (navDetailOpen() === false && view === "orders") openOrderId = openOrderId && document.getElementById("detailSheet").classList.contains("open") ? openOrderId : null;
+        if (navTopOverlay()) {
+          /* another overlay still open underneath: keep one guard entry */
+          navOverlayPushed = true;
+          try { history.pushState({ slcNav: { overlay: 1, depth: (st.slcNav && st.slcNav.depth) || 0 } }, "", location.href); } catch (er) {}
+        }
+        if (!navDetailOpen() && /^#orders\//.test(location.hash || "")) { try { history.replaceState(history.state, "", location.pathname + location.search + "#orders"); } catch (er) {} }
+        navSyncHash();
+        return;
+      }
+      navOverlayPushed = false;
+      if (st.slcNav) {
+        navApply(location.hash || "");
+        return;
+      }
+      if (st.slcNavBase) { navRootBack(); return; }
+      /* Entry from before the app was opened: let the browser leave. */
     });
+    /* Back at the Dashboard root: first press shows a toast and stays; a second press within 2s exits. */
+    let navExitArmed = 0;
+    function navRootBack() {
+      const now = Date.now();
+      if (navExitArmed && now - navExitArmed < 2000) {
+        navExitArmed = 0;
+        try { history.back(); } catch (e) {}
+        return;
+      }
+      navExitArmed = now;
+      try { history.pushState({ slcNav: { page: "#dash", depth: 0 } }, "", location.pathname + location.search); } catch (e) {}
+      if (view !== "dash" || navTopOverlay()) { try { closeUiSheets(); closeDrawer(); } catch (e) {} openOrderId = null; navApplying = true; try { showView("dash"); } finally { navApplying = false; } }
+      try { showAppToast(t("backToast")); } catch (e) {}
+    }
+    window.addEventListener("hashchange", () => {
+      const app = document.getElementById("app");
+      if (!navReady || !app || app.classList.contains("hidden")) return;
+      if (navApplying) return;
+      const h = location.hash || "";
+      if (h !== navCurrentHash() && !(h === "" && navCurrentHash() === "#dash")) navApply(h);
+    });
+    /* Overlay guard: push one history entry while any sheet/modal/drawer is open, so Back closes it. */
+    function navOverlayCheck() {
+      if (!navReady) return;
+      const top = navTopOverlay();
+      if (top && !navOverlayPushed) {
+        navOverlayPushed = true;
+        const st = history.state || {};
+        try { history.pushState({ slcNav: { overlay: 1, depth: st.slcNav ? st.slcNav.depth : 0 } }, "", location.href); } catch (e) {}
+      } else if (!top && navOverlayPushed) {
+        navOverlayPushed = false;
+        if (history.state && history.state.slcNav && history.state.slcNav.overlay) { navIgnorePop++; try { history.back(); } catch (e) { navIgnorePop--; } }
+      }
+      if (view === "orders" && !navDetailOpen() && openOrderId && !document.getElementById("detailSheet").classList.contains("open")) openOrderId = null;
+      navSyncHash();
+    }
+    (function navWatchOverlays() {
+      const mo = new MutationObserver(() => { navOverlayCheck(); });
+      ["detailSheet", "drawer", "proofViewer"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["class"] }); });
+      document.querySelectorAll(".sheet, .modal").forEach((el) => mo.observe(el, { attributes: true, attributeFilter: ["class"] }));
+      const cs = document.getElementById("stkConfirmSheet");
+      if (cs) mo.observe(cs, { attributes: true, attributeFilter: ["class"] });
+      const bodyMo = new MutationObserver((muts) => {
+        muts.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && (n.classList.contains("sheet") || n.classList.contains("modal"))) mo.observe(n, { attributes: true, attributeFilter: ["class"] }); }));
+        navOverlayCheck();
+      });
+      bodyMo.observe(document.body, { childList: true });
+    })();
+
+    /* v107: the old owner installBackTrap (back always jumped to Dashboard) is replaced by the hash router above. */
+
 
     applyOwnerChrome();
 
