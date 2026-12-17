@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=107" />
+  <link rel="stylesheet" href="styles.css?v=108" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -38,6 +38,7 @@
         <button type="submit" class="btn-primary" style="width:100%;margin-top:12px" id="authSubmit">Log masuk</button>
       </form>
       <p class="footer-link" style="margin-top:16px"><a href="index.html?menu=1" id="viewCustomerMenuLink">Lihat menu customer</a></p>
+      <p class="hint slc-ver" id="pinVer" style="text-align:center;margin-top:6px;opacity:.7"></p>
     </div>
   </div>
 
@@ -161,18 +162,19 @@
     </div>
   </div>
 
-  <script src="config.js?v=107"></script>
+  <script src="config.js?v=108"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=107"></script>
-  <script src="ui.js?v=107"></script>
-  <script src="proofs.js?v=107"></script>
-  <script src="expenses.js?v=107"></script>
-  <script src="stock.js?v=107"></script>
+  <script src="data.js?v=108"></script>
+  <script src="ui.js?v=108"></script>
+  <script src="proofs.js?v=108"></script>
+  <script src="expenses.js?v=108"></script>
+  <script src="stock.js?v=108"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=107"></script>
-  <script src="receipt.js?v=107"></script>
-  <script src="address.js?v=107"></script>
+  <script src="delivery.js?v=108"></script>
+  <script src="receipt.js?v=108"></script>
+  <script src="address.js?v=108"></script>
   <script>
+    const SLC_APP_VERSION = "108";
     let view = "dash";
     /* Deep link from a notification: owner.html?order=<order uuid> opens that order's detail after sign-in. */
     let pendingOrderOpen = (function () {
@@ -472,6 +474,7 @@
         foot.innerHTML = '<div class="d-divider" role="separator"></div>' +
           '<button type="button" class="d-item d-logout" id="drawerLogout" data-action="logout">' +
           iconTile("logout", "raspberry", 20) + "<span>" + t("logout") + "</span></button>";
+        foot.innerHTML += '<p class="hint slc-ver" id="drawerVer" style="text-align:center;margin:10px 0 4px;opacity:.7">Selera Lemuni · v' + SLC_APP_VERSION + '</p>';
       }
     }
     function onDrawerNavClick(e) {
@@ -496,6 +499,7 @@
     function showView(name, extra) {
       if (extra !== undefined) navExtra = extra; else if (name !== view) navExtra = null;
       applyOwnerChrome();
+    try { const pv = document.getElementById("pinVer"); if (pv) pv.textContent = "v" + SLC_APP_VERSION; } catch (e) {}
       setPrintName("");
       if (paperViews[name] && typeof closeUiSheets === "function") closeUiSheets();
       if (typeof applyPrintPage === "function") applyPrintPage(name === "do" ? "do" : "a4");
@@ -2290,8 +2294,15 @@
       const h = navCurrentHash();
       const st = history.state || {};
       if (st.slcNav && st.slcNav.page === h && !st.slcNav.overlay) return;
+      const url = location.pathname + location.search + (h === "#dash" ? "" : h);
+      if (st.slcNav && st.slcNav.overlay) {
+        /* e.g. order detail -> Jana resit: the detail's overlay entry becomes the receipt entry */
+        navOverlayPushed = false;
+        try { history.replaceState({ slcNav: { page: h, depth: (st.slcNav.depth || 0) + 1 } }, "", url); } catch (e) {}
+        return;
+      }
       const depth = st.slcNav ? (st.slcNav.depth || 0) + 1 : 1;
-      try { history.pushState({ slcNav: { page: h, depth: depth } }, "", location.pathname + location.search + (h === "#dash" ? "" : h)); } catch (e) {}
+      try { history.pushState({ slcNav: { page: h, depth: depth } }, "", url); } catch (e) {}
     }
     function navApply(hash) {
       const r = navParse(hash);
@@ -2325,21 +2336,37 @@
       if (o) { navDesired = null; navApplying = true; try { openDetail(o.id); } finally { navApplying = false; } navSyncHash(); }
       else if (++navDesired.tries > 6) { navDesired = null; navSyncHash(); }
     }
+    /* v108: Chrome/Android skip history entries that were created without a user gesture (history-manipulation
+       intervention). So the router never writes history on load. Entries are (re)built on the first tap, when the
+       browser counts a gesture: [sentinel] [Dashboard] [current page] [overlay]. Back from Dashboard lands on the
+       sentinel: first time -> toast + re-push Dashboard, second time within 2s -> leave. */
+    let navSentinelReady = false;
+    const navAct = () => { try { return !navigator.userActivation || navigator.userActivation.isActive; } catch (e) { return true; } };
+    /* First tap/key: rebuild this document's entry as [sentinel] [Dashboard] [current page] [overlay if open]. */
+    function navEnsureSentinel() {
+      if (!navReady || navSentinelReady || !navAct()) return;
+      const app = document.getElementById("app");
+      if (!app || app.classList.contains("hidden")) return;
+      navSentinelReady = true;
+      const st = history.state || {};
+      if (st.slcSentinel || (st.slcNav && st.slcNav.sentinelBelow)) return; /* reload kept our stack */
+      const h = navCurrentHash();
+      const base = location.pathname + location.search;
+      const overlay = !!navTopOverlay();
+      const dash = h === "#dash";
+      try {
+        history.replaceState({ slcSentinel: 1 }, "", base + (dash ? "" : h));
+        history.pushState({ slcNav: { page: "#dash", depth: 0, sentinelBelow: 1 } }, "", base);
+        if (!dash) history.pushState({ slcNav: { page: h, depth: 1 } }, "", base + h);
+        if (overlay) { navOverlayPushed = true; history.pushState({ slcNav: { overlay: 1, depth: dash ? 0 : 1 } }, "", location.href); }
+      } catch (e) {}
+    }
+    ["pointerdown", "touchstart", "keydown"].forEach((ev) => document.addEventListener(ev, () => { navEnsureSentinel(); }, true));
+
     function navStart() {
       if (navReady) return;
       navReady = true;
       const h0 = location.hash || "";
-      const st = history.state;
-      if (!(st && st.slcNav)) {
-        const r = navParse(h0);
-        try {
-          /* Bottom entry = exit base: Back from Dashboard lands here and asks "press again to exit". */
-          history.replaceState({ slcNavBase: 1 }, "", location.pathname + location.search);
-          history.pushState({ slcNav: { page: "#dash", depth: 0 } }, "", location.pathname + location.search);
-          /* Deep link / reload on a page: Dashboard sits underneath so Back goes there instead of leaving. */
-          if (!(r.view === "dash" && !r.sub)) history.pushState({ slcNav: { page: h0, depth: 1 } }, "", location.pathname + location.search + h0);
-        } catch (e) {}
-      }
       if (h0 && h0 !== "#dash") navApply(h0);
       else navSyncHash();
     }
@@ -2367,7 +2394,7 @@
         navApply(location.hash || "");
         return;
       }
-      if (st.slcNavBase) { navRootBack(); return; }
+      if (st.slcSentinel) { navRootBack(); return; }
       /* Entry from before the app was opened: let the browser leave. */
     });
     /* Back at the Dashboard root: first press shows a toast and stays; a second press within 2s exits. */
@@ -2380,7 +2407,7 @@
         return;
       }
       navExitArmed = now;
-      try { history.pushState({ slcNav: { page: "#dash", depth: 0 } }, "", location.pathname + location.search); } catch (e) {}
+      try { history.pushState({ slcNav: { page: "#dash", depth: 0, sentinelBelow: 1 } }, "", location.pathname + location.search); } catch (e) {}
       if (view !== "dash" || navTopOverlay()) { try { closeUiSheets(); closeDrawer(); } catch (e) {} openOrderId = null; navApplying = true; try { showView("dash"); } finally { navApplying = false; } }
       try { showAppToast(t("backToast")); } catch (e) {}
     }

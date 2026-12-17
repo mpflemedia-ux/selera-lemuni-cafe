@@ -2169,8 +2169,16 @@ function deliveryOrderHtml(order) {
    onConfirm(opts, note) is called when the user taps Add.
    Chip values are always stored in BM. */
 /* "Penyediaan" chips for items with paid add-ons: base choice (default) + one chip per add-on. */
+/* Optional add-on (item.addonOptional === true, e.g. Scramble Eggs on the grilled items): no "Biasa" chip,
+   nothing selected by default, tapping the selected chip again clears it. Heading "Tambahan" / "Add-ons". */
+function addonOptional(item) { return !!(item && item.addonOptional === true); }
 function addonChipsHtml(item) {
   if (typeof hasAddons !== "function" || !hasAddons(item)) return "";
+  if (addonOptional(item)) {
+    return "<label>" + t("tambahan") + "</label><div class='chips' id='optAddon' data-optional='1'>" +
+      itemAddons(item).map((a) => '<button type="button" class="chip" data-v="' + escapeHtml(a.key) + '">' +
+        escapeHtml(addonLabel(a) + " +" + money(Number(a.price))) + "</button>").join("") + "</div>";
+  }
   const base = item.category === "frozen" ? t("addonBaseFrozen") : t("addonBaseNone");
   return "<label>" + optionGroupLabel("prep") + "</label><div class='chips' id='optAddon'>" +
     '<button type="button" class="chip on" data-v="">' + escapeHtml(base) + "</button>" +
@@ -2233,4 +2241,17 @@ function openOptionsSheet(item, onConfirm) {
       }
     };
   }
+}
+
+/* Optional add-on chips: toggle on/off. Capture phase so the sheet's single-select chip handler does not re-select it. */
+if (typeof document !== "undefined") {
+  document.addEventListener("click", function (e) {
+    const chip = e.target && e.target.closest ? e.target.closest("#optAddon[data-optional] .chip") : null;
+    if (!chip) return;
+    const wasOn = chip.classList.contains("on");
+    chip.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("on"));
+    if (!wasOn) chip.classList.add("on");
+    chip.setAttribute("aria-pressed", String(!wasOn));
+    e.stopPropagation();
+  }, true);
 }
