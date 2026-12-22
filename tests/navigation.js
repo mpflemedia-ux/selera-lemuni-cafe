@@ -176,7 +176,7 @@ const chk = (c, l, i) => { if (!c) fails++; console.log('  ' + (c ? 'PASS' : 'FA
       await pg3.waitForFunction(() => !document.getElementById('app').classList.contains('hidden'), { timeout: 15000 });
       await sleep(900);
       await tap3('#openDrawer'); let q = await st3();
-      chk(/v108/.test(q.ver), 'drawer shows version label v108', q.ver);
+      chk(/v109/.test(q.ver), 'drawer shows version label v109', q.ver);
       await tap3('#drawerNav [data-view="orders"]'); await seed3(); await sleep(300);
       await tap3('[data-open="loc-test-1"]'); q = await st3(); chk(q.detail, 'order detail open (tap)', q);
       await tap3('#openReceipt'); q = await st3(); chk(q.view === 'receipt' && !q.detail, 'Jana resit -> receipt options', q);

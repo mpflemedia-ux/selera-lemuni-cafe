@@ -2152,6 +2152,9 @@ function deliveryOrderHtml(order) {
   if (order.phone) recv += '<p class="do-phone">' + escapeHtml(order.phone) + "</p>";
   if (addr) recv += '<p class="do-addr">' + escapeHtml(addr) + "</p>";
   if (roomLbl) recv += '<p class="do-room">' + escapeHtml(roomLbl) + "</p>";
+  // v109: location note (addressParts.nota) under the address / room, only when the order has one.
+  const locNote = (typeof orderLocationNote === "function") ? orderLocationNote(order) : "";
+  if (locNote) recv += '<p class="do-locnote">' + escapeHtml((typeof t === "function" ? t("addrNota") : "Nota Lokasi") + ": " + locNote) + "</p>";
   return '<div class="do-paper" id="doPaper">' +
     '<header class="do-head"><h1>' + escapeHtml(typeof t === "function" ? t("deliveryOrderTitle") : "DELIVERY ORDER") + "</h1>" +
     '<p class="do-cafe">' + escapeHtml(cafe) + "</p></header>" +
