@@ -47,7 +47,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=109" />
+  <link rel="stylesheet" href="styles.css?v=110" />
 </head>
 <body>
   <div id="view-menu" class="pad-bottom">
@@ -149,13 +149,13 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=109"></script>
+  <script src="config.js?v=110"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=109"></script>
-  <script src="ui.js?v=109"></script>
-  <script src="calendar.js?v=109"></script>
-  <script src="proofs.js?v=109"></script>
-  <script src="address.js?v=109"></script>
+  <script src="data.js?v=110"></script>
+  <script src="ui.js?v=110"></script>
+  <script src="calendar.js?v=110"></script>
+  <script src="proofs.js?v=110"></script>
+  <script src="address.js?v=110"></script>
   <script>
     const state = {
       category: "semua",
@@ -685,10 +685,12 @@
         html += "<label>" + optionGroupLabel("sayur") + "</label><div class='chips' id='optSayur'>" +
           s.options.sayur.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + k + '">' + k + "</button>").join("") + "</div>";
       }
+      html += (typeof optionGroupsChipsHtml === "function") ? optionGroupsChipsHtml(item) : "";
       html += addonChipsHtml(item);
       html += "<label>" + t("note") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
       html += '<button type="button" class="btn-primary" id="confirmAdd" style="width:100%;margin-top:12px">' + t("add") + "</button>";
       document.getElementById("optBody").innerHTML = html;
+      if (typeof syncOptionGroupsUi === "function") syncOptionGroupsUi();
       openUiSheet("optSheet");
     }
 
@@ -881,12 +883,14 @@
         chip.classList.add("on");
       }
       if (e.target.id === "confirmAdd" && state.pendingItem) {
-        const pick = (id) => { const el = document.getElementById(id); const a = el && el.querySelector(".chip.on"); return a ? a.getAttribute("data-v") : ""; };
         const item = state.pendingItem;
+        if (typeof optionGroupsValid === "function" && !optionGroupsValid(item)) return;
+        const pick = (id) => { const el = document.getElementById(id); const a = el && el.querySelector(".chip.on"); return a ? a.getAttribute("data-v") : ""; };
         const opts = {};
         if (item.hasNB) opts.nb = pick("optNB") || S().options.nb.defaults;
         if (item.hasCook) opts.cook = pick("optCook") || (cookOptionsFor(item) || {}).defaults;
         if (item.hasSayur) opts.sayur = pick("optSayur") || S().options.sayur.defaults;
+        if (typeof hasOptionGroups === "function" && hasOptionGroups(item)) opts.picks = pickedOptionGroups(item);
         if (hasAddons(item)) opts.addons = pickedAddons();
         addLine(item, opts, (document.getElementById("optNote") || {}).value || "");
         closeUiSheets();

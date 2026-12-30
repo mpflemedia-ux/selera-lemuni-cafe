@@ -383,9 +383,72 @@ function itemAddons(item) {
   return a.filter((x) => x && typeof x === "object" && String(x.key || "").trim() && isFinite(Number(x.price)) && Number(x.price) >= 0);
 }
 function hasAddons(item) { return itemAddons(item).length > 0; }
-/* Menu card [+] opens the options sheet when the item has a choice, a paid add-on, or the owner's "customer note field" (hasNote). */
+/* Generic multi-pick option groups per menu item (e.g. Baby Food: pick exactly 3 vegetables).
+   Each group: { key, label, labelEn?, min, max, options: [{ key, name, nameEn? }] }. */
+function itemOptionGroups(item) {
+  const gs = item && Array.isArray(item.optionGroups) ? item.optionGroups : [];
+  return gs.map((g) => {
+    if (!g || typeof g !== "object") return null;
+    const key = String(g.key || "").trim();
+    const rawOpts = Array.isArray(g.options) ? g.options : [];
+    const options = rawOpts.map((o) => {
+      if (typeof o === "string") {
+        const s = o.trim();
+        return s ? { key: s, name: s } : null;
+      }
+      if (!o || typeof o !== "object") return null;
+      const ok = String(o.key || o.name || "").trim();
+      if (!ok) return null;
+      return { key: ok, name: String(o.name || ok).trim(), nameEn: o.nameEn ? String(o.nameEn).trim() : "" };
+    }).filter(Boolean);
+    if (!key || !options.length) return null;
+    const min = Math.max(0, Math.floor(Number(g.min) || 0));
+    const maxRaw = g.max != null && g.max !== "" ? Math.floor(Number(g.max)) : options.length;
+    const max = Math.max(min, Math.min(options.length, isFinite(maxRaw) ? maxRaw : options.length));
+    return {
+      key: key,
+      label: String(g.label || key),
+      labelEn: g.labelEn ? String(g.labelEn) : "",
+      min: min,
+      max: max,
+      options: options
+    };
+  }).filter(Boolean);
+}
+function hasOptionGroups(item) { return itemOptionGroups(item).length > 0; }
+function optionGroupTitle(g, lang) {
+  const L = lang || (typeof getLang === "function" ? getLang() : "ms");
+  return (L === "en" && g.labelEn) ? g.labelEn : (g.label || g.key);
+}
+function optionChoiceLabel(o, lang) {
+  const L = lang || (typeof getLang === "function" ? getLang() : "ms");
+  return (L === "en" && o.nameEn) ? o.nameEn : (o.name || o.key);
+}
+function optionGroupsText(opts, item, lang) {
+  const picks = opts && typeof opts === "object" && opts.picks && typeof opts.picks === "object" ? opts.picks : null;
+  if (!picks) return "";
+  const groups = item ? itemOptionGroups(item) : [];
+  if (groups.length) {
+    const out = [];
+    groups.forEach((g) => {
+      const arr = Array.isArray(picks[g.key]) ? picks[g.key] : [];
+      arr.forEach((k) => {
+        const found = g.options.find((o) => String(o.key) === String(k));
+        out.push(found ? optionChoiceLabel(found, lang) : String(k));
+      });
+    });
+    return out.filter(Boolean).join(", ");
+  }
+  const fallback = [];
+  Object.keys(picks).forEach((gk) => {
+    const arr = Array.isArray(picks[gk]) ? picks[gk] : [];
+    arr.forEach((k) => { if (k != null && String(k).trim()) fallback.push(String(k).trim()); });
+  });
+  return fallback.join(", ");
+}
+/* Menu card [+] opens the options sheet when the item has a choice, a paid add-on, an option group, or the owner's "customer note field" (hasNote). */
 function itemHasSheet(item) {
-  return !!(item && (item.hasNB || item.hasCook || item.hasSayur || hasAddons(item) || item.hasNote === true));
+  return !!(item && (item.hasNB || item.hasCook || item.hasSayur || hasAddons(item) || hasOptionGroups(item) || item.hasNote === true));
 }
 function selectedAddons(opts, item) {
   const keys = opts && typeof opts === "object" && Array.isArray(opts.addons) ? opts.addons : [];
@@ -422,6 +485,8 @@ function optsText(opts, item, lang) {
     return base;
   }
   const parts = [opts.nb, opts.cook, opts.sayur].filter(Boolean);
+  const pg = optionGroupsText(opts, item, lang);
+  if (pg) parts.push(pg);
   const ad = item ? addonText(opts, item, lang) : "";
   if (ad) parts.push(ad);
   const extra = item ? includedSides(item, lang) : "";

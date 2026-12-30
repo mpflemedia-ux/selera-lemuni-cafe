@@ -16,6 +16,7 @@ const I18N = {
     grill: "Grill",
     laukSahaja: "Lauk Sahaja",
     frozenCat: "Ketupat Palas Frozen",
+    bayiCat: "Makanan Bayi (6 bulan - 10 bulan)",
     optPrep: "Penyediaan",
     addonBaseFrozen: "Frozen",
     addonBaseNone: "Biasa",
@@ -663,6 +664,7 @@ const I18N = {
     grill: "Grill",
     laukSahaja: "Lauk Only",
     frozenCat: "Frozen Ketupat Palas",
+    bayiCat: "Baby Food (6 - 10 months)",
     optPrep: "Preparation",
     addonBaseFrozen: "Frozen",
     addonBaseNone: "Regular",
@@ -1528,8 +1530,15 @@ function menuIconTone(item) {
   return "peach";
 }
 function categoryLabel(cat) {
-  const map = { set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), frozen: t("frozenCat"), tambahan: t("tambahan"), package: t("package"), semua: t("all") };
-  return map[cat] || cat;
+  const map = { set: t("setDaily"), grill: t("grill"), lauk: t("laukSahaja"), frozen: t("frozenCat"), tambahan: t("tambahan"), bayi: t("bayiCat"), package: t("package"), semua: t("all") };
+  if (map[cat]) return map[cat];
+  const cats = (typeof S === "function" && S() && Array.isArray(S().categories)) ? S().categories : [];
+  const found = cats.find((c) => c && c.id === cat);
+  if (found) {
+    const lang = (typeof getLang === "function") ? getLang() : "ms";
+    return (lang === "en" && found.nameEn) ? found.nameEn : (found.name || cat);
+  }
+  return cat;
 }
 
 function paidStatus(order) {
@@ -2195,6 +2204,71 @@ function pickedAddons() {
   return k ? [k] : [];
 }
 
+/* Generic multi-pick option groups (min/max picks per group, e.g. Baby Food: choose 3 vegetables). */
+function optionGroupsChipsHtml(item) {
+  if (typeof hasOptionGroups !== "function" || !hasOptionGroups(item)) return "";
+  return itemOptionGroups(item).map((g) => {
+    const title = optionGroupTitle(g);
+    const chips = g.options.map((o) =>
+      '<button type="button" class="chip" data-v="' + escapeHtml(o.key) + '" aria-pressed="false">' +
+      escapeHtml(optionChoiceLabel(o)) + "</button>"
+    ).join("");
+    return '<div class="opt-group-head"><label>' + escapeHtml(title) + '</label>' +
+      '<span class="opt-group-count" data-og-count="' + escapeHtml(g.key) + '">0/' + g.max + '</span></div>' +
+      '<div class="chips opt-group-chips" data-og-key="' + escapeHtml(g.key) + '" data-og-min="' + g.min + '" data-og-max="' + g.max + '">' +
+      chips + "</div>";
+  }).join("");
+}
+function pickedOptionGroups(item) {
+  const out = {};
+  if (typeof hasOptionGroups !== "function" || !hasOptionGroups(item)) return out;
+  itemOptionGroups(item).forEach((g) => {
+    const el = document.querySelector('.opt-group-chips[data-og-key="' + g.key.replace(/"/g, '\"') + '"]');
+    const picked = el ? Array.from(el.querySelectorAll(".chip.on")).map((c) => c.getAttribute("data-v")).filter(Boolean) : [];
+    out[g.key] = picked;
+  });
+  return out;
+}
+function optionGroupsValid(item) {
+  if (typeof hasOptionGroups !== "function" || !hasOptionGroups(item)) return true;
+  return itemOptionGroups(item).every((g) => {
+    const el = document.querySelector('.opt-group-chips[data-og-key="' + g.key.replace(/"/g, '\"') + '"]');
+    const n = el ? el.querySelectorAll(".chip.on").length : 0;
+    return n >= g.min && n <= g.max;
+  });
+}
+function syncOptionGroupsUi() {
+  const groups = document.querySelectorAll(".opt-group-chips");
+  let allOk = true;
+  groups.forEach((el) => {
+    const key = el.getAttribute("data-og-key") || "";
+    const min = parseInt(el.getAttribute("data-og-min") || "0", 10) || 0;
+    const max = parseInt(el.getAttribute("data-og-max") || "0", 10) || 0;
+    const chips = Array.from(el.querySelectorAll(".chip"));
+    const onCount = chips.filter((c) => c.classList.contains("on")).length;
+    const ok = onCount >= min && (max <= 0 || onCount <= max);
+    if (!ok) allOk = false;
+    const badge = document.querySelector('[data-og-count="' + key.replace(/"/g, '\"') + '"]');
+    if (badge) {
+      badge.textContent = onCount + "/" + max;
+      badge.classList.toggle("is-ok", ok);
+    }
+    const full = max > 0 && onCount >= max;
+    chips.forEach((c) => {
+      const isOn = c.classList.contains("on");
+      const block = full && !isOn;
+      c.disabled = block;
+      c.classList.toggle("is-disabled", block);
+      c.setAttribute("aria-pressed", String(isOn));
+    });
+  });
+  const btn = document.getElementById("confirmAdd");
+  if (btn && groups.length) {
+    btn.disabled = !allOk;
+    btn.setAttribute("aria-disabled", String(!allOk));
+  }
+}
+
 function openOptionsSheet(item, onConfirm) {
   if (!item) return;
   const s = (typeof S === "function") ? S() : CONFIG;
@@ -2216,11 +2290,13 @@ function openOptionsSheet(item, onConfirm) {
     html += "<label>" + ((typeof optionGroupLabel === "function") ? optionGroupLabel("sayur") : "Sayur") + "</label><div class='chips' id='optSayur'>" +
       s.options.sayur.keys.map((k, i) => '<button type="button" class="chip' + (i === 0 ? " on" : "") + '" data-v="' + escapeHtml(k) + '">' + escapeHtml(k) + "</button>").join("") + "</div>";
   }
+  html += optionGroupsChipsHtml(item);
   html += addonChipsHtml(item);
   html += "<label>" + ((typeof t === "function") ? t("note") : "Nota") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
   html += '<button type="button" class="btn-primary" id="confirmAdd" style="width:100%;margin-top:12px">' + ((typeof t === "function") ? t("add") : "Tambah") + "</button>";
   const body = document.getElementById("optBody");
   if (body) body.innerHTML = html;
+  syncOptionGroupsUi();
   if (typeof openUiSheet === "function") openUiSheet("optSheet");
 
   /* Bind chip selection and confirm */
@@ -2232,11 +2308,13 @@ function openOptionsSheet(item, onConfirm) {
         chip.classList.add("on");
       }
       if (e.target.id === "confirmAdd") {
+        if (!optionGroupsValid(item)) return;
         const pick = (id) => { const el = document.getElementById(id); const a = el && el.querySelector(".chip.on"); return a ? a.getAttribute("data-v") : ""; };
         const opts = {};
         if (item.hasNB) opts.nb = pick("optNB") || (s.options.nb && s.options.nb.defaults) || "";
         if (item.hasCook) opts.cook = pick("optCook") || (cook && cook.defaults) || "";
         if (item.hasSayur) opts.sayur = pick("optSayur") || (s.options.sayur && s.options.sayur.defaults) || "";
+        if (typeof hasOptionGroups === "function" && hasOptionGroups(item)) opts.picks = pickedOptionGroups(item);
         if (typeof hasAddons === "function" && hasAddons(item)) opts.addons = pickedAddons();
         const note = (document.getElementById("optNote") || {}).value || "";
         if (typeof onConfirm === "function") onConfirm(opts, note);
@@ -2255,6 +2333,27 @@ if (typeof document !== "undefined") {
     chip.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("on"));
     if (!wasOn) chip.classList.add("on");
     chip.setAttribute("aria-pressed", String(!wasOn));
+    e.stopPropagation();
+  }, true);
+  /* Multi-pick option group chips: toggle on/off up to data-og-max, sync counter & Confirm button. */
+  document.addEventListener("click", function (e) {
+    const chip = e.target && e.target.closest ? e.target.closest(".opt-group-chips .chip") : null;
+    if (!chip) return;
+    const grp = chip.closest(".opt-group-chips");
+    if (!grp) return;
+    const max = parseInt(grp.getAttribute("data-og-max") || "0", 10) || 0;
+    const wasOn = chip.classList.contains("on");
+    if (wasOn) {
+      chip.classList.remove("on");
+    } else {
+      const onCount = grp.querySelectorAll(".chip.on").length;
+      if (max > 0 && onCount >= max) {
+        e.stopPropagation();
+        return;
+      }
+      chip.classList.add("on");
+    }
+    syncOptionGroupsUi();
     e.stopPropagation();
   }, true);
 }

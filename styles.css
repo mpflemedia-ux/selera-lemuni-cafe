@@ -1985,3 +1985,14 @@ img.exp-thumb { object-fit: cover; }
 .stk-cnt-list { padding-top: 2px; }
 .stk-datecal { display: none; }
 .stk-datefmt::after { content: " ▾"; font-size: 0.7rem; color: var(--muted); }
+
+/* v110: Multi-pick option groups (e.g. Baby Food choose 3 vegetables) */
+.opt-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; margin-bottom: 6px; }
+.opt-group-head label { margin: 0; }
+.opt-group-count {
+  font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  background: var(--soft, #f6ebe6); color: var(--muted, #7a6560);
+}
+.opt-group-count.is-ok { background: #e2f3e8; color: #1b6b3a; }
+.opt-group-chips .chip:disabled,
+.opt-group-chips .chip.is-disabled { opacity: 0.38; cursor: not-allowed; }
