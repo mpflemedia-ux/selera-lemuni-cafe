@@ -47,7 +47,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=110" />
+  <link rel="stylesheet" href="styles.css?v=111" />
 </head>
 <body>
   <div id="view-menu" class="pad-bottom">
@@ -149,13 +149,13 @@
 
   <p class="footer-link" style="text-decoration:none">Powered by M-Core @ seleralemunicafe</p>
 
-  <script src="config.js?v=110"></script>
+  <script src="config.js?v=111"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=110"></script>
-  <script src="ui.js?v=110"></script>
-  <script src="calendar.js?v=110"></script>
-  <script src="proofs.js?v=110"></script>
-  <script src="address.js?v=110"></script>
+  <script src="data.js?v=111"></script>
+  <script src="ui.js?v=111"></script>
+  <script src="calendar.js?v=111"></script>
+  <script src="proofs.js?v=111"></script>
+  <script src="address.js?v=111"></script>
   <script>
     const state = {
       category: "semua",
@@ -172,11 +172,18 @@
       try {
         const raw = localStorage.getItem(S().storage.cart);
         const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((l) => (l && l.note && typeof lineHasNoNote === "function" && lineHasNoNote(l)) ? Object.assign({}, l, { note: "" }) : l);
       } catch (e) { return []; }
     }
     function persistCart() {
-      try { localStorage.setItem(S().storage.cart, JSON.stringify(state.cart)); } catch (e) {}
+      try {
+        if (typeof cleanNewOrderNotes === "function") {
+          const cleaned = cleanNewOrderNotes({ items: state.cart });
+          state.cart = cleaned.items;
+        }
+        localStorage.setItem(S().storage.cart, JSON.stringify(state.cart));
+      } catch (e) {}
     }
 
     const CUSTOMER_KEY = "slc-customer-details";
@@ -422,7 +429,9 @@
         });
         return { mode: "package", type: state.orderType, days, items: [], date, slot, packagePrice: s.packagePrice, lalamoveRate: s.lalamoveRate };
       }
-      return { mode: "set", type: state.orderType, items: state.cart, date, slot };
+      const items = (typeof cleanNewOrderNotes === "function" && state.cart.some((l) => l && l.note && lineHasNoNote(l)))
+        ? cleanNewOrderNotes({ items: state.cart }).items : state.cart;
+      return { mode: "set", type: state.orderType, items: items, date, slot };
     }
 
     function itemQty(id) {
@@ -606,12 +615,13 @@
         menuSectionOrder(items).forEach((cat) => {
           const sec = items.filter((m) => m.category === cat);
           if (!sec.length) return;
-          html += '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
+          html += categoryHeadingHtml(cat);
           html += sec.map(cardHtml).join("");
         });
         root.innerHTML = html;
       } else {
-        root.innerHTML = items.map(cardHtml).join("");
+        const filteredDesc = (typeof categoryDesc === "function") ? categoryDesc(state.category) : "";
+        root.innerHTML = (filteredDesc ? categoryHeadingHtml(state.category) : "") + items.map(cardHtml).join("");
       }
     }
 
@@ -687,7 +697,7 @@
       }
       html += (typeof optionGroupsChipsHtml === "function") ? optionGroupsChipsHtml(item) : "";
       html += addonChipsHtml(item);
-      html += "<label>" + t("note") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
+      if (!(typeof itemNoNote === "function" && itemNoNote(item))) html += "<label>" + t("note") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
       html += '<button type="button" class="btn-primary" id="confirmAdd" style="width:100%;margin-top:12px">' + t("add") + "</button>";
       document.getElementById("optBody").innerHTML = html;
       if (typeof syncOptionGroupsUi === "function") syncOptionGroupsUi();
@@ -695,6 +705,7 @@
     }
 
     function addLine(item, opts, note) {
+      if (typeof itemNoNote === "function" && itemNoNote(item)) note = "";
       const key = JSON.stringify(opts || {});
       const ex = state.cart.find((l) => String(l.id) === String(item.id) && JSON.stringify(l.opts || {}) === key && (l.note || "") === (note || ""));
       if (ex) ex.qty += 1;

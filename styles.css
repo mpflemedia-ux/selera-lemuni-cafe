@@ -1996,3 +1996,9 @@ img.exp-thumb { object-fit: cover; }
 .opt-group-count.is-ok { background: #e2f3e8; color: #1b6b3a; }
 .opt-group-chips .chip:disabled,
 .opt-group-chips .chip.is-disabled { opacity: 0.38; cursor: not-allowed; }
+
+/* v111: Optional category description under a section heading */
+.group-h.has-desc { padding-bottom: 2px; }
+.menu .group-h.has-desc { margin-bottom: -12px; }
+.group-desc { padding: 0 16px 6px; font-size: 0.78rem; font-weight: 400; line-height: 1.35; color: var(--muted); overflow-wrap: break-word; }
+#menuList .group-desc { padding: 0 2px; }

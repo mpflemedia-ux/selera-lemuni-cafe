@@ -424,6 +424,7 @@ const DataAPI = {
   },
 
   submitCustomerOrder: async function (order) {
+    if (typeof cleanNewOrderNotes === "function") cleanNewOrderNotes(order);
     if (!DataAPI.live()) {
       if (!order.id) order.id = (typeof newOrderId === "function" ? newOrderId() : "sl_" + Date.now());
       if (!order.status) order.status = (order.type === "delivery" && !order.owner_manual) ? "awaiting_quote" : "awaiting_payment";

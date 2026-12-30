@@ -446,9 +446,35 @@ function optionGroupsText(opts, item, lang) {
   });
   return fallback.join(", ");
 }
+/* noNote: true on a category (e.g. Makanan Bayi) or on an item hides the optional item note and discards its value. */
+function itemNoNote(item) {
+  if (!item) return false;
+  if (item.noNote === true) return true;
+  const cats = (typeof S === "function" && S() && Array.isArray(S().categories)) ? S().categories : [];
+  const cat = cats.find((c) => c && String(c.id) === String(item.category == null ? "" : item.category));
+  return !!(cat && cat.noNote === true);
+}
+function lineHasNoNote(line) {
+  if (!line || typeof line !== "object") return false;
+  const s = (typeof S === "function") ? S() : null;
+  const menu = (s && Array.isArray(s.menu)) ? s.menu : [];
+  let item = line.code ? menu.find((m) => m && m.code === line.code) : null;
+  if (!item && line.id != null) item = menu.find((m) => m && String(m.id) === String(line.id));
+  return itemNoNote(item || null);
+}
+function newOrderLineNote(line) {
+  if (!line) return "";
+  return lineHasNoNote(line) ? "" : (line.note || "");
+}
+function cleanNewOrderNotes(order) {
+  if (order && Array.isArray(order.items)) {
+    order.items = order.items.map((l) => (l && l.note && lineHasNoNote(l)) ? Object.assign({}, l, { note: "" }) : l);
+  }
+  return order;
+}
 /* Menu card [+] opens the options sheet when the item has a choice, a paid add-on, an option group, or the owner's "customer note field" (hasNote). */
 function itemHasSheet(item) {
-  return !!(item && (item.hasNB || item.hasCook || item.hasSayur || hasAddons(item) || hasOptionGroups(item) || item.hasNote === true));
+  return !!(item && (item.hasNB || item.hasCook || item.hasSayur || hasAddons(item) || hasOptionGroups(item) || (item.hasNote === true && !itemNoNote(item))));
 }
 function selectedAddons(opts, item) {
   const keys = opts && typeof opts === "object" && Array.isArray(opts.addons) ? opts.addons : [];
@@ -1048,7 +1074,7 @@ function waOrderToCafe(order, link) {
       L.push("• " + name + " × " + l.qty + " — " + money(lineTotal(l)));
       const ot = optsText(l.opts, item || { hasSayur: false }, "ms");
       if (ot) L.push("  " + ot);
-      const note = String(l.note || "").trim();
+      const note = (typeof lineHasNoNote === "function" && l.note && lineHasNoNote(l)) ? "" : String(l.note || "").trim();
       if (note) L.push("  Nota: " + note);
     });
   }

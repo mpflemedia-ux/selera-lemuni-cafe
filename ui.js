@@ -1541,6 +1541,24 @@ function categoryLabel(cat) {
   return cat;
 }
 
+function categoryHeadingHtml(cat) {
+  const head = '<div class="group-h">' + escapeHtml(categoryLabel(cat)) + "</div>";
+  const desc = categoryDesc(cat);
+  if (!desc) return head;
+  return '<div class="group-h has-desc">' + escapeHtml(categoryLabel(cat)) + "</div>" +
+    '<div class="group-desc">' + escapeHtml(desc) + "</div>";
+}
+function categoryDesc(cat) {
+  const cats = (typeof S === "function" && S() && Array.isArray(S().categories)) ? S().categories : [];
+  const found = cats.find((c) => c && c.id === cat);
+  if (!found) return "";
+  const lang = (typeof getLang === "function") ? getLang() : "ms";
+  const bm = typeof found.desc === "string" ? found.desc.trim() : "";
+  const enRaw = found.desc_en || found.descEn || "";
+  const en = typeof enRaw === "string" ? enRaw.trim() : "";
+  return lang === "en" ? (en || bm) : bm;
+}
+
 function paidStatus(order) {
   if (!order) return false;
   if (order.paid === true || (order.payments && order.payments.length && Number(order.balance) === 0)) return true;
@@ -2292,7 +2310,7 @@ function openOptionsSheet(item, onConfirm) {
   }
   html += optionGroupsChipsHtml(item);
   html += addonChipsHtml(item);
-  html += "<label>" + ((typeof t === "function") ? t("note") : "Nota") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
+  if (!(typeof itemNoNote === "function" && itemNoNote(item))) html += "<label>" + ((typeof t === "function") ? t("note") : "Nota") + '</label><textarea class="field" id="optNote" rows="2"></textarea>';
   html += '<button type="button" class="btn-primary" id="confirmAdd" style="width:100%;margin-top:12px">' + ((typeof t === "function") ? t("add") : "Tambah") + "</button>";
   const body = document.getElementById("optBody");
   if (body) body.innerHTML = html;
@@ -2316,7 +2334,7 @@ function openOptionsSheet(item, onConfirm) {
         if (item.hasSayur) opts.sayur = pick("optSayur") || (s.options.sayur && s.options.sayur.defaults) || "";
         if (typeof hasOptionGroups === "function" && hasOptionGroups(item)) opts.picks = pickedOptionGroups(item);
         if (typeof hasAddons === "function" && hasAddons(item)) opts.addons = pickedAddons();
-        const note = (document.getElementById("optNote") || {}).value || "";
+        const note = (typeof itemNoNote === "function" && itemNoNote(item)) ? "" : ((document.getElementById("optNote") || {}).value || "");
         if (typeof onConfirm === "function") onConfirm(opts, note);
         if (typeof closeUiSheets === "function") closeUiSheets();
       }
