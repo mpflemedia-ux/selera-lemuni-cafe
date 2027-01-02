@@ -7,10 +7,10 @@ const cfg = fs.readFileSync(repo + '/config.js', 'utf8');
 const owner = fs.readFileSync(repo + '/owner.html', 'utf8');
 const grab = (name) => { const m = owner.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n    \\}\\n')); if (!m) throw new Error('missing ' + name); return m[0]; };
 const store = {};
-const ctx = { console, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } }, window: {}, document: { getElementById: () => null, querySelectorAll: () => [] }, navigator: {}, location: { search: '' }, alert: (m) => { ctx.__alerts.push(m); }, __alerts: [], t: (k) => k };
+const ctx = { console, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } }, window: {}, document: { getElementById: () => null, querySelectorAll: () => [] }, navigator: {}, location: { search: '' }, alert: (m) => { ctx.__alerts.push(m); }, __alerts: [], t: (k) => k, categoryLabel: (c) => c };
 vm.createContext(ctx);
 vm.runInContext(cfg, ctx);
-vm.runInContext(grab('menuCatMovable') + grab('moveMenuCategory') + grab('tcat') + grab('saveNewCategory') +
+vm.runInContext(grab('menuCatMovable') + grab('moveMenuCategory') + grab('tcat') + grab('saveNewCategory') + grab('toggleCategoryHidden') +
   'var showNewCat = true; var __renders = 0; function renderMenuPage(){ __renders++; }', ctx);
 const SKEY = vm.runInContext('CONFIG.storage.settings', ctx);
 let fails = 0; const chk = (c, l, i) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + l + (i !== undefined ? ' ' + JSON.stringify(i) : '')); };
@@ -70,6 +70,21 @@ ctx.saveNewCategory();
 chk(ctx.__alerts.length >= 2, 'empty name shows a message and is not saved');
 fields.ncName = 'Semua'; ctx.saveNewCategory();
 chk(ctx.S().categories.some((c) => c.id === 'semua2'), 'reserved id "semua" is never reused');
+
+// Hide / show a section (customer only; nothing is deleted)
+reset();
+chk(ctx.categoryIsHidden('set') === false, 'sections are visible by default');
+ctx.toggleCategoryHidden('set');
+chk(ctx.categoryIsHidden('set') === true && ctx.S().menu.length === 8, 'hiding Nasi & Bubur keeps its items and the menu', { hidden: ctx.categoryIsHidden('set') });
+chk(ctx.activeMenu().every((m) => m.category !== 'set') && ctx.activeMenu().length === 7, 'customer active menu drops only the hidden section items (1 of 8)');
+chk(cats().indexOf('set') >= 0, 'hidden section stays in categories (owner still sees it)');
+ctx.toggleCategoryHidden('set');
+chk(ctx.categoryIsHidden('set') === false && ctx.activeMenu().length === 8, 'showing it again restores the section');
+ctx.toggleCategoryHidden('semua');
+chk(!ctx.S().categories.find((c) => c.id === 'semua').hidden, 'semua cannot be hidden');
+store[SKEY] = JSON.stringify({ categories: live.slice(0, 3), menu });
+ctx.toggleCategoryHidden('frozen');
+chk(ctx.categoryIsHidden('frozen') === true && cats().indexOf('frozen') >= 0, 'a category missing from the saved list is added hidden', cats());
 
 console.log(fails ? 'RESULT: FAILURES ' + fails : 'RESULT: ALL PASS');
 process.exit(fails ? 1 : 0);

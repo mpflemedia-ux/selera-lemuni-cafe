@@ -1211,8 +1211,13 @@ function orderTypeLabel(id) {
   return row ? row.label : id;
 }
 
+/* A category with hidden:true is kept in payload.categories (owner still sees it) but not shown to customers. */
+function categoryIsHidden(id) {
+  const c = (S().categories || []).find((x) => x && x.id === id);
+  return !!(c && c.hidden === true);
+}
 function activeMenu() {
-  return (S().menu || []).filter((m) => m.active !== false);
+  return (S().menu || []).filter((m) => m.active !== false && !categoryIsHidden(m.category));
 }
 
 /* Section order comes from payload.categories (one source for customer menu, chips, owner Menu & Harga

@@ -678,6 +678,9 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
 .mh-cathead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mh-ord-row { flex-direction: row; gap: 6px; flex: none; }
 .mh-ord-row button { width: 36px; height: 36px; }
+.mh-cat-toggle { height: 36px; padding: 0 10px; white-space: nowrap; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--maroon); font-weight: 700; font-size: 13px; }
+.mh-cathead.is-hidden > span:first-child { opacity: 0.6; }
+.mh-cat-note { font-style: normal; font-size: 12px; font-weight: 600; }
 
 /* Receipt paper */
 .r-toolbar {
