@@ -1,1 +1,2566 @@
-@/home/workdir/artifacts/owner_boot.html
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#B8326A" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="description" content="Menu dalam talian dan tempahan makanan berpantang Selera Lemuni Cafe, Sungai Petani, Kedah." />
+  <title>Pemilik — Selera Lemuni Cafe</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://wjqhhnjlgoigoagsnsen.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=115" />
+</head>
+<body>
+  <div id="pinScreen" class="pin-screen">
+    <div class="pin-box">
+      <img src="logo.png" alt="Selera Lemuni Cafe" />
+      <div id="pinLangSlot" style="display:flex;justify-content:center;margin-bottom:8px"></div>
+      <span class="pill" id="pinPill">Pemilik</span>
+      <div class="pin-boot" id="pinBoot" role="status" aria-live="polite"><span class="pin-spin" aria-hidden="true"></span><p id="pinBootText">Sedang Dimuatkan…</p></div>
+      <h1 class="hidden" style="font-family:Playfair Display,Georgia,serif;margin:10px 0 4px" id="pinTitle"></h1>
+      <p class="hint hidden" id="pinHint"></p>
+      <div class="hint-banner auth-net hidden" id="authNet" role="status" aria-live="polite">
+        <p id="authNetMsg">Tiada sambungan internet. Sambung ke internet dan cuba lagi.</p>
+        <button type="button" class="btn-ghost" id="authRetry">Cuba lagi</button>
+      </div>
+      <form id="authForm" class="hidden" style="margin-top:12px;text-align:left;width:100%">
+        <label for="authEmail" id="lblAuthEmail">Emel</label>
+        <input class="field" id="authEmail" type="email" autocomplete="username" />
+        <label for="authPassword" id="lblAuthPassword">Katalaluan</label>
+        <input class="field" id="authPassword" type="password" autocomplete="current-password" />
+        <p class="err" id="authErr"></p>
+        <button type="submit" class="btn-primary" style="width:100%;margin-top:12px" id="authSubmit">Log masuk</button>
+      </form>
+      <p class="footer-link" style="margin-top:16px"><a href="index.html?menu=1" id="viewCustomerMenuLink">Lihat menu customer</a></p>
+      <p class="hint slc-ver" id="pinVer" style="text-align:center;margin-top:6px;opacity:.7"></p>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <button type="button" class="icon-btn" id="openDrawer" aria-label="Menu">☰</button>
+      <h1 id="pageTitle">Papan Pemuka</h1>
+      <div id="langSlot"></div>
+      <button type="button" class="icon-btn" id="logout" aria-label="Log keluar" title="Log keluar"></button>
+    </header>
+
+    <main>
+      <section id="view-dash" class="view"></section>
+      <section id="view-orders" class="view hidden"></section>
+      <section id="view-calendar" class="view hidden"></section>
+      <section id="view-add" class="view hidden" style="padding:0 16px 16px"></section>
+      <section id="view-edititems" class="view hidden" style="padding:0 16px 16px"></section>
+      <section id="view-menu" class="view hidden"></section>
+      <section id="view-receipts" class="view hidden"></section>
+      <section id="view-cook" class="view hidden"></section>
+      <section id="view-stok" class="view hidden"></section>
+      <section id="view-customers" class="view hidden" style="padding:0 16px 16px"></section>
+      <section id="view-settings" class="view hidden" style="padding:0 16px 16px"></section>
+      <section id="view-belanja" class="view hidden"></section>
+      <section id="view-pnl" class="view hidden"></section>
+      <section id="view-expform" class="view hidden"></section>
+      <section id="view-receipt" class="view hidden"></section>
+      <section id="view-do" class="view hidden"></section>
+    </main>
+
+    <div class="fab-wrap" id="fabWrap">
+      <button type="button" class="fab" id="fabAdd"></button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-hero">
+      <img id="drawerLogo" src="logo.png" alt="" />
+      <h2>Selera Lemuni Cafe</h2>
+      <p id="drawerTagline">Makanan Berpantang</p>
+      <span class="pill">Sungai Petani · Kedah</span>
+    </div>
+    <nav id="drawerNav"></nav>
+    <div class="d-foot" id="drawerFoot"></div>
+  </aside>
+  <section class="sheet" id="detailSheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="detailTitle">Pesanan</h2>
+      <button type="button" class="icon-btn" id="closeDetail" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-body" id="detailBody"></div>
+  </section>
+
+  <section class="sheet" id="paySheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="paySheetTitle"></h2>
+      <button type="button" class="icon-btn" id="closePaySheet" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-body" id="paySheetBody"></div>
+  </section>
+  <section class="sheet" id="optSheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="optTitle"></h2>
+      <button type="button" class="icon-btn" id="closeOpt">✕</button>
+    </div>
+    <div class="sheet-body" id="optBody"></div>
+  </section>
+
+
+  <section class="sheet" id="expAddSheet" aria-hidden="true">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="expAddTitle">Tambah belanja</h2>
+      <button type="button" class="icon-btn" id="closeExpAdd" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-body" id="expAddBody"></div>
+  </section>
+
+  <div class="modal" id="confirmModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="confirmTitle">Padam?</h3>
+      <p id="confirmMsg" class="hint" style="margin:8px 0 16px"></p>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn btn-ghost" id="confirmNo" style="flex:1">Batal</button>
+        <button type="button" class="btn btn-danger" id="confirmYes" style="flex:1">Padam</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="cancelModal" role="dialog" aria-modal="true" aria-labelledby="cancelTitle">
+    <div class="modal-box">
+      <h3 id="cancelTitle"></h3>
+      <p class="hint" id="cancelHint" style="margin:8px 0 10px"></p>
+      <div class="chips cancel-reasons" id="cancelReasons" style="padding:0 0 8px"></div>
+      <div id="cancelOtherWrap" hidden>
+        <label for="cancelOther" id="cancelOtherLbl"></label>
+        <textarea class="field" id="cancelOther" rows="2" maxlength="200"></textarea>
+      </div>
+      <p class="err" id="cancelErr"></p>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button type="button" class="btn btn-ghost" id="cancelNo" style="flex:1;white-space:nowrap"></button>
+        <button type="button" class="btn btn-danger" id="cancelYes" style="flex:1;white-space:nowrap"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="rejectModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="rejectTitle">Tolak bukti bayaran</h3>
+      <p class="hint" id="rejectHint" style="margin:8px 0 10px">Nyatakan sebab. Pelanggan boleh dimaklumkan melalui WhatsApp.</p>
+      <label for="rejectReason">Sebab</label>
+      <textarea class="field" id="rejectReason" rows="3"></textarea>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button type="button" class="btn btn-ghost" id="rejectNo" style="flex:1">Batal</button>
+        <button type="button" class="btn-danger" id="rejectYes" style="flex:1">Tolak &amp; WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js?v=115"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
+  <script src="data.js?v=115"></script>
+  <script src="ui.js?v=115"></script>
+  <script src="proofs.js?v=115"></script>
+  <script src="expenses.js?v=115"></script>
+  <script src="stock.js?v=115"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script src="delivery.js?v=115"></script>
+  <script src="receipt.js?v=115"></script>
+  <script src="address.js?v=115"></script>
+  <script src="menu-cat.js?v=115"></script>
+  <script>
+    const SLC_APP_VERSION = "115";
+    let view = "dash";
+    /* Deep link from a notification: owner.html?order=<order uuid> opens that order's detail after sign-in. */
+    let pendingOrderOpen = (function () {
+      try {
+        const v = new URLSearchParams(location.search).get("order") || "";
+        return /^[0-9a-f-]{36}$/i.test(v) ? v : "";
+      } catch (e) { return ""; }
+    })();
+    function tryOpenPendingOrder(final) {
+      if (!pendingOrderOpen) return;
+      const o = DataAPI.listOrders().find((x) => String(x.mcoreOrderId) === String(pendingOrderOpen));
+      if (!o && !final) return;
+      pendingOrderOpen = "";
+      try { history.replaceState(history.state, "", location.pathname + location.hash); } catch (e) {}
+      if (!o) return;
+      showView("orders");
+      openDetail(o.id);
+    }
+    let calMonth = klTodayDate();
+    let calSelected = todayISO();
+    let confirmCb = null;
+    let editingMenuId = null;
+    let openOrderId = null;
+
+    /* The owner app only opens on a Supabase session (signed in now, or stored on this device). */
+    function unlock() {
+      if (!DataAPI.getSession() && !DataAPI.storedSession()) { showAuthForm(); return; }
+      document.getElementById("pinScreen").classList.add("hidden");
+      document.getElementById("app").classList.remove("hidden");
+      document.getElementById("logout").innerHTML = icon("logout", 18);
+      document.getElementById("drawerLogo").src = S().logo || "logo.png";
+      showView(view);
+      tryOpenPendingOrder(false);
+      navStart();
+    }
+    /* Lock screen state: "boot" (loading splash) or "auth" (email sign-in). */
+    let lockMode = "boot";
+    function lockChrome(mode) {
+      lockMode = mode;
+      const boot = mode === "boot";
+      document.getElementById("pinBoot").classList.toggle("hidden", !boot);
+      document.getElementById("pinTitle").classList.toggle("hidden", boot);
+      document.getElementById("pinHint").classList.toggle("hidden", boot);
+      if (boot) {
+        ["authForm", "authNet"].forEach((id) => document.getElementById(id).classList.add("hidden"));
+        document.getElementById("pinBootText").textContent = t("bootLoading");
+      }
+    }
+    function showBootSplash() { lockChrome("boot"); }
+    function showAuthForm() {
+      lockChrome("auth");
+      document.getElementById("pinHint").textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
+      document.getElementById("pinTitle").textContent = t("ownerLoginTitle");
+      document.getElementById("authForm").classList.remove("hidden");
+      const em = document.getElementById("authEmail");
+      if (em && !em.value) em.value = (S().ownerEmail || CONFIG.ownerEmail || "seleralemunicafe@gmail.com");
+    }
+    /* No session + Supabase unreachable: notice + "Try again" above the sign-in form (no unlocked offline mode). */
+    function setAuthNet(show) {
+      document.getElementById("authNet").classList.toggle("hidden", !show);
+    }
+    async function authRecheck() {
+      const btn = document.getElementById("authRetry");
+      btn.disabled = true;
+      try {
+        const mode = await bootWait(DataAPI.recheckBackend(), 8000);
+        setAuthNet(mode.timeout || mode.v !== "mcore");
+      } finally { btn.disabled = false; }
+    }
+    document.getElementById("authRetry").addEventListener("click", () => { authRecheck(); });
+    window.addEventListener("online", () => {
+      if (lockMode === "auth" && !document.getElementById("authNet").classList.contains("hidden")) authRecheck();
+    });
+
+    /* Auth-looking error inside the app: refresh first (single-flight in DataAPI.verifySession); sign out ONLY when the
+       refresh token is definitively rejected. A grant / RLS refusal or a network / 5xx failure keeps the owner in the app.
+       Never retries the failed action (orders / payments / expenses are writes). */
+    let authKick = false;
+    function ownerSessionCheck(err) {
+      return DataAPI.verifySession().then((res) => {
+        if (res === "dead") {
+          showAppToast(t("errSession"), 3500);
+          if (!authKick) { authKick = true; setTimeout(() => { lockOwner(); }, 1600); }
+          return res;
+        }
+        if (slcIsPermError(err)) showAppToast(t("errPermission"), 3500);
+        else if (res === "refreshed") showAppToast(t("sessionResumed"), 3500);
+        else showAppToast(t("errNetwork"), 3500);
+        return res;
+      });
+    }
+    /* Owner action failed: BM/EN toast; auth-looking errors go through ownerSessionCheck. */
+    function ownerActionError(err) {
+      console.warn("owner action failed", err);
+      if (slcIsAuthError(err)) {
+        if (DataAPI.live && DataAPI.live()) { ownerSessionCheck(err); return; }
+        showAppToast(slcErrText(err), 3500);
+        return;
+      }
+      showAppToast(slcErrText(err), 3500);
+    }
+    window.slcSettingsSyncFailed = (err) => {
+      if (slcIsAuthError(err)) { ownerActionError(err); return; }
+      showAppToast(t("settingsSyncFail") + " " + slcErrText(err), 4500);
+    };
+    window.addEventListener("unhandledrejection", (ev) => { try { ev.preventDefault(); } catch (x) {} ownerActionError(ev.reason); });
+    async function lockOwner() {
+      /* Keep slc_app_mode so the TWA APK still lands on owner sign-in. */
+      try { if (DataAPI.logoutOwner) await DataAPI.logoutOwner(); } catch (e) {}
+      try { closeDrawer(); } catch (e) {}
+      try {
+        document.getElementById("app").classList.add("hidden");
+        document.getElementById("pinScreen").classList.remove("hidden");
+        if (typeof showAuthForm === "function") showAuthForm();
+      } catch (e) {}
+      try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      try { window.location.reload(); } catch (e) { window.location.href = "owner.html"; }
+    }
+    document.getElementById("logout").addEventListener("click", () => {
+      askConfirm(t("logout"), t("logoutConfirm"), t("logout"), function () { lockOwner(); });
+    });
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("authErr");
+      errEl.classList.remove("show");
+      const email = (document.getElementById("authEmail").value || "").trim();
+      const password = document.getElementById("authPassword").value || "";
+      const btn = document.getElementById("authSubmit");
+      btn.disabled = true;
+      try {
+        await DataAPI.loginOwner(email, password);
+        DataAPI.goLive(DataAPI.getSession());
+        document.getElementById("authPassword").value = "";
+        unlock();
+        tryOpenPendingOrder(true);
+      } catch (ex) {
+        document.getElementById("authPassword").value = "";
+        errEl.textContent = (ex && ex.message && !/invalid login credentials/i.test(ex.message)) ? slcErrText(ex) : t("loginFail");
+        errEl.classList.add("show");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function askConfirm(title, msg, yesLabel, cb) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmMsg").textContent = msg;
+      document.getElementById("confirmYes").textContent = yesLabel || t("delete");
+      confirmCb = cb;
+      document.getElementById("confirmModal").classList.add("open");
+    }
+    document.getElementById("confirmNo").onclick = () => { confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); };
+    document.getElementById("confirmYes").onclick = () => { const fn = confirmCb; confirmCb = null; document.getElementById("confirmModal").classList.remove("open"); if (fn) Promise.resolve().then(() => fn()).catch(ownerActionError); };
+    document.getElementById("rejectNo").onclick = () => document.getElementById("rejectModal").classList.remove("open");
+
+    /* B1: cancel with reason -> slc_owner_cancel_order -> WhatsApp the customer. */
+    let cancelPick = "";
+    function openCancelModal(order) {
+      cancelPick = "";
+      document.getElementById("cancelTitle").textContent = t("cancelOrderTitle");
+      document.getElementById("cancelHint").textContent = t("cancelOrderHint", { no: waOrderNo(order) });
+      document.getElementById("cancelReasons").innerHTML = CANCEL_REASONS.map((r) =>
+        '<button type="button" class="chip" data-cancel-reason="' + r.id + '" aria-pressed="false">' + escapeHtml(t(r.key)) + "</button>").join("");
+      document.getElementById("cancelOtherLbl").textContent = t("cancelOtherLabel");
+      document.getElementById("cancelOther").value = "";
+      document.getElementById("cancelOtherWrap").hidden = true;
+      const err = document.getElementById("cancelErr"); err.textContent = ""; err.classList.remove("show");
+      document.getElementById("cancelNo").textContent = t("cancelKeep");
+      const yes = document.getElementById("cancelYes");
+      yes.textContent = t("cancelConfirmBtn"); yes.disabled = false; yes.dataset.busy = "";
+      document.getElementById("cancelModal").classList.add("open");
+    }
+    function cancelReasonText() {
+      const r = CANCEL_REASONS.find((x) => x.id === cancelPick);
+      if (!r) return "";
+      if (r.id === "other") return String(document.getElementById("cancelOther").value || "").trim();
+      return r.bm;
+    }
+    function startCancel(order) {
+      const st = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+      if (st === "cancelled") return;
+      const paidSome = (order.payments || []).some((p) => Number(p.amount) > 0) || !!order.paid;
+      if (paidSome || (st !== "awaiting_quote" && st !== "awaiting_payment")) {
+        askConfirm(t("cancelOrderTitle"), t("cancelRefundWarn"), t("cancelContinue"), () => openCancelModal(order));
+        return;
+      }
+      openCancelModal(order);
+    }
+    document.getElementById("cancelReasons").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cancel-reason]");
+      if (!b) return;
+      cancelPick = b.getAttribute("data-cancel-reason");
+      document.querySelectorAll("#cancelReasons [data-cancel-reason]").forEach((x) => {
+        const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      const other = cancelPick === "other";
+      document.getElementById("cancelOtherWrap").hidden = !other;
+      if (other) try { document.getElementById("cancelOther").focus(); } catch (er) {}
+    });
+    document.getElementById("cancelNo").onclick = () => document.getElementById("cancelModal").classList.remove("open");
+    document.getElementById("cancelYes").onclick = async () => {
+      const yes = document.getElementById("cancelYes");
+      if (yes.dataset.busy === "1") return;
+      const err = document.getElementById("cancelErr");
+      const reason = cancelReasonText();
+      if (!cancelPick) { err.textContent = t("errCancelReason"); err.classList.add("show"); return; }
+      if (reason.length < 2 || reason.length > 200) { err.textContent = t("errCancelOther"); err.classList.add("show"); document.getElementById("cancelOther").focus(); return; }
+      const order = DataAPI.getOrder(openOrderId);
+      if (!order) return;
+      yes.dataset.busy = "1"; yes.disabled = true;
+      let win = null;
+      try { win = window.open("about:blank", "_blank"); if (win) win.opener = null; } catch (er) { win = null; }
+      let fresh;
+      try { fresh = await DataAPI.cancelOrder(order, reason); }
+      catch (ex) {
+        if (win) try { win.close(); } catch (er) {}
+        yes.dataset.busy = ""; yes.disabled = false;
+        ownerActionError(ex); return;
+      }
+      fresh = fresh || DataAPI.getOrder(order.id) || order;
+      document.getElementById("cancelModal").classList.remove("open");
+      const url = buildWhatsAppUrl(fresh.phone || order.phone, waCancelText(fresh, reason));
+      if (win) { try { win.location.href = url; } catch (er) { window.open(url, "_blank", "noopener"); } }
+      else window.open(url, "_blank", "noopener");
+      showAppToast(t("orderCancelled"));
+      openDetail(fresh.id || order.id); showView(view);
+    };
+    document.getElementById("rejectYes").onclick = async () => {
+      const reason = (document.getElementById("rejectReason").value || "").trim();
+      if (!reason) { document.getElementById("rejectReason").focus(); return; }
+      let order;
+      try { order = await DataAPI.reviewProofs(openOrderId, "reject", reason); } catch (err) { ownerActionError(err); return; }
+      if (!order) return;
+      document.getElementById("rejectModal").classList.remove("open");
+      const url = buildWhatsAppUrl(order.phone, customerWaTemplates(order, "proof_rejected", { reason: reason }));
+      openDetail(order.id); showView(view);
+      window.open(url, "_blank", "noopener");
+    };
+
+    function openDrawer() {
+      const ov = document.getElementById("overlay");
+      ov.hidden = false; window.requestAnimationFrame(() => ov.classList.add("open"));
+      document.getElementById("drawer").classList.add("open");
+      document.getElementById("drawer").setAttribute("aria-hidden", "false");
+    }
+    function closeDrawer() {
+      document.getElementById("drawer").classList.remove("open");
+      document.getElementById("drawer").setAttribute("aria-hidden", "true");
+      closeUiSheets();
+    }
+    document.getElementById("openDrawer").onclick = () => { if (view === "expform") { expForm = null; showView("belanja"); return; } openDrawer(); };
+    document.getElementById("closeExpAdd").onclick = () => { closeUiSheets(); };
+    bindExpenseUi();
+    if (typeof bindStockUi === "function") bindStockUi();
+    document.getElementById("overlay").addEventListener("click", () => { closeDrawer(); closeUiSheets(); });
+    document.getElementById("closeDetail").onclick = () => { closeUiSheets(); openOrderId = null; };
+    document.getElementById("closePaySheet").onclick = () => { closeUiSheets(); };
+    document.getElementById("paySheet").addEventListener("click", (e) => {
+      const srt = e.target.closest("[data-pay-sort]");
+      if (srt) { saveDashFilters({ sort: srt.getAttribute("data-pay-sort") }); renderPaySheet(); return; }
+      const payRow = e.target.closest("[data-open-pay-order]");
+      if (payRow) {
+        closeUiSheets();
+        openDetail(payRow.getAttribute("data-open-pay-order"));
+      }
+    });
+    document.getElementById("fabAdd").onclick = () => { openExpAddSheet(); };
+
+    function renderDrawer() {
+      const items = [
+        { sec: null, id: "dash", label: t("dash"), icon: "home", tone: "pink" },
+        { sec: t("secOrders"), id: "orders", label: t("orders"), icon: "clipboard", tone: "yellow" },
+        { sec: null, id: "calendar", label: t("calendar"), icon: "calendar", tone: "green" },
+        { sec: null, id: "cook", label: t("cookList"), icon: "rice", tone: "yellow" },
+        { sec: null, id: "stok", label: t("stock"), icon: "box", tone: "blue" },
+        { sec: null, id: "add", label: t("newOrder"), icon: "plus", tone: "peach" },
+        { sec: t("secCustomers"), id: "customers", label: t("customers"), icon: "users", tone: "lavender" },
+        { sec: t("secFinance"), id: "belanja", label: t("expenses"), icon: "bag", tone: "peach" },
+        { sec: null, id: "pnl", label: t("pnl"), icon: "bank", tone: "green" },
+        { sec: t("secMenuReceipts"), id: "menu", label: t("menuPrices"), icon: "rice", tone: "yellow" },
+        { sec: null, id: "receipts", label: t("receipts"), icon: "receipt", tone: "blue" },
+        { sec: null, id: "settings", label: t("settings"), icon: "gear", tone: "pink" }
+      ];
+      let html = "", lastSec = "";
+      const quoteCount = DataAPI.listOrders().filter((o) => isQuotePending(o)).length;
+      items.forEach((it) => {
+        if (it.sec && it.sec !== lastSec) { html += '<div class="d-sec">' + it.sec + "</div>"; lastSec = it.sec; }
+        html += '<button type="button" class="d-item' + ((view === it.id || (view === "expform" && it.id === "belanja")) ? " on" : "") + '" data-view="' + it.id + '">' +
+          iconTile(it.icon, it.tone, 20) + "<span>" + it.label + "</span>" +
+          (it.id === "orders" && quoteCount ? '<span class="d-count" aria-label="' + escapeHtml(t("st_awaiting_quote")) + '">' + quoteCount + "</span>" : "") + "</button>";
+      });
+      html += '<a class="d-item" id="drawerCustomerMenu" href="index.html?menu=1">' +
+        iconTile("rice", "pink", 20) + "<span>" + t("viewCustomerMenu") + "</span></a>";
+      document.getElementById("drawerNav").innerHTML = html;
+      const foot = document.getElementById("drawerFoot");
+      if (foot) {
+        foot.innerHTML = '<div class="d-divider" role="separator"></div>' +
+          '<button type="button" class="d-item d-logout" id="drawerLogout" data-action="logout">' +
+          iconTile("logout", "raspberry", 20) + "<span>" + t("logout") + "</span></button>";
+        foot.innerHTML += '<p class="hint slc-ver" id="drawerVer" style="text-align:center;margin:10px 0 4px;opacity:.7">Selera Lemuni · v' + SLC_APP_VERSION + '</p>';
+      }
+    }
+    function onDrawerNavClick(e) {
+      const out = e.target.closest("[data-action='logout'], #drawerLogout");
+      if (out) {
+        e.preventDefault();
+        closeDrawer();
+        askConfirm(t("logout"), t("logoutConfirm"), t("logout"), function () { lockOwner(); });
+        return;
+      }
+      const b = e.target.closest("[data-view]"); if (!b) return;
+      showView(b.getAttribute("data-view"));
+      closeDrawer();
+    }
+    document.getElementById("drawerNav").addEventListener("click", onDrawerNavClick);
+    const drawerFootBind = document.getElementById("drawerFoot");
+    if (drawerFootBind) drawerFootBind.addEventListener("click", onDrawerNavClick);
+
+    const titles = { dash: "dash", orders: "orders", calendar: "calendar", add: "newOrder", edititems: "editItemsTitle", menu: "menuPrices", receipts: "receipts", cook: "cookList", stok: "stock", customers: "customers", settings: "settings", receipt: "receipts", do: "printDo", belanja: "expenses", pnl: "pnl", expform: "expenses" };
+
+    const paperViews = { receipt: 1, do: 1 };
+    function showView(name, extra) {
+      if (extra !== undefined) navExtra = extra; else if (name !== view) navExtra = null;
+      applyOwnerChrome();
+    try { const pv = document.getElementById("pinVer"); if (pv) pv.textContent = "v" + SLC_APP_VERSION; } catch (e) {}
+      setPrintName("");
+      if (paperViews[name] && typeof closeUiSheets === "function") closeUiSheets();
+      if (typeof applyPrintPage === "function") applyPrintPage(name === "do" ? "do" : "a4");
+      else if (typeof applyReceiptPrintPage === "function") applyReceiptPrintPage("a4");
+      const prevView = view;
+      view = name;
+      document.getElementById("langSlot").innerHTML = langToggleHtml();
+      document.getElementById("pageTitle").textContent = t(titles[name] || "dash");
+      if (name === "expform" && typeof expReadFormInputs === "function") expReadFormInputs();
+      document.getElementById("fabAdd").innerHTML = icon("plus", 18) + " " + t("expAdd");
+      document.getElementById("fabWrap").classList.toggle("hidden", name !== "belanja");
+      const drawerBtn = document.getElementById("openDrawer");
+      if (drawerBtn) {
+        if (name === "expform") { drawerBtn.innerHTML = icon("chevronL", 18); drawerBtn.setAttribute("aria-label", t("back")); }
+        else { drawerBtn.textContent = "☰"; drawerBtn.setAttribute("aria-label", t("orders")); }
+      }
+      document.querySelector(".topbar").classList.toggle("hidden", !!paperViews[name]);
+      document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
+      const el = document.getElementById("view-" + name);
+      if (el) el.classList.remove("hidden");
+      renderDrawer();
+      if (name === "dash") renderDash();
+      if (name === "orders") renderOrders();
+      if (name === "calendar") renderCalendar();
+      if (name === "add") { if (prevView !== "add") manualLines = []; renderAdd(); }
+      if (name === "edititems") renderEditItems(extra);
+      if (name === "menu") renderMenuPage();
+      if (name === "receipts") renderReceipts();
+      if (name === "cook") renderCook();
+      if (name === "stok") { if (prevView !== "stok" && !navApplying && typeof StockUI !== "undefined") StockUI.mode = "count"; renderStok(); }
+      if (name === "customers") renderCustomers();
+      if (name === "settings") renderSettings();
+      if (name === "receipt") renderReceipt(extra);
+      if (name === "do") renderDo(extra);
+      if (name === "belanja") renderBelanja();
+      if (name === "pnl") renderPnl();
+      if (name === "expform") { document.getElementById("pageTitle").textContent = expFormTitle(); renderExpForm(); }
+      if (navReady && !navApplying) { if (prevView !== name) navPushPage(); else navSyncHash(); }
+    }
+
+    function applyOwnerChrome() {
+      setAppTitle(t("titleOwner"));
+      document.documentElement.lang = getLang() === "en" ? "en" : "ms";
+      const pinSlot = document.getElementById("pinLangSlot");
+      if (pinSlot) pinSlot.innerHTML = langToggleHtml();
+      const pill = document.getElementById("pinPill");
+      if (pill) pill.textContent = t("owner");
+      const pinTitle = document.getElementById("pinTitle");
+      const pinHint = document.getElementById("pinHint");
+      const bootText = document.getElementById("pinBootText");
+      if (bootText) bootText.textContent = t("bootLoading");
+      if (pinTitle && pinHint && typeof lockMode !== "undefined") {
+        if (lockMode === "auth") {
+          pinTitle.textContent = t("ownerLoginTitle");
+          pinHint.textContent = t("ownerLoginHint", { email: "seleralemunicafe@gmail.com" });
+        }
+      }
+      const setTxt = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = t(key); };
+      setTxt("lblAuthEmail", "email");
+      setTxt("lblAuthPassword", "password");
+      setTxt("authSubmit", "login");
+      setTxt("authNetMsg", "authNetOffline");
+      setTxt("authRetry", "authRetry");
+      setTxt("confirmNo", "cancel");
+      setTxt("rejectTitle", "proofRejectTitle");
+      setTxt("rejectHint", "proofRejectHint");
+      setTxt("rejectNo", "cancel");
+      const rejectYes = document.getElementById("rejectYes");
+      if (rejectYes) rejectYes.textContent = t("rejectAndWa");
+      const tag = document.getElementById("drawerTagline");
+      if (tag) tag.textContent = t("tagline");
+      const logout = document.getElementById("logout");
+      if (logout) { logout.setAttribute("aria-label", t("logout")); logout.setAttribute("title", t("logout")); }
+      const closeD = document.getElementById("closeDetail");
+      if (closeD) closeD.setAttribute("aria-label", t("closeAria"));
+      const det = document.getElementById("detailTitle");
+      if (det && !document.getElementById("detailSheet").classList.contains("open")) det.textContent = t("orderNoun");
+      const openDr = document.getElementById("openDrawer");
+      if (openDr) openDr.setAttribute("aria-label", t("orders"));
+      const custMenu = t("viewCustomerMenu");
+      const pinMenu = document.getElementById("viewCustomerMenuLink");
+      if (pinMenu) pinMenu.textContent = custMenu;
+      const drawerMenu = document.getElementById("drawerCustomerMenu");
+      if (drawerMenu) {
+        const lab = drawerMenu.querySelector("span");
+        if (lab) lab.textContent = custMenu;
+      }
+      const drawerLogout = document.getElementById("drawerLogout");
+      if (drawerLogout) {
+        const lab = drawerLogout.querySelector("span");
+        if (lab) lab.textContent = t("logout");
+      }
+    }
+    bindLangToggle(() => { applyOwnerChrome(); if (!document.getElementById("app").classList.contains("hidden")) showView(view, openOrderId); });
+
+    function orderDates(o) {
+      if (o.mode === "package") return (o.days || []).map((d) => d.date).filter(Boolean);
+      return o.date ? [o.date] : [];
+    }
+    function primaryDate(o) {
+      const ds = orderDates(o).slice().sort();
+      return ds[0] || (o.createdAt || "").slice(0, 10);
+    }
+    function bucket(o) {
+      const tdy = todayISO();
+      const ds = orderDates(o);
+      const st = (typeof canonicalStatus === "function") ? canonicalStatus(o.status) : o.status;
+      if (st === "cancelled") return "completed";
+      if (st === "awaiting_quote") return "quote";
+      const done = st === "done";
+      const past = ds.some((d) => d < tdy);
+      if (done && past) return "completed";
+      if (!done && past) return "overdue";
+      if (ds.indexOf(tdy) >= 0) return "today";
+      const tom = addDaysISO(tdy, 1);
+      if (ds.indexOf(tom) >= 0) return "tomorrow";
+      if (!done) return "later";
+      return "completed";
+    }
+    function dateBadge(iso, kind) {
+      if (!iso) return '<div class="date-badge">—</div>';
+      const d = parseISODate(iso);
+      return '<div class="date-badge ' + (kind || "") + '"><div class="dow">' + dowShort(iso) + '</div><div class="d">' + d.getDate() + '</div><div class="mon">' + monShort(iso) + "</div></div>";
+    }
+    function statusPills(o) {
+      const shown = (typeof orderDisplayStatus === "function") ? orderDisplayStatus(o) : o.status;
+      const st = statusMeta(shown);
+      const isDel = isDeliveryOnly() || o.type === "delivery";
+      const typeCls = isDel ? "hantar" : "ambil";
+      const typeLab = isDel ? t("delivery") : t("pickup");
+      const typeIco = isDel ? icon("truck", 12) : icon("bag", 12);
+      /* payment_confirmed already shows "Bayaran Disahkan" as the status pill; skip the duplicate pay pill. */
+      const pay = paidStatus(o) ? (shown === "payment_confirmed" ? "" : '<span class="spill ok">' + t("paid") + "</span>")
+        : ((shown === "awaiting_quote" || shown === "cancelled") ? "" : '<span class="spill warn">' + t("unpaid") + "</span>");
+      let stCls = "info";
+      if (shown === "awaiting_payment" || shown === "awaiting_quote") stCls = "warn";
+      else if (shown === "cancelled") stCls = "muted";
+      else if (shown === "done") stCls = "ok";
+      else if (shown === "payment_confirmed") stCls = "amber";
+      const bukti = hasPendingProof(o) ? '<span class="spill new">' + (t("proofNew") || t("proofSubmitted")) + "</span>" : "";
+      return '<span class="spill ' + typeCls + '">' + typeIco + " " + typeLab + "</span>" +
+        '<span class="spill ' + stCls + '">' + escapeHtml(st.label) + "</span>" + pay + bukti;
+    }
+    function orderCard(o, kind) {
+      const iso = primaryDate(o);
+      const slot = slotById(o.slot);
+      const when = [iso ? formatDateMy(iso) : "", slot ? slotLabel(slot) : ""].filter(Boolean).join(" · ");
+      const baki = orderBalance(o);
+      return '<button type="button" class="order-card" data-open="' + o.id + '">' +
+        dateBadge(iso, kind) +
+        "<div><div class='oname'>" + escapeHtml(o.name || t("noName")) + "</div>" +
+        "<div class='ometa'>" + escapeHtml(when) + (o.mode === "package" ? " · " + t("daysSuffix", { n: dayCount(o) }) : "") + "</div>" +
+        '<div class="pills">' + statusPills(o) + riderBadgeHtml(o) + "</div></div>" +
+        "<div><div class='oamt'>" + money(orderTotal(o)) + "</div>" +
+        (baki > 0 ? "<div class='obaki'>" + t("balanceShort", { amt: money(baki) }) + "</div>" : "") + "</div></button>";
+    }
+
+    const DASH_PERIOD_KEY = "slc-dash-period";
+    const DASH_FROM_KEY = "slc-dash-period-from";
+    const DASH_TO_KEY = "slc-dash-period-to";
+    const DASH_METHOD_KEY = "slc-dash-pay-method";
+    const DASH_SORT_KEY = "slc-dash-pay-sort";
+
+    function loadDashFilters() {
+      let kind = "month", from = "", to = "", method = "all", sort = "newest";
+      try {
+        kind = localStorage.getItem(DASH_PERIOD_KEY) || "month";
+        from = localStorage.getItem(DASH_FROM_KEY) || "";
+        to = localStorage.getItem(DASH_TO_KEY) || "";
+        method = localStorage.getItem(DASH_METHOD_KEY) || "all";
+        sort = localStorage.getItem(DASH_SORT_KEY) || "newest";
+      } catch (e) {}
+      if (["today", "week", "month", "last_month", "custom"].indexOf(kind) < 0) kind = "month";
+      if (["newest", "oldest", "amount_desc", "amount_asc"].indexOf(sort) < 0) sort = "newest";
+      method = "all";
+      return { kind: kind, from: from, to: to, method: method, sort: sort };
+    }
+    function saveDashFilters(next) {
+      const cur = Object.assign(loadDashFilters(), next || {});
+      try {
+        localStorage.setItem(DASH_PERIOD_KEY, cur.kind);
+        localStorage.setItem(DASH_FROM_KEY, cur.from || "");
+        localStorage.setItem(DASH_TO_KEY, cur.to || "");
+        localStorage.setItem(DASH_METHOD_KEY, cur.method);
+        localStorage.setItem(DASH_SORT_KEY, cur.sort);
+      } catch (e) {}
+      return cur;
+    }
+    function currentDashRange() {
+      const f = loadDashFilters();
+      return dashPeriodRange(f.kind, f.from, f.to);
+    }
+    function periodTitle(base, range) {
+      const map = { today: base + "Today", week: base + "Week", month: base + "Month", last_month: base + "LastMonth", custom: base + "Range" };
+      const key = map[range.kind] || map.month;
+      if (range.kind === "custom") {
+        const a = (range.from || "").slice(8, 10) + "/" + (range.from || "").slice(5, 7);
+        const b = (range.to || "").slice(8, 10) + "/" + (range.to || "").slice(5, 7);
+        return t(key, { from: a, to: b });
+      }
+      return t(key);
+    }
+    function orderInPeriod(o, range) {
+      return orderDates(o).some((d) => dateInRange(d, range.from, range.to));
+    }
+    function paymentsInFilter(list, range, method) {
+      const rows = [];
+      (list || []).forEach(function (o) {
+        collectOrderPayments(o).forEach(function (p) {
+          if (!dateInRange(paymentKlDate(p), range.from, range.to)) return;
+          if (method && method !== "all" && normalizePayMethod(p) !== method) return;
+          rows.push({
+            order: o,
+            payment: p,
+            amount: Number(p.amount) || 0,
+            at: p.at || p.created_at || "",
+            date: paymentKlDate(p),
+            method: normalizePayMethod(p)
+          });
+        });
+      });
+      return rows;
+    }
+    function sortPayments(rows, sort) {
+      const list = (rows || []).slice();
+      list.sort(function (a, b) {
+        if (sort === "oldest") return String(a.at || a.date).localeCompare(String(b.at || b.date));
+        if (sort === "amount_desc") return b.amount - a.amount;
+        if (sort === "amount_asc") return a.amount - b.amount;
+        return String(b.at || b.date).localeCompare(String(a.at || a.date));
+      });
+      return list;
+    }
+    function dashChip(attr, value, current, label) {
+      return '<button type="button" class="chip' + (current === value ? " on" : "") + '" ' + attr + '="' + value + '">' + escapeHtml(label) + "</button>";
+    }
+
+    function renderDash() {
+      const s = S();
+      const list = DataAPI.listOrders();
+      const filters = loadDashFilters();
+      const range = currentDashRange();
+      const overdue = list.filter((o) => bucket(o) === "overdue");
+      const today = list.filter((o) => bucket(o) === "today");
+      const tomorrow = list.filter((o) => bucket(o) === "tomorrow");
+      const quoteOrders = list.filter((o) => isQuotePending(o));
+      const periodOrders = list.filter((o) => orderInPeriod(o, range) && !isCancelled(o));
+      const unpaid = periodOrders.filter((o) => orderBalance(o) > 0);
+      const unpaidSum = unpaid.reduce((n, o) => n + orderBalance(o), 0);
+      const payRows = paymentsInFilter(list, range, filters.method);
+      const moneyIn = payRows.reduce((n, r) => n + r.amount, 0);
+      const moneyParts = (typeof moneyInParts === "function") ? moneyInParts(payRows) : { food: moneyIn, fee: 0, received: moneyIn };
+      const moneyMain = t("moneyInSales", { n: money(moneyParts.food).replace(" ", "") });
+      const moneyFeeLine = moneyParts.fee > 0
+        ? t("moneyInRiderSub", { fee: money(moneyParts.fee).replace(" ", ""), total: money(moneyParts.received).replace(" ", "") })
+        : "";
+      const calOpen = periodOrders.filter((o) => canonicalStatus(o.status) !== "done");
+      const calDone = periodOrders.length - calOpen.length;
+      const allUnpaid = list.filter((o) => orderBalance(o) > 0);
+      let summary = "";
+      if (overdue.length) summary += '<span class="warn">' + tn(overdue.length, "dashOverdueOne", "dashOverdueMany") + "</span> ";
+      summary += t("dashTodayTomorrow", { today: today.length, tomorrow: tomorrow.length });
+      if (allUnpaid.length) summary += " " + tn(allUnpaid.length, "customersUnpaidOne", "customersUnpaidMany") + ".";
+      const newProofs = list.filter((o) => hasPendingProof(o)).length;
+      if (newProofs) summary += " " + tn(newProofs, "dashNewProofOne", "dashNewProofMany");
+      if (quoteOrders.length) summary = '<span class="warn">' + tn(quoteOrders.length, "dashQuoteOne", "dashQuoteMany") + "</span> " + summary;
+      const periods = [
+        ["today", t("periodToday")],
+        ["week", t("periodWeek")],
+        ["month", t("periodMonth")],
+        ["last_month", t("periodLastMonth")],
+        ["custom", t("periodCustom")]
+      ];
+      const rangeBox = filters.kind === "custom"
+        ? '<div class="dash-range">' +
+          "<label>" + t("periodFrom") + '<input type="date" class="field" id="dashFrom" value="' + escapeHtml(range.from) + '" /></label>' +
+          "<label>" + t("periodTo") + '<input type="date" class="field" id="dashTo" value="' + escapeHtml(range.to) + '" /></label>' +
+          '<button type="button" class="btn-primary" id="dashApplyRange">' + t("payApplyRange") + "</button>" +
+          '<p class="err" id="dashRangeErr" role="alert"></p></div>'
+        : "";
+      document.getElementById("view-dash").innerHTML =
+        '<div class="greet-card"><h2>' + greetingWord() + ", " + escapeHtml(s.contactName || "Kak Nur") + "!</h2><p>" + summary + "</p></div>" +
+        (typeof stockDashReminderHtml === "function" ? stockDashReminderHtml() : "") +
+        '<div class="btn-row">' +
+        '<button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button>" +
+        '<button type="button" class="btn-ghost" data-go="calendar" style="white-space:nowrap">' + icon("calendar", 16) + " " + t("calendar") + "</button>" +
+        '<button type="button" class="btn-ghost" data-go="cook" style="white-space:nowrap">' + icon("rice", 16) + " " + t("cookList") + "</button></div>" +
+        (quoteOrders.length ? '<button type="button" class="quote-alert" data-go="orders">' + icon("receipt", 18) + "<span>" + escapeHtml(tn(quoteOrders.length, "dashQuoteOne", "dashQuoteMany")) + '</span><span class="count">' + quoteOrders.length + "</span></button>" : "") +
+        '<div class="dash-filters">' +
+        '<div class="chips" role="tablist" aria-label="' + escapeHtml(t("periodMonth")) + '">' + periods.map((x) => dashChip("data-dash-period", x[0], filters.kind, x[1])).join("") + "</div>" +
+        rangeBox +
+        "</div>" +
+        '<div class="stat-grid">' +
+        '<button type="button" class="stat-card tone-peach" data-go="orders">' + iconTile("clipboard", "peach") + '<div class="lbl">' + escapeHtml(periodTitle("ordersIn", range)) + '</div><div class="num">' + periodOrders.length + '</div><div class="sub">' + t("dashOrdersSub", { n: periodOrders.length }) + "</div></button>" +
+        '<button type="button" class="stat-card tone-pink" data-go="orders">' + iconTile("wallet", "pink") + '<div class="lbl">' + escapeHtml(periodTitle("unpaidIn", range)) + '</div><div class="num">' + money(unpaidSum).replace(" ","") + '</div><div class="sub">' + tn(unpaid.length, "customersUnpaidOne", "customersUnpaidMany") + (unpaid.filter((o) => hasPendingProof(o)).length ? " · " + tn(unpaid.filter((o) => hasPendingProof(o)).length, "dashNewProofOne", "dashNewProofMany") : "") + "</div></button>" +
+        '<button type="button" class="stat-card tone-green" data-open-paysheet="1">' + iconTile("receipt", "green") + '<div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + escapeHtml(moneyMain) + '</div>' + (moneyFeeLine ? '<div class="sub sub-fee">' + escapeHtml(moneyFeeLine) + "</div>" : "") + '<div class="sub">' + escapeHtml(payMethodSummary(payRows)) + "</div></button>" +
+        (typeof dashProfitPlaceholder === "function" ? dashProfitPlaceholder(range) : "") +
+        '<button type="button" class="stat-card tone-blue span-2" data-go="calendar">' + iconTile("calendar", "blue") + '<div class="num">' + calOpen.length + '</div><div class="stat-text"><div class="lbl">' + escapeHtml(periodTitle("calendarIn", range)) + '</div><div class="sub">' + t("dashCalSub", { open: calOpen.length, done: calDone }) + "</div></div></button>" +
+        "</div>";
+      if (typeof slcScrollActiveChip === "function") slcScrollActiveChip(document.getElementById("view-dash"));
+      if (typeof fillDashProfitCard === "function") fillDashProfitCard(range, filters.method);
+    }
+
+    function payMethodSummary(rows) {
+      const n = { duitnow: 0, cash: 0 };
+      (rows || []).forEach(function (r) { n[r.method === "cash" ? "cash" : "duitnow"] += 1; });
+      const parts = [];
+      if (n.duitnow || !n.cash) parts.push(t("payDuitNowTransfer") + " · " + n.duitnow);
+      if (n.cash) parts.push(t("payCash") + " · " + n.cash);
+      return parts.join(" · ");
+    }
+    function payWhenText(r) {
+      const rec = r.at ? formatDateTimeMy(r.at) : "";
+      const recDate = r.at ? paymentKlDate({ at: r.at }) : "";
+      if (r.date && recDate && r.date !== recDate) {
+        return t("payDatedLine", { date: String(r.date).split("-").reverse().join("/"), rec: rec });
+      }
+      return rec || (r.date ? String(r.date).split("-").reverse().join("/") : "");
+    }
+
+    function renderPaySheet() {
+      const filters = loadDashFilters();
+      const range = currentDashRange();
+      const rows = sortPayments(paymentsInFilter(DataAPI.listOrders(), range, filters.method), filters.sort);
+      const total = rows.reduce((n, r) => n + r.amount, 0);
+      const sorts = [
+        ["newest", t("paySortNewest")],
+        ["oldest", t("paySortOldest")],
+        ["amount_desc", t("paySortHigh")],
+        ["amount_asc", t("paySortLow")]
+      ];
+      document.getElementById("paySheetTitle").textContent = t("payListTitle");
+      let html = '<div class="pay-sheet-total"><div class="lbl">' + escapeHtml(periodTitle("moneyIn", range)) + '</div><div class="num">' + money(total).replace(" ","") + "</div></div>";
+      html += '<div class="chips pay-sort-row">' + sorts.map((x) => dashChip("data-pay-sort", x[0], filters.sort, x[1])).join("") + "</div>";
+      if (!rows.length) {
+        html += '<p class="hint" style="padding:16px 4px">' + t("payEmpty") + "</p>";
+      } else {
+        html += rows.map(function (r) {
+          const o = r.order;
+          const when = payWhenText(r);
+          return '<button type="button" class="pay-item" data-open-pay-order="' + escapeHtml(o.id) + '">' +
+            '<div class="pay-item-top"><span class="pay-item-no">' + escapeHtml(o.receiptNo || o.id) + '</span><span class="pay-item-amt">' + money(r.amount).replace(" ","") + "</span></div>" +
+            '<div class="pay-item-meta">' + escapeHtml(o.name || t("noName")) + " · " + escapeHtml(when) + " · " + escapeHtml(payMethodLabel(r.payment || r)) + "</div>" +
+            "</button>";
+        }).join("");
+      }
+      document.getElementById("paySheetBody").innerHTML = html;
+      openUiSheet("paySheet");
+    }
+
+    let ordersFilter = "all";
+    function renderOrders() {
+      if (navDesired) setTimeout(navRetryDesired, 0);
+      const list = DataAPI.listOrders();
+      let html = '<div class="btn-row" style="padding:8px 16px 0"><button type="button" class="btn-primary" data-go="add" style="white-space:nowrap">' + icon("plus", 16) + " " + t("newOrder") + "</button></div>";
+      const noPodRows = list.filter(riderNoPod);
+      html += '<div class="chips orders-filter" role="group">' +
+        '<button type="button" class="chip' + (ordersFilter === "all" ? " on" : "") + '" data-orders-filter="all" aria-pressed="' + (ordersFilter === "all") + '">' + escapeHtml(t("filterAll")) + "</button>" +
+        '<button type="button" class="chip' + (ordersFilter === "nopod" ? " on" : "") + '" data-orders-filter="nopod" aria-pressed="' + (ordersFilter === "nopod") + '">' + escapeHtml(t("filterNoPod")) + (noPodRows.length ? " · " + noPodRows.length : "") + "</button></div>";
+      if (ordersFilter === "nopod") {
+        const rows = noPodRows.slice().sort((a, b) => primaryDate(b).localeCompare(primaryDate(a))).slice(0, 50);
+        html += rows.length ? rows.map((o) => orderCard(o, "")).join("") : '<p class="hint" style="padding:0 16px">' + escapeHtml(t("noPodEmpty")) + "</p>";
+        document.getElementById("view-orders").innerHTML = html;
+        return;
+      }
+      const groups = [
+        { id: "quote", title: t("grpQuote"), kind: "overdue" },
+        { id: "overdue", title: t("grpOverdue"), kind: "overdue" },
+        { id: "today", title: t("grpToday") + " · " + formatDateMy(todayISO()), kind: "today" },
+        { id: "tomorrow", title: t("grpTomorrow"), kind: "" },
+        { id: "later", title: t("grpLater"), kind: "" },
+        { id: "completed", title: t("grpCompleted"), kind: "", collapsible: true }
+      ];
+      groups.forEach((g) => {
+        let rows = list.filter((o) => bucket(o) === g.id);
+        if (g.id === "completed") {
+          const cutoff = addDaysISO(todayISO(), -7);
+          rows = rows.filter((o) => orderDates(o).some((d) => d >= cutoff));
+          rows.sort((a, b) => primaryDate(b).localeCompare(primaryDate(a)));
+          rows = rows.slice(0, 20);
+        } else if (g.id === "later") {
+          rows.sort((a, b) => primaryDate(a).localeCompare(primaryDate(b)));
+        }
+        if (g.id === "quote") rows.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+        if (!rows.length && (g.id === "quote" || g.id === "later" || g.id === "completed")) return;
+        const collapsed = g.collapsible ? " collapsed" : "";
+        html += '<div class="group-h' + collapsed + '" data-group="' + g.id + '">' + g.title + (rows.length ? '<span class="count">' + rows.length + "</span>" : "") + "</div>";
+        const bodyCls = g.collapsible ? ' class="group-body" style="display:none"' : "";
+        html += '<div' + bodyCls + '>' + (rows.length ? rows.map((o) => orderCard(o, g.kind)).join("") : '<p class="hint" style="padding:0 16px">—</p>') + "</div>";
+      });
+      document.getElementById("view-orders").innerHTML = html || '<p class="hint" style="padding:16px">' + t("noOrders") + "</p>";
+    }
+
+    function renderCalendar() {
+      const y = calMonth.getFullYear(), m = calMonth.getMonth();
+      const first = new Date(y, m, 1);
+      const startDow = first.getDay();
+      const daysIn = new Date(y, m + 1, 0).getDate();
+      const counts = {};
+      DataAPI.listOrders().forEach((o) => { if (!isCancelled(o)) orderDates(o).forEach((d) => { counts[d] = (counts[d] || 0) + 1; }); });
+      const months = [0,1,2,3,4,5,6,7,8,9,10,11].map(monthNameFull);
+      const dows = (getLang() === "en") ? "S M T W T F S".split(" ") : "A I S R K J S".split(" ");
+      let cells = dows.map((d) => '<div class="dow">' + d + "</div>").join("");
+      for (let i = 0; i < startDow; i++) cells += "<div></div>";
+      for (let d = 1; d <= daysIn; d++) {
+        const iso = y + "-" + pad2(m + 1) + "-" + pad2(d);
+        const cls = ["cal-cell"];
+        if (isClosedDay(iso)) cls.push("sun");
+        if (iso === todayISO()) cls.push("today");
+        if (counts[iso]) cls.push("has");
+        if (iso === calSelected) cls.push("on");
+        cells += '<button type="button" class="' + cls.join(" ") + '" data-iso="' + iso + '">' + d + (counts[iso] ? "<br><small>" + counts[iso] + "</small>" : "") + "</button>";
+      }
+      const dayList = DataAPI.listOrders().filter((o) => orderDates(o).indexOf(calSelected) >= 0);
+      document.getElementById("view-calendar").innerHTML =
+        '<div class="cal-nav"><button type="button" class="icon-btn" id="calPrev">‹</button><strong>' + months[m] + " " + y + '</strong><button type="button" class="icon-btn" id="calNext">›</button></div>' +
+        '<div class="cal-grid">' + cells + "</div>" +
+        '<div class="group-h">' + formatDateMy(calSelected) + (isClosedDay(calSelected) ? " · " + t("closedDay") : "") + "</div>" +
+        (dayList.length ? dayList.map((o) => orderCard(o, "")).join("") : '<p class="hint" style="padding:0 16px">' + t("noOrdersOnDate") + "</p>");
+    }
+
+    function manualMenuItems() {
+      const live = DataAPI.live && DataAPI.live();
+      return (S().menu || []).filter((m) => (m.active !== false || manualLines.some((l) => String(l.id) === String(m.id))) && (!live || m.code));
+    }
+    let manualLines = [];
+    function manualItemsHtml() {
+      const list = manualMenuItems();
+      if (!list.length) return '<p class="hint">' + escapeHtml(t("manualNoItems")) + "</p>";
+      const byCat = {};
+      list.forEach((m) => { const k = String(m.category == null ? "" : m.category); (byCat[k] = byCat[k] || []).push(m); });
+      let html = '<div class="mi-list" id="miList">';
+      menuCategoryOrder(list).forEach((cat) => {
+        const items = byCat[cat] || [];
+        if (!items.length) return;
+        html += categoryHeadingHtml(cat);
+        items.forEach((m) => {
+          const hasOpts = itemHasSheet(m);
+          const dispName = (typeof itemDisplayName === "function") ? itemDisplayName(m) : m.name;
+          const lines = manualLines.filter((l) => String(l.id) === String(m.id));
+          const totalQty = lines.reduce((s, l) => s + l.qty, 0);
+          html += '<div class="mi-row" data-mi-id="' + m.id + '">';
+          html += '<div class="mi-name">' + escapeHtml(dispName) + '<small>' + money(m.price) + "</small></div>";
+          html += '<div class="mi-actions">';
+          if (hasOpts) {
+            html += '<button type="button" class="mi-add" data-mi-add="' + m.id + '" aria-label="+">+</button>';
+            if (totalQty > 0) html += '<span class="mi-badge">' + totalQty + "</span>";
+          } else {
+            const simple = lines[0] || { qty: 0 };
+            html += '<div class="mi-step">';
+            html += '<button type="button" class="mi-btn" data-mi-dec="' + m.id + '" aria-label="-">−</button>';
+            html += '<span class="mi-qty">' + simple.qty + "</span>";
+            html += '<button type="button" class="mi-btn" data-mi-inc="' + m.id + '" aria-label="+">+</button>';
+            html += "</div>";
+          }
+          html += "</div></div>";
+          lines.forEach((l, i) => {
+            if (!hasOpts) return;
+            const parts = [l.opts.nb, l.opts.cook, l.opts.sayur, addonText(l.opts, m)].filter(Boolean);
+            const label = l.qty + " × " + (parts.join(" · ") || dispName) + " · " + money(lineUnitPrice(m, l.opts) * l.qty) + (l.note ? " · " + l.note : "");
+            html += '<div class="mi-sub" data-mi-sub="' + m.id + "-" + i + '">';
+            html += '<div class="mi-sub-text">' + escapeHtml(label) + "</div>";
+            html += '<div class="mi-step">';
+            html += '<button type="button" class="mi-btn" data-mi-subdec="' + m.id + "-" + i + '" aria-label="-">−</button>';
+            html += '<span class="mi-qty">' + l.qty + "</span>";
+            html += '<button type="button" class="mi-btn" data-mi-subinc="' + m.id + "-" + i + '" aria-label="+">+</button>';
+            html += "</div></div>";
+          });
+        });
+      });
+      html += "</div>";
+      return html;
+    }
+    function manualPickedItems() {
+      return manualLines.map((l) => ({
+        id: l.id, code: l.code, name: l.name, qty: l.qty, price: l.price, opts: l.opts || {}, note: (typeof newOrderLineNote === "function") ? newOrderLineNote(l) : (l.note || "")
+      }));
+    }
+    function manualSubtotal() {
+      return manualLines.reduce((s, l) => s + (Number(l.price) || 0) * (Number(l.qty) || 0), 0);
+    }
+    function manualCount() {
+      return manualLines.reduce((s, l) => s + (Number(l.qty) || 0), 0);
+    }
+    function stickyTotalText() {
+      const n = manualCount();
+      return n + " " + tn(n, "itemsOne", "itemsMany") + " · " + money(manualSubtotal());
+    }
+    function showAddErr(msg) {
+      const el = document.getElementById("addErr");
+      if (el) { el.textContent = msg; el.classList.add("show"); }
+      else showAppToast(msg, 3500);
+    }
+
+    function renderAdd() {
+      document.getElementById("view-add").innerHTML =
+        '<div class="list-head"><h2>' + t("newOrder") + "</h2></div>" +
+        '<form class="card" id="manualForm">' +
+        "<label>" + t("name") + '</label><input class="field" id="mName" required />' +
+        "<label>" + t("phone") + '</label><input class="field" id="mPhone" type="tel" placeholder="012-3456789" required />' +
+        (isDeliveryOnly()
+          ? "<input type='hidden' id='mType' value='delivery' />"
+          : "<label>" + t("orderType") + "</label><select class='field' id='mType'><option value='pickup'>" + t("pickupFull") + "</option><option value='delivery' selected>" + t("deliveryFull") + "</option></select>") +
+        '<div class="k addr-head-sm">' + t("address") + "</div>" + AddrForm.html("m", {}) +
+        "<label>" + t("dateLabel") + '</label><input class="field" id="mDate" type="date" />' +
+        "<label>" + t("slot") + "</label><select class='field' id='mSlot'>" + ((typeof bookableSlots === "function") ? bookableSlots() : S().slots).map((sl) => '<option value="' + sl.id + '">' + escapeHtml(slotLabel(sl)) + "</option>").join("") + "</select>" +
+        "<label for='mFee'>" + t("feeRm") + "</label><input class='field' id='mFee' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0' />" +
+        '<p class="hint" style="margin:4px 0 0">' + escapeHtml(t("manualFeeHint")) + "</p>" +
+        "<label>" + t("manualItems") + "</label>" + manualItemsHtml() +
+        "<label>" + t("manualNote") + "</label><textarea class='field' id='mNote' rows='2'></textarea>" +
+        '<p class="err" id="addErr"></p>' +
+        "</form>" +
+        '<div class="mi-sticky" id="miSticky">' +
+        '<div class="mi-sticky-info"><span class="mi-sticky-label">' + t("foodSubtotal") + '</span><span class="mi-sticky-total" id="miStickyTotal">' + stickyTotalText() + '</span></div>' +
+        '<button type="submit" form="manualForm" class="btn-primary">' + t("save") + "</button></div>";
+      AddrForm.bind("m");
+    }
+
+    let savingOrder = false;
+    function setAddBusy(on) {
+      savingOrder = on;
+      document.querySelectorAll('#manualForm button[type="submit"], [form="manualForm"]').forEach((b) => { b.disabled = on; b.classList.toggle("is-disabled", on); b.setAttribute("aria-busy", on ? "true" : "false"); });
+    }
+    async function saveNewOrder(partial) {
+      if (savingOrder) return;           /* ignore double taps while a save is in flight */
+      setAddBusy(true);
+      try { await saveNewOrderInner(partial); } finally { setAddBusy(false); }
+    }
+    async function saveNewOrderInner(partial) {
+      const ownerFee = (partial && partial._ownerFee != null) ? Number(partial._ownerFee) : null;
+      partial = Object.assign({}, partial); delete partial._ownerFee;
+      const live = DataAPI.live && DataAPI.live();
+      const items = (partial.items || []);
+      if (!items.length) { showAddErr(t("manualNeedItem")); return; }
+      const bad = items.find((it) => live && !slcMenuCode(it));
+      if (bad) { showAddErr(t("errInvalidItem") + " (" + (bad.name || "?") + ")"); return; }
+      const order = Object.assign({
+        id: newOrderId(), mode: "set", items: [], status: "awaiting_payment",
+        statusHistory: [{ status: "awaiting_payment", at: new Date().toISOString() }],
+        createdAt: new Date().toISOString(), paid: false, payments: [], deliveryFee: 0
+      }, partial);
+      if (order.type === "delivery" && (order.deliveryFee == null || order.deliveryFee === "")) {
+        order.deliveryFee = Number(S().defaultDeliveryFee || 0);
+      }
+      /* Owner-entered orders have no map pin: fall back to the cafe location; no real distance -> null. */
+      if ((order.type === "delivery" || isDeliveryOnly()) && (order.lat == null || order.lng == null)) {
+        const la = Number(S().cafeLat), ln = Number(S().cafeLng);
+        if (isFinite(la) && isFinite(ln) && (la || ln)) { order.lat = la; order.lng = ln; order.distanceKm = null; order.distanceSource = ""; }
+      }
+      order.receiptNo = receiptNoFor(todayISO(), DataAPI.listOrders());
+      let saved;
+      try {
+        saved = await (DataAPI.submitCustomerOrder ? DataAPI.submitCustomerOrder(order) : DataAPI.upsertOrder(order));
+      } catch (ex) {
+        if (slcIsAuthError(ex)) { ownerActionError(ex); return; }
+        showAddErr(slcErrText(ex));
+        return;
+      }
+      /* Server prices delivery from distance; apply the owner's own fee if they entered one. */
+      if (live && saved && saved.mcoreOrderId && ownerFee != null && Number(saved.deliveryFee) !== ownerFee) {
+        try { saved = await DataAPI.setStatus(saved, saved.status, ownerFee) || saved; } catch (fe) { ownerActionError(fe); }
+      }
+      showAppToast(t("saved"));
+      manualLines = [];
+      renderAdd();
+      showView("orders"); openDetail((saved && saved.id) || order.id);
+    }
+
+    /* B6: edit items while awaiting_quote — reuses the Tempahan Baru picker + option sheet. */
+    let editOrderId = null;
+    let savingItems = false;
+    function renderEditItems(id) {
+      editOrderId = id || editOrderId;
+      const order = editOrderId ? DataAPI.getOrder(editOrderId) : null;
+      const shown = order ? ((typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status) : "";
+      if (!order || shown !== "awaiting_quote" || order.mode === "package") {
+        if (order) showAppToast(t("errItemsLocked"), 3500);
+        showView("orders");
+        return;
+      }
+      manualLines = (order.items || []).map((l) => {
+        const m = menuById(l.id);
+        return { id: m ? m.id : l.id, code: l.code || (m && m.code) || "", name: (m && m.name) || l.name, price: (m && m.price != null) ? lineUnitPrice(m, l.opts) : l.price, qty: Number(l.qty) || 1, opts: l.opts || {}, note: l.note || "" };
+      });
+      document.getElementById("view-edititems").innerHTML =
+        '<div class="list-head"><h2>' + t("editItemsTitle") + '</h2><button type="button" class="btn-ghost" id="editItemsBack" style="white-space:nowrap">' + t("cancel") + "</button></div>" +
+        '<p class="hint" style="margin:0 0 8px">' + escapeHtml(t("editItemsFor", { name: order.name || "" }) + (order.receiptNo ? " · #" + order.receiptNo : "")) + "</p>" +
+        '<div class="card">' + manualItemsHtml() + '<p class="hint" style="margin:8px 0 0">' + escapeHtml(t("itemsLockHint")) + '</p><p class="err" id="editItemsErr"></p></div>' +
+        '<div class="mi-sticky" id="miSticky">' +
+        '<div class="mi-sticky-info"><span class="mi-sticky-label">' + t("foodSubtotal") + '</span><span class="mi-sticky-total" id="miStickyTotal">' + stickyTotalText() + "</span></div>" +
+        '<button type="button" class="btn-primary" id="saveItems" style="white-space:nowrap">' + t("saveItems") + "</button></div>";
+    }
+    function showEditItemsErr(msg) {
+      const el = document.getElementById("editItemsErr");
+      if (el) { el.textContent = msg; el.classList.add("show"); } else showAppToast(msg, 3500);
+    }
+    async function saveEditedItems() {
+      if (savingItems) return;
+      const order = editOrderId ? DataAPI.getOrder(editOrderId) : null;
+      if (!order) { showView("orders"); return; }
+      const items = manualPickedItems();
+      if (!items.length) { showEditItemsErr(t("manualNeedItem")); return; }
+      const live = DataAPI.live && DataAPI.live();
+      const bad = items.find((it) => live && !slcMenuCode(it));
+      if (bad) { showEditItemsErr(t("errInvalidItem") + " (" + (bad.name || "?") + ")"); return; }
+      const btn = document.getElementById("saveItems");
+      savingItems = true; if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+      let fresh;
+      try { fresh = await DataAPI.updateItems(order, items); }
+      catch (ex) {
+        if (slcIsAuthError(ex)) ownerActionError(ex); else showEditItemsErr(slcErrText(ex));
+        return;
+      } finally {
+        savingItems = false; if (btn) { btn.disabled = false; btn.setAttribute("aria-busy", "false"); }
+      }
+      showAppToast(t("itemsUpdated"));
+      manualLines = [];
+      showView("orders");
+      openDetail((fresh && fresh.id) || order.id);
+    }
+    document.getElementById("app").addEventListener("click", (e) => {
+      if (e.target.id === "saveItems" || e.target.closest("#saveItems")) { saveEditedItems(); return; }
+      if (e.target.id === "editItemsBack" || e.target.closest("#editItemsBack")) {
+        const id = editOrderId; manualLines = []; showView("orders"); if (id) openDetail(id);
+      }
+    });
+
+    function nextStatus(order) {
+      const flow = statusFlowFor(order);
+      const cur = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+      const i = flow.indexOf(cur);
+      return i >= 0 && i < flow.length - 1 ? flow[i + 1] : null;
+    }
+    async function setStatus(order, status, deliveryFee) {
+      const already = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+      if (deliveryFee == null && already === status) return order;
+      if ((status === "on_the_way" || status === "done") && order.paid !== true) {
+        alert(t("needPaidBeforeShip"));
+        return order;
+      }
+      if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
+        if (status === "payment_confirmed") {
+          await DataAPI.confirmPayment(order, null, "duitnow");
+        }
+        else await DataAPI.setStatus(order, status, deliveryFee);
+        return DataAPI.getOrder(order.id);
+      }
+      order.status = status;
+      order.statusHistory = order.statusHistory || [];
+      order.statusHistory.push({ status: status, at: new Date().toISOString() });
+      if (status === "payment_confirmed") {
+        order.paid = true;
+        if (!order.payments || !order.payments.length) {
+          order.payments = [{ amount: orderTotal(order), method: "duitnow", at: new Date().toISOString() }];
+        }
+      }
+      if (deliveryFee != null) order.deliveryFee = deliveryFee;
+      DataAPI.upsertOrder(order);
+      return order;
+    }
+
+    function quoteSentAgoText(order) {
+      const at = (typeof quoteSentAt === "function") ? quoteSentAt(order) : "";
+      const ms = at ? (Date.now() - new Date(at).getTime()) : NaN;
+      if (!isFinite(ms) || ms < 0) return "";
+      const mins = Math.floor(ms / 60000);
+      if (mins < 60) return t("quoteSentMinsAgo", { n: Math.max(1, mins) });
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 48) return t("quoteSentHoursAgo", { n: hrs });
+      return t("quoteSentDaysAgo", { n: Math.floor(hrs / 24) });
+    }
+
+    function openDetail(id) {
+      openOrderId = id;
+      const order = DataAPI.getOrder(id);
+      if (!order) return;
+      document.getElementById("detailTitle").textContent = order.name || t("orderNoun");
+      const st = statusMeta(order.status);
+      const flow = statusFlowFor(order);
+      const slot = slotById(order.slot);
+      const iso = primaryDate(order);
+      let itemsHtml = "";
+      if (order.mode === "package") {
+        itemsHtml = (order.days || []).map((d) => '<div class="item-row"><div class="left">' + escapeHtml(packageDayLabel(d)) + '<div class="sub">' + money(S().packagePrice) + '</div></div><div>' + money(S().packagePrice) + "</div></div>").join("");
+      } else {
+        itemsHtml = sortedOrderLines(order.items).map((l) => '<div class="item-row"><div class="left">' + l.qty + "× " + escapeHtml((typeof itemDisplayName === "function") ? itemDisplayName(l) : (l.name || "")) + ((typeof itemSubHtml === "function") ? itemSubHtml(l) : ('<div class="sub">' + escapeHtml(optsText(l.opts, menuById(l.id))) + "</div>")) + "</div><div>" + money(lineTotal(l)) + "</div></div>").join("");
+      }
+      const lala = lalamoveTotal(order);
+      if (isDeliveryOnly() || order.type === "delivery") {
+        /* Distance line only when a real distance exists (null/0 -> no "0.0 km · source" line). */
+        const kmNum = Number(order.distanceKm);
+        const sub = (kmNum > 0) ? [formatDistanceKm(kmNum), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ") : "";
+        itemsHtml += '<div class="item-row"><div class="left">' + escapeHtml(deliveryChargeLabel(order)) + (sub ? '<div class="sub">' + escapeHtml(sub) + "</div>" : "") + "</div><div>" + (lala ? money(lala) : "—") + "</div></div>";
+      }
+      const baki = orderBalance(order);
+      const shown = (typeof canonicalStatus === "function") ? canonicalStatus(order.status) : order.status;
+      const isQuote = shown === "awaiting_quote";
+      const isCancel = shown === "cancelled";
+      /* B7: "Sebut harga dihantar X jam lalu" from the awaiting_payment event after the quote. */
+      const quoteAgo = (shown === "awaiting_payment") ? quoteSentAgoText(order) : "";
+      /* Fixed-fee quick location (e.g. HSAH): prefill the quote fee; owner can still change it. */
+      const fixedFee = (isQuote && typeof orderQuickLocFixedFee === "function") ? orderQuickLocFixedFee(order) : null;
+      const fixedLoc = (fixedFee != null && typeof quickLocById === "function") ? quickLocById(order.quickLocId) : null;
+      const lastFee = isQuote ? lastAreaFee(order, DataAPI.listOrders()) : null;
+      const fixedLocName = fixedLoc ? ((typeof getLang === "function" && getLang() === "en") ? (fixedLoc.nameEn || fixedLoc.name) : (fixedLoc.name || fixedLoc.nameEn)) : "";
+      const isDel = isDeliveryOnly() || order.type === "delivery";
+      /* awaiting_quote leaves only via "Hantar Sebut Harga"; cancelled is terminal. */
+      const stages = (shown === "cancelled" || shown === "awaiting_quote") ? "" : flow.filter((id) => id !== "awaiting_quote").map((id) => '<button type="button" data-stage="' + id + '" class="' + (shown === id ? "on" : "") + '">' + statusMeta(id).label + "</button>").join("");
+      const phone = order.phone || "";
+      const pays = (order.payments || []).map((p) => '<div class="pay-row"><span>' + icon("camera", 16) + " " + payMethodLabel(p) + " · " + (p.at || p.payment_date ? formatDateTimeMy(p.at || p.payment_date) : "") + "</span><span>−" + money(p.amount) + "</span></div>").join("");
+      document.getElementById("detailBody").innerHTML =
+        '<div class="pills">' + statusPills(order) + (order.receiptNo ? ' <span class="spill">#' + escapeHtml(order.receiptNo) + "</span>" : "") + "</div>" +
+        '<div class="meta-grid">' +
+        '<div><div class="k">' + t("date") + '</div><div class="v">' + (iso ? formatDateMy(iso) : "—") + "</div></div>" +
+        '<div><div class="k">' + t("slot") + '</div><div class="v">' + (slot ? slotLabel(slot) : "—") + "</div></div>" +
+        '<div><div class="k">' + t("phone") + '</div><div class="v"><a href="tel:' + escapeHtml(phone) + '">' + escapeHtml(phone) + "</a></div></div>" +
+        '<div><div class="k">' + t("howSent") + '</div><div class="v">' + orderTypeLabel(isDeliveryOnly() || order.type === "delivery" ? "delivery" : order.type) + "</div></div>" +
+        (order.address || order.room ? '<div style="grid-column:1/-1"><div class="k">' + t("address") + '</div><div class="v">' + (function () {
+          const split = (typeof parseRoomFromAddress === "function") ? parseRoomFromAddress(order.address || "") : { address: order.address || "", room: "" };
+          const room = (typeof orderRoomValue === "function") ? orderRoomValue(order) : (order.room || split.room || "");
+          let html = escapeHtml(orderAddressText(order) || split.address || order.address || "");
+          if (room) html += '<div class="addr-room-line">' + escapeHtml((typeof formatRoomLabel === "function") ? formatRoomLabel(room) : ("Bilik: " + room)) + "</div>";
+          if (orderLocationNote(order)) html += "<div class='hint'>" + escapeHtml(t("addrNota") + ": " + orderLocationNote(order)) + "</div>";
+          if (order.lat != null && order.lng != null) html += "<div class='hint'>" + Number(order.lat).toFixed(5) + ", " + Number(order.lng).toFixed(5) + "</div>";
+          return html;
+        })() + "</div></div>" : "") +
+        "</div>" + itemsHtml +
+        '<div class="total-row"><span>' + t(isQuote ? "foodTotalLabel" : "total") + '</span><span>' + money(orderTotal(order)) + "</span></div>" +
+        ((isQuote && order.mode !== "package")
+          ? '<button type="button" class="btn btn-ghost" id="editItems" style="width:100%;margin:8px 0 0;white-space:nowrap">' + icon("pen", 16) + " " + t("editItemsBtn") + "</button>" +
+            '<p class="hint items-lock-hint" style="margin:4px 0 0">' + escapeHtml(t("itemsLockHint")) + "</p>"
+          : "") +
+        (isQuote
+          ? '<div class="quote-box"><div class="k">' + t("quoteBoxTitle") + "</div>" +
+            "<label for='feeEdit'>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' inputmode='decimal' min='0' step='0.01' placeholder='0.00' value='" + (fixedFee != null ? fixedFee : "") + "' />" +
+            (fixedFee != null ? "<p class='hint fixed-fee-hint'>" + escapeHtml(t("fixedFeeHint", { name: fixedLocName }).trim()) + "</p>" : "") +
+            '<div class="chips quick-fees" role="group" aria-label="' + escapeHtml(t("quickFeesLabel")) + '">' +
+              quickFees().map((f) => '<button type="button" class="chip" data-quick-fee="' + feeNum(f) + '">' + escapeHtml(money(f).replace(".00", "")) + "</button>").join("") +
+              '<button type="button" class="chip" data-quick-fee="other">' + escapeHtml(t("quickFeeOther")) + "</button></div>" +
+            (lastFee != null ? '<button type="button" class="last-fee-hint" data-quick-fee="' + feeNum(lastFee) + '">' + escapeHtml(t("lastAreaFee", { fee: money(lastFee) })) + "</button>" : "") +
+            "<p class='hint'>" + escapeHtml(t("quoteFeeHint")) + "</p><p class='err' id='quoteErr'></p>" +
+            "<button type='button' class='btn-primary' id='sendQuote' style='width:100%;white-space:nowrap'>" + icon("wa", 16) + " " + t("sendQuote") + "</button></div>"
+          : ((isDel && !isCancel) ? "<label>" + t("feeRm") + "</label><input class='field' id='feeEdit' type='number' min='0' step='0.01' value='" + (order.deliveryFee != null ? order.deliveryFee : "") + "' />" + (Number(order.distanceKm) > 0 ? "<p class='hint'>" + escapeHtml([formatDistanceKm(order.distanceKm), deliveryDistanceSourceLabel(order.distanceSource)].filter(Boolean).join(" · ")) + "</p>" : "") + "<button type='button' class='btn-ghost' id='saveFee' style='width:100%;margin:8px 0'>" + t("saveFee") + "</button>" : "")) +
+        pays +
+        ((isQuote || isCancel) ? "" : '<div class="baki-row' + (baki <= 0 ? " zero" : "") + '"><span>' + t("balanceDue") + "</span><span>" + money(baki) + "</span></div>") +
+        '<div id="proofSection"><div class="k" style="font-weight:800;margin:12px 0 6px">' + t("proofTitle") + "</div>" +
+        ((order.proofs || []).length
+          ? '<div class="proof-list">' + (order.proofs || []).map((p) => proofItemHtml(p, { canRemove: true })).join("") + "</div>"
+          : '<p class="hint">' + t("proofNoneOwner") + "</p>") +
+        (hasPendingProof(order)
+          ? '<button type="button" class="btn-primary" id="confirmProof" style="width:100%;margin-top:8px">' + t("proofConfirm") + "</button>" +
+            '<button type="button" class="btn-danger" id="rejectProof" style="width:100%;margin-top:8px">' + t("proofReject") + "</button>"
+          : "") +
+        "</div>" +
+        riderCardHtml(order, shown) +
+        ((paidStatus(order) && !isCancel) ? '<a class="btn-wa" id="waReceipt" href="' + buildWhatsAppUrl(phone, waReceiptText(order)) + '" target="_blank" rel="noopener">' + icon("receipt", 16) + " " + t("sendReceipt") + "</a>" : "") +
+        (stages ? "<div class='k' style='font-weight:800;margin-bottom:6px'>" + t("stage") + "</div><div class='stage-row'>" + stages + "</div>" : "") +
+        ((baki > 0 && !isQuote) ? '<button type="button" class="btn-primary" id="acceptPay" style="width:100%">' + icon("camera", 16) + " " + t("acceptPay") + "</button>" : "") +
+        ((shown === "awaiting_payment") ? '<a class="btn-wa" id="waRemind" style="white-space:nowrap" href="' + buildWhatsAppUrl(phone, waPayReminderText(order)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("remindPay") + "</a>" + (quoteAgo ? '<p class="hint remind-hint" style="margin:4px 0 0">' + escapeHtml(quoteAgo) + "</p>" : "") : "") +
+        ((shown === "on_the_way") ? '<a class="btn-wa" id="waRider" style="white-space:nowrap" href="' + buildWhatsAppUrl(phone, customerWaTemplates(order, "rider")) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + t("notifyRider") + "</a>" : "") +
+        '<div class="order-print-row"><button type="button" class="btn-dark" id="openReceipt">' + t("generateReceipt") + "</button>" +
+        '<button type="button" class="btn-dark" id="openDo">' + t("printDo") + "</button></div>" +
+        (isCancel ? "" : '<button type="button" class="btn btn-ghost" id="cancelOrder" style="width:100%;margin-top:8px;white-space:nowrap">' + t("cancelOrderBtn") + "</button>") +
+        '<button type="button" class="btn btn-danger" id="delOrder" style="width:100%;margin-top:8px">' + t("delete") + "</button>";
+      openUiSheet("detailSheet");
+      hydrateProofThumbs(document.getElementById("detailBody"));
+      hydrateRiderPod(document.getElementById("detailBody"));
+    }
+
+    /* ---------- Link Rider (v98) ---------- */
+    const RIDER_SINCE = "2026-12-08";
+    const riderFresh = {};   /* orderId -> { token, linkId, expiresAt } just created on this device */
+    function riderTokKey(o) { return "slc-rider-tok:" + (o.mcoreOrderId || o.id); }
+    function riderStoredTok(o) {
+      try {
+        const raw = localStorage.getItem(riderTokKey(o));
+        const v = raw ? JSON.parse(raw) : null;
+        if (!v || !o.rider || String(v.linkId) !== String(o.rider.linkId)) return null;
+        if (v.expiresAt && new Date(v.expiresAt).getTime() < Date.now()) return null;
+        return v;
+      } catch (e) { return null; }
+    }
+    function riderUrl(tok) { return (CONFIG.publicBaseUrl || "").replace(/\/$/, "") + "/rider.html#t=" + tok; }
+    function riderWaText(o, v) {
+      const slot = slotById(o.slot);
+      const iso = primaryDate(o);
+      const when = [iso ? formatDateMy(iso) : "", slot ? slot.label : ""].filter(Boolean).join(", ");
+      /* WhatsApp text is always BM. */
+      return I18N.ms.riderWaMsg.replace(/\{(\w+)\}/g, (_, k) => ({ receipt: o.receiptNo || "", when: when, cafe: CONFIG.cafeName || "Selera Lemuni Cafe", url: riderUrl(v.token), exp: v.expiresAt ? riderExpiryLabel(v.expiresAt, "ms") : "" })[k] || "");
+    }
+    function riderEligible(o, shown) {
+      const isDel = isDeliveryOnly() || o.type === "delivery";
+      return isDel && o.paid === true && shown !== "cancelled" && shown !== "done" && shown !== "awaiting_quote";
+    }
+    function riderNoPod(o) {
+      const shown = (typeof canonicalStatus === "function") ? canonicalStatus(o.status) : o.status;
+      const isDel = isDeliveryOnly() || o.type === "delivery";
+      return isDel && shown === "done" && !(o.rider && o.rider.podSaved) && primaryDate(o) >= RIDER_SINCE;
+    }
+    function riderBadgeHtml(o) {
+      const r = o.rider;
+      const shown = (typeof canonicalStatus === "function") ? canonicalStatus(o.status) : o.status;
+      let h = "";
+      if (r && r.podSaved) h += '<span class="spill ok">' + escapeHtml(t("riderPodOk")) + "</span>";
+      else if (r && r.startedAt && shown !== "on_the_way" && shown !== "done") h += '<span class="spill info">' + escapeHtml(t("riderOtw")) + "</span>";
+      else if (r && !r.startedAt && shown !== "done" && shown !== "cancelled") h += '<span class="spill info">' + escapeHtml(t("riderSent")) + "</span>";
+      if ((o.riderIssues || []).length && shown !== "done" && shown !== "cancelled") h += '<span class="spill warn">' + escapeHtml(t("riderIssueBadge")) + "</span>";
+      return h;
+    }
+    function riderReasonText(note) {
+      const m = /^(address|no_answer|other):\s?(.*)$/.exec(String(note || ""));
+      if (!m) return String(note || "");
+      const lab = { address: t("rdReasonAddress"), no_answer: t("rdReasonNoAnswer"), other: t("rdReasonOther") }[m[1]];
+      return lab + (m[2] ? " · " + m[2] : "");
+    }
+    function riderCardHtml(o, shown) {
+      const isDel = isDeliveryOnly() || o.type === "delivery";
+      if (!isDel || shown === "awaiting_quote") return "";
+      const r = o.rider;
+      const elig = riderEligible(o, shown);
+      if (!r && !elig) {
+        if (shown === "done" && riderNoPod(o)) return '<div class="rider-card"><div class="k">' + escapeHtml(t("riderSection")) + '</div><div class="rider-line">' + escapeHtml(t("riderNoPod")) + "</div></div>";
+        return (shown !== "cancelled" && shown !== "done" && o.paid !== true) ? '<p class="hint">' + escapeHtml(t("riderNeedPaid")) + "</p>" : "";
+      }
+      let h = '<div class="rider-card" id="riderCard"><div class="k">' + escapeHtml(t("riderSection")) + "</div>";
+      if (r) {
+        if (shown === "done" || r.doneAt) h += '<div class="rider-line">' + icon("check", 14) + " " + escapeHtml(t("riderStateDone", { time: formatDateTimeMy(r.doneAt || r.podAt || "") })) + "</div>";
+        else if (r.startedAt) h += '<div class="rider-line">' + icon("truck", 14) + " " + escapeHtml(t("riderStateOtw", { time: formatDateTimeMy(r.startedAt) })) + "</div>";
+        else h += '<div class="rider-line">' + icon("clock", 14) + " " + escapeHtml(t("riderStateSent", { time: riderExpiryLabel(r.expiresAt) })) + "</div>";
+        if (r.podSaved) {
+          if (r.podPath) h += '<img class="rider-pod" alt="POD" data-rider-pod="' + escapeHtml(r.podPath) + '" />';
+          else if (r.podDeletedAt) h += '<div class="rider-line hint">' + escapeHtml(t("riderPodDeleted")) + "</div>";
+          if (r.podAt) h += '<div class="rider-line">' + escapeHtml(t("riderPodAt", { time: formatDateTimeMy(r.podAt) })) + "</div>";
+          if (r.podDistM != null) h += '<div class="rider-line">' + icon("pin", 14) + " " + escapeHtml(t("riderDist", { m: Math.round(r.podDistM) })) + (r.podAccM != null ? ' <span class="hint">(' + escapeHtml(t("riderAcc", { m: Math.round(r.podAccM) })) + ")</span>" : "") + "</div>";
+          else if (r.podLat == null) h += '<div class="rider-line hint">' + escapeHtml(t("riderNoGeo")) + "</div>";
+        } else if (shown === "done") h += '<div class="rider-line">' + escapeHtml(t("riderNoPod")) + "</div>";
+      }
+      const issues = o.riderIssues || [];
+      if (issues.length) {
+        h += '<div class="k" style="margin-top:10px">' + escapeHtml(t("riderIssues")) + "</div>" +
+          issues.map((x) => '<div class="rider-issue">' + escapeHtml(formatDateTimeMy(x.at)) + " · " + escapeHtml(riderReasonText(x.note)) + "</div>").join("");
+      }
+      if (elig) {
+        const fresh = riderFresh[o.mcoreOrderId || o.id] || riderStoredTok(o);
+        if (fresh) {
+          h += '<p class="hint">' + escapeHtml(t("riderReady")) + "</p>" +
+            '<a class="btn-wa" id="riderWa" style="white-space:nowrap" href="' + buildWhatsAppUrl("", riderWaText(o, fresh)) + '" target="_blank" rel="noopener">' + icon("wa", 16) + " " + escapeHtml(t(r && !riderFresh[o.mcoreOrderId || o.id] ? "riderResend" : "riderWaOpen")) + "</a>" +
+            '<div class="btn-row"><button type="button" class="btn-ghost" id="riderCopy">' + escapeHtml(t("riderCopyLink")) + "</button>" +
+            '<button type="button" class="btn-ghost" id="riderRegen">' + escapeHtml(t("riderRegen")) + "</button></div>";
+        } else if (r) {
+          h += '<div class="btn-row"><button type="button" class="btn-ghost" id="riderRegen">' + icon("truck", 16) + " " + escapeHtml(t("riderRegen")) + "</button></div>";
+        } else {
+          h += '<button type="button" class="btn-primary" id="riderSend" style="width:100%;margin-top:8px;white-space:nowrap">' + icon("truck", 16) + " " + escapeHtml(t("riderSend")) + "</button>";
+        }
+      }
+      return h + "</div>";
+    }
+    async function hydrateRiderPod(root) {
+      const el = root && root.querySelector("[data-rider-pod]");
+      if (!el) return;
+      const url = await DataAPI.signedPodUrl(el.getAttribute("data-rider-pod"));
+      if (url && document.body.contains(el)) { el.src = url; el.setAttribute("data-pod-url", url); }
+      else if (document.body.contains(el)) el.remove();
+    }
+    async function riderCreate(order) {
+      const btn = document.getElementById("riderSend") || document.getElementById("riderRegen");
+      if (btn) { btn.disabled = true; btn.textContent = t("riderMaking"); }
+      try {
+        const v = await DataAPI.createRiderLink(order);
+        riderFresh[order.mcoreOrderId || order.id] = v;
+        try { localStorage.setItem(riderTokKey(order), JSON.stringify(v)); } catch (e) {}
+        await DataAPI.refreshOrders();
+      } finally {
+        if (btn && document.body.contains(btn)) btn.disabled = false;
+      }
+      showView(view);
+      openDetail(order.id);
+    }
+
+    document.getElementById("app").addEventListener("click", (e) => {
+      const per = e.target.closest("[data-dash-period]");
+      if (per) {
+        const kind = per.getAttribute("data-dash-period");
+        const cur = loadDashFilters();
+        if (kind === "custom" && !cur.from) {
+          const r = dashPeriodRange("month");
+          saveDashFilters({ kind: "custom", from: r.from, to: r.to });
+        } else saveDashFilters({ kind: kind });
+        renderDash();
+        return;
+      }
+      if (e.target.id === "dashApplyRange" || e.target.closest("#dashApplyRange")) {
+        const fromEl = document.getElementById("dashFrom");
+        const toEl = document.getElementById("dashTo");
+        const from = (fromEl && fromEl.value) || "", to = (toEl && toEl.value) || "";
+        /* Same rule as Belanja / P&L: both dates, From <= To; on error the saved range stays. */
+        const bad = slcRangeError(from, to);
+        if (bad) { slcShowRangeErr("dashRangeErr", bad); return; }
+        saveDashFilters({ kind: "custom", from: from, to: to });
+        renderDash();
+        return;
+      }
+      if (e.target.closest("[data-open-paysheet]")) { renderPaySheet(); return; }
+      if (e.target.closest("[data-open-pnl]")) {
+        if (typeof expSyncPeriodFromDash === "function") expSyncPeriodFromDash(currentDashRange());
+        closeUiSheets();
+        showView("pnl");
+        return;
+      }
+      const srt = e.target.closest("[data-pay-sort]");
+      if (srt) { saveDashFilters({ sort: srt.getAttribute("data-pay-sort") }); renderPaySheet(); return; }
+      const payRow = e.target.closest("[data-open-pay-order]");
+      if (payRow) {
+        closeUiSheets();
+        openDetail(payRow.getAttribute("data-open-pay-order"));
+        return;
+      }
+      const of = e.target.closest("[data-orders-filter]");
+      if (of) { ordersFilter = of.getAttribute("data-orders-filter") === "nopod" ? "nopod" : "all"; renderOrders(); return; }
+      const go = e.target.closest("[data-go]");
+      if (go) { showView(go.getAttribute("data-go")); return; }
+      const open = e.target.closest("[data-open]");
+      if (open) { openDetail(open.getAttribute("data-open")); return; }
+      if (e.target.id === "calPrev") { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); return; }
+      if (e.target.id === "calNext") { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); return; }
+      const iso = e.target.closest("[data-iso]");
+      if (iso) { calSelected = iso.getAttribute("data-iso"); renderCalendar(); return; }
+    });
+
+
+    /* Manual item picker interactions */
+    function refreshManualPicker() {
+      const listEl = document.getElementById("miList");
+      if (listEl) listEl.outerHTML = manualItemsHtml();
+      const totEl = document.getElementById("miStickyTotal");
+      if (totEl) totEl.textContent = stickyTotalText();
+    }
+    function addManualLine(item, opts, note) {
+      if (typeof itemNoNote === "function" && itemNoNote(item)) note = "";
+      const key = JSON.stringify(opts || {}) + "|" + (note || "");
+      const ex = manualLines.find((l) => String(l.id) === String(item.id) && JSON.stringify(l.opts || {}) + "|" + (l.note || "") === key);
+      if (ex) ex.qty += 1;
+      else manualLines.push({ id: item.id, code: item.code || "", name: item.name, price: lineUnitPrice(item, opts), qty: 1, opts: opts || {}, note: note || "" });
+      refreshManualPicker();
+    }
+    function changeManualQty(id, delta, subIdx) {
+      const item = (S().menu || []).find((m) => String(m.id) === String(id));
+      if (!item) return;
+      const hasOpts = itemHasSheet(item);
+      if (!hasOpts) {
+        let line = manualLines.find((l) => String(l.id) === String(id) && !Object.keys(l.opts || {}).length);
+        if (!line && delta > 0) { addManualLine(item, {}, ""); return; }
+        if (line) { line.qty += delta; if (line.qty <= 0) manualLines = manualLines.filter((l) => l !== line); }
+      } else if (subIdx != null) {
+        const lines = manualLines.filter((l) => String(l.id) === String(id));
+        const line = lines[subIdx];
+        if (line) { line.qty += delta; if (line.qty <= 0) manualLines = manualLines.filter((l) => l !== line); }
+      }
+      refreshManualPicker();
+    }
+    document.getElementById("app").addEventListener("click", (e) => {
+      const addBtn = e.target.closest("[data-mi-add]");
+      if (addBtn) {
+        const id = addBtn.getAttribute("data-mi-add");
+        const item = (S().menu || []).find((m) => String(m.id) === String(id));
+        if (item && typeof openOptionsSheet === "function") {
+          openOptionsSheet(item, (opts, note) => addManualLine(item, opts, note));
+        }
+        return;
+      }
+      const inc = e.target.closest("[data-mi-inc]");
+      if (inc) { changeManualQty(inc.getAttribute("data-mi-inc"), 1); return; }
+      const dec = e.target.closest("[data-mi-dec]");
+      if (dec) { changeManualQty(dec.getAttribute("data-mi-dec"), -1); return; }
+      const subinc = e.target.closest("[data-mi-subinc]");
+      if (subinc) {
+        const parts = subinc.getAttribute("data-mi-subinc").split("-");
+        changeManualQty(parts[0], 1, parseInt(parts[1], 10));
+        return;
+      }
+      const subdec = e.target.closest("[data-mi-subdec]");
+      if (subdec) {
+        const parts = subdec.getAttribute("data-mi-subdec").split("-");
+        changeManualQty(parts[0], -1, parseInt(parts[1], 10));
+        return;
+      }
+    });
+    const closeOptBtn = document.getElementById("closeOpt");
+    if (closeOptBtn) { closeOptBtn.setAttribute("aria-label", t("close")); closeOptBtn.addEventListener("click", () => closeUiSheets()); }
+
+    document.getElementById("detailBody").addEventListener("click", (e) => { detailBodyClick(e).catch(ownerActionError); });
+    async function detailBodyClick(e) {
+      const order = DataAPI.getOrder(openOrderId); if (!order) return;
+      const viewP = e.target.closest("[data-view-proof]");
+      if (viewP) { openProofViewer(viewP.getAttribute("data-view-proof")); return; }
+      const dlP = e.target.closest("[data-dl-proof]");
+      if (dlP) { downloadProof(dlP.getAttribute("data-dl-proof")); return; }
+      const delP = e.target.closest("[data-del-proof]");
+      if (delP) {
+        const pid = delP.getAttribute("data-del-proof");
+        askConfirm(t("proofTitle"), (t("delete") + "?"), t("delete"), async () => {
+          await DataAPI.deleteProof(order.id, pid);
+          openDetail(order.id); showView(view);
+        });
+        return;
+      }
+      if (e.target.closest("#riderSend")) { await riderCreate(order); return; }
+      if (e.target.closest("#riderRegen")) {
+        askConfirm(t("riderRegen"), t("riderRegenConfirm"), t("riderRegen"), () => { riderCreate(order).catch(ownerActionError); });
+        return;
+      }
+      if (e.target.closest("#riderCopy")) {
+        const v = riderFresh[order.mcoreOrderId || order.id] || riderStoredTok(order);
+        if (v) {
+          const url = riderUrl(v.token);
+          const ok = () => showAppToast(t("rdCopied"), 1500);
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, () => {});
+        }
+        return;
+      }
+      const podImg = e.target.closest("[data-pod-url]");
+      if (podImg) { window.open(podImg.getAttribute("data-pod-url"), "_blank", "noopener"); return; }
+      if (e.target.id === "confirmProof" || e.target.closest("#confirmProof")) {
+        const amt = orderBalance(order);
+        const proofMethod = "duitnow";
+        await DataAPI.reviewProofs(order.id, "accept", "", proofMethod);
+        const fresh = DataAPI.getOrder(order.id) || order;
+        if (!DataAPI.live() && fresh) {
+          fresh.payments = fresh.payments || [];
+          if (amt > 0) fresh.payments.push({ amount: amt, method: proofMethod, at: new Date().toISOString(), payment_date: todayISO() });
+          fresh.paid = true;
+          if ((typeof canonicalStatus === "function" ? canonicalStatus(fresh.status) : fresh.status) === "awaiting_payment") await setStatus(fresh, "payment_confirmed");
+          else DataAPI.upsertOrder(fresh);
+        }
+        openDetail((fresh && fresh.id) || order.id); showView(view); return;
+      }
+      if (e.target.id === "rejectProof" || e.target.closest("#rejectProof")) {
+        document.getElementById("rejectTitle").textContent = t("proofRejectTitle");
+        document.getElementById("rejectHint").textContent = t("proofRejectHint");
+        document.getElementById("rejectReason").value = "";
+        document.getElementById("rejectModal").classList.add("open");
+        return;
+      }
+      const st = e.target.closest("[data-stage]");
+      if (st) { await setStatus(order, st.getAttribute("data-stage")); openDetail(order.id); showView(view); return; }
+      if (e.target.id === "sendQuote" || e.target.closest("#sendQuote")) {
+        const raw = String((document.getElementById("feeEdit") || {}).value || "").trim();
+        const errEl = document.getElementById("quoteErr");
+        if (raw === "" || !isFinite(Number(raw)) || Number(raw) < 0) {
+          if (errEl) { errEl.textContent = t("errFeeRequired"); errEl.classList.add("show"); }
+          const f = document.getElementById("feeEdit"); if (f) f.focus();
+          return;
+        }
+        const btn = document.getElementById("sendQuote");
+        if (btn.dataset.busy === "1") return;
+        btn.dataset.busy = "1"; btn.disabled = true;
+        const fee = Math.round(Number(raw) * 100) / 100;
+        /* Open the tab inside the tap so mobile browsers do not block it, then point it at WhatsApp once saved. */
+        let win = null;
+        try { win = window.open("about:blank", "_blank"); if (win) win.opener = null; } catch (er) { win = null; }
+        let fresh;
+        try {
+          fresh = await setStatus(order, "awaiting_payment", fee);
+        } catch (err) {
+          if (win) try { win.close(); } catch (er) {}
+          btn.dataset.busy = ""; btn.disabled = false;
+          throw err;
+        }
+        fresh = fresh || DataAPI.getOrder(order.id) || order;
+        const url = buildWhatsAppUrl(fresh.phone || order.phone, waQuoteText(fresh));
+        if (win) { try { win.location.href = url; } catch (er) { window.open(url, "_blank", "noopener"); } }
+        else window.open(url, "_blank", "noopener");
+        showAppToast(t("quoteSent"));
+        openDetail(fresh.id || order.id); showView(view); return;
+      }
+      if (e.target.id === "saveFee" || e.target.closest("#saveFee")) {
+        const fee = Number(document.getElementById("feeEdit").value || 0);
+        await setStatus(order, order.status, fee);
+        openDetail(order.id); showView(view); return;
+      }
+      if (e.target.id === "acceptPay" || e.target.closest("#acceptPay")) {
+        const method = "duitnow";
+        if (DataAPI.live && DataAPI.live() && order.mcoreOrderId) {
+          await DataAPI.confirmPayment(order, null, method);
+        } else {
+          const amt = orderBalance(order);
+          order.payments = order.payments || [];
+          order.payments.push({ amount: amt, method: method, at: new Date().toISOString(), payment_date: todayISO() });
+          order.paid = true;
+          if ((typeof canonicalStatus === "function" ? canonicalStatus(order.status) : order.status) === "awaiting_payment") await setStatus(order, "payment_confirmed");
+          else DataAPI.upsertOrder(order);
+        }
+        openDetail(order.id); showView(view); return;
+      }
+      if (e.target.id === "openReceipt" || e.target.closest("#openReceipt")) {
+        closeUiSheets();
+        showView("receipt", order.id);
+        return;
+      }
+      if (e.target.id === "openDo" || e.target.closest("#openDo")) {
+        closeUiSheets();
+        showView("do", order.id);
+        return;
+      }
+      const qf = e.target.closest("[data-quick-fee]");
+      if (qf) {
+        const f = document.getElementById("feeEdit");
+        if (!f) return;
+        const v = qf.getAttribute("data-quick-fee");
+        f.value = v === "other" ? "" : v;
+        document.querySelectorAll("#detailBody .quick-fees [data-quick-fee]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-quick-fee") === v));
+        const er = document.getElementById("quoteErr"); if (er) { er.textContent = ""; er.classList.remove("show"); }
+        try { f.focus(); } catch (er2) {}
+        return;
+      }
+      if (e.target.id === "cancelOrder" || e.target.closest("#cancelOrder")) { startCancel(order); return; }
+      if (e.target.id === "editItems" || e.target.closest("#editItems")) { closeUiSheets(); showView("edititems", order.id); return; }
+      if (e.target.id === "delOrder") {
+        const oid = order.id;
+        askConfirm(t("deleteOrderQ"), t("deleteOrderMsg", { name: order.name || order.id }), t("delete"), async () => {
+          // Immediately hide any card for this order in the DOM
+          document.querySelectorAll("[data-open]").forEach((el) => {
+            if (el.getAttribute("data-open") === oid) {
+              const card = el.closest(".order-card, .card, article, .item") || el.parentElement;
+              if (card) card.style.display = "none";
+            }
+          });
+          closeUiSheets();
+          document.querySelectorAll(".sheet, #detailSheet, #orderSheet").forEach((s) => s.classList.remove("open", "show"));
+          try { await DataAPI.deleteOrder(oid); }
+          catch (err) { ownerActionError(err); } /* order is un-hidden by DataAPI.deleteOrder */
+          // Force re-render current view
+          if (view === "calendar") renderCalendar();
+          else if (view === "orders") renderOrders();
+          else showView("orders");
+        });
+      }
+    }
+
+    document.getElementById("app").addEventListener("submit", (e) => {
+      if (e.target.id !== "manualForm") return;
+      e.preventDefault();
+      const name = val("mName"), phone = val("mPhone");
+      const typ = val("mType") || defaultOrderType();
+      if (!name || !phone) { showAddErr(t("errNamePhone")); return; }
+      const phoneNorm = normalizeMyPhone(phone);
+      if (!phoneNorm) { showAddErr(t("errPhoneMy")); return; }
+      const addr = (isDeliveryOnly() || typ === "delivery") ? AddrForm.read("m") : null;
+      if (addr && addr.error) { showAddErr(addr.error); return; }
+      if (!val("mDate")) { showAddErr(t("pickDateFirst")); return; }
+      const feeRaw = val("mFee");
+      saveNewOrder({
+        name: name, phone: phoneNorm, type: isDeliveryOnly() ? "delivery" : typ,
+        address: addr ? addr.address : "", room: addr ? addr.room : "", addressParts: addr ? addr.parts : null,
+        date: val("mDate"), slot: val("mSlot"), notes: val("mNote"),
+        deliveryFee: (isDeliveryOnly() || typ === "delivery") ? Number(feeRaw || 0) : 0,
+        _ownerFee: ((isDeliveryOnly() || typ === "delivery") && feeRaw !== "") ? Number(feeRaw) : null,
+        items: manualPickedItems(),
+        owner_manual: true
+      });
+    });
+    document.getElementById("app").addEventListener("click", (e) => {
+      const mi = e.target.closest("[data-mi]");
+      if (mi) {
+        const id = mi.getAttribute("data-mi-id");
+        const el = document.querySelector('[data-mi-qty="' + id.replace(/"/g, "") + '"]');
+        if (el) el.textContent = String(Math.max(0, Math.min(50, (parseInt(el.textContent, 10) || 0) + Number(mi.getAttribute("data-mi")))));
+        return;
+      }
+
+    });
+
+    function renderMenuPage() {
+      const menu = S().menu;
+      const byCat = {};
+      menu.forEach((m) => { const k = String(m.category == null ? "" : m.category); (byCat[k] = byCat[k] || []).push(m); });
+      let html = '<div class="list-head"><h2>' + t("menuPrices") + '</h2><button type="button" class="btn-primary" id="addMenuBtn">' + icon("plus", 16) + " " + t("addMenu") + "</button></div>" +
+        '<p class="hint" style="padding:0 16px 8px">' + t("menuHint") + "</p>";
+      menuCategoryOrder(menu).forEach((cat) => {
+        const rows = byCat[cat];
+        if (!rows || !rows.length) return;
+        html += categoryHeadingHtml(cat);
+        html += rows.map((m, ix) =>
+          '<div class="mh-item"><button type="button" class="mh-row" data-edit-menu="' + m.id + '">' +
+          '<span class="icon-tile sm tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 20) + "</span>" +
+          "<div><div class='nm'>" + escapeHtml(m.name) + "</div><div class='pills'><span class='spill " + (m.active === false ? "warn" : "ok") + "'>" + (m.active === false ? t("hidden") : t("inCatalog")) + "</span></div></div>" +
+          "<div class='amt'>" + money(m.price) + "</div></button>" +
+          '<div class="mh-ord">' +
+          '<button type="button" data-move-menu="' + m.id + '" data-d="-1" aria-label="' + escapeHtml(t("menuUp") + " " + m.name) + '" title="' + escapeHtml(t("menuUp")) + '"' + (ix === 0 ? " disabled" : "") + ">▲</button>" +
+          '<button type="button" data-move-menu="' + m.id + '" data-d="1" aria-label="' + escapeHtml(t("menuDown") + " " + m.name) + '" title="' + escapeHtml(t("menuDown")) + '"' + (ix === rows.length - 1 ? " disabled" : "") + ">▼</button>" +
+          "</div></div>" +
+          (String(editingMenuId) === String(m.id) ? '<div class="card" style="margin:0 14px 10px">' + menuEditForm(m) + "</div>" : "")
+        ).join("");
+      });
+      document.getElementById("view-menu").innerHTML = html;
+    }
+    /* Protein: Ayam / Ikan / Lain-lain. A new item starts empty and must be chosen; existing
+       other values (Daging, grill, "") are kept as they are. */
+    function menuProteinSelect(m) {
+      const p = String(m.protein || "");
+      const needPick = m.isNew && !p;
+      const isOther = p !== "ayam" && p !== "ikan";
+      const otherVal = isOther && !needPick ? p : "lain";
+      const otherLbl = isOther && p && p !== "lain" ? t("protOther") + " (" + p + ")" : t("protOther");
+      const opt = (v, l, sel) => '<option value="' + escapeHtml(v) + '"' + (sel ? " selected" : "") + ">" + escapeHtml(l) + "</option>";
+      return '<select class="field" id="emProt"' + (needPick ? ' data-need-pick="1"' : "") + ">" +
+        (needPick ? opt("", t("protPick"), true) : "") +
+        opt("ayam", t("protAyam"), p === "ayam") + opt("ikan", t("protIkan"), p === "ikan") +
+        opt(otherVal, otherLbl, isOther && !needPick) + "</select>";
+    }
+    function menuCookGroupSelect(m) {
+      const g = String(m.cookGroup || "");
+      const list = [["", "cgAuto"], ["cookAyam", "cgAyam"], ["cookIkan", "cgIkan"], ["cookBawal", "cgBawal"], ["cookSalmon", "cgSalmon"]];
+      return '<select class="field" id="emCookGroup">' + list.map((x) =>
+        '<option value="' + x[0] + '"' + (g === x[0] ? " selected" : "") + ">" + escapeHtml(t(x[1])) + "</option>").join("") + "</select>";
+    }
+    /* Category list from the settings (Semua excluded); an unknown current value is kept as an option. */
+    function menuCategorySelect(m) {
+      const cur = String(m.category || "set");
+      const ids = (S().categories || []).map((c) => c.id).filter((id) => id && id !== "semua");
+      if (ids.indexOf(cur) < 0) ids.push(cur);
+      return '<select class="field" id="emCat">' + ids.map((id) =>
+        '<option value="' + escapeHtml(id) + '"' + (id === cur ? " selected" : "") + ">" + escapeHtml(categoryLabel(id)) + "</option>").join("") + "</select>";
+    }
+    /* Paid add-ons (e.g. Siap kukus +RM 5). Key is kept once created; the server prices from it. */
+    function menuAddonRow(a) {
+      a = a || {};
+      return '<div class="em-addon" data-key="' + escapeHtml(a.key || "") + '">' +
+        '<input class="field" data-ad="name" placeholder="' + escapeHtml(t("addonNameBm")) + '" aria-label="' + escapeHtml(t("addonNameBm")) + '" value="' + escapeHtml(a.name || "") + '" />' +
+        '<input class="field" data-ad="nameEn" placeholder="' + escapeHtml(t("addonNameEn")) + '" aria-label="' + escapeHtml(t("addonNameEn")) + '" value="' + escapeHtml(a.nameEn || "") + '" />' +
+        '<input class="field" data-ad="price" type="number" min="0" step="0.5" placeholder="+RM" aria-label="' + escapeHtml(t("addonPrice")) + '" value="' + (a.price != null ? escapeHtml(String(a.price)) : "") + '" />' +
+        '<button type="button" class="btn-ghost" data-rm-addon aria-label="' + escapeHtml(t("removeAddon")) + '" title="' + escapeHtml(t("removeAddon")) + '">✕</button></div>';
+    }
+    function menuAddonsEditor(m) {
+      return '<label>' + t("fldAddons") + '</label><div id="emAddons">' + itemAddons(m).map(menuAddonRow).join("") + "</div>" +
+        '<button type="button" class="btn-ghost" id="emAddAddon" style="white-space:nowrap">' + icon("plus", 14) + " " + t("addAddon") + "</button>";
+    }
+    function readMenuAddons() {
+      const out = [];
+      const used = {};
+      document.querySelectorAll("#emAddons .em-addon").forEach((row) => {
+        const v = (k) => ((row.querySelector('[data-ad="' + k + '"]') || {}).value || "").trim();
+        const name = v("name");
+        const price = Math.round(Number(v("price")) * 100) / 100;
+        if (!name || !isFinite(price) || price < 0) return;
+        let key = row.getAttribute("data-key") || name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20) || "opt";
+        let k = key, n = 2;
+        while (used[k]) k = key + n++;
+        used[k] = true;
+        const a = { key: k, name: name, price: price };
+        if (v("nameEn")) a.nameEn = v("nameEn");
+        out.push(a);
+      });
+      return out;
+    }
+    function menuEditForm(m) {
+      return '<label>' + t("name") + '</label><input class="field" id="emName" value="' + escapeHtml(m.name) + '" />' +
+        '<label>' + t("priceRm") + '</label><input class="field" id="emPrice" type="number" value="' + m.price + '" />' +
+        '<label for="emCat">' + t("category") + '</label>' + menuCategorySelect(m) +
+        '<label>' + t("description") + '</label><input class="field" id="emDesc" value="' + escapeHtml(m.desc || "") + '" />' +
+        '<label for="emProt">' + t("fldProtein") + '</label>' + menuProteinSelect(m) +
+        '<label for="emCookGroup">' + t("fldCookGroup") + '</label>' + menuCookGroupSelect(m) +
+        '<label>' + t("photo") + '</label>' +
+        (m.photo ? '<div id="emPhotoPreview" style="margin-bottom:8px"><img src="' + m.photo + '" style="width:80px;height:80px;object-fit:cover;border-radius:10px;border:1.5px solid var(--line)" /><div style="margin-top:6px"><button type="button" class="btn-ghost" id="emPhotoRemove" style="white-space:nowrap">' + t("removePhoto") + '</button></div></div><p class="hint" id="emPhotoHint" style="display:none">' + t("photoWillRemove") + '</p>' : '') +
+        '<input class="field" id="emPhoto" type="file" accept="image/*" />' +
+        '<label><input type="checkbox" id="emNB"' + (m.hasNB ? " checked" : "") + '> ' + t("optNbChoice") + '</label>' +
+        '<label><input type="checkbox" id="emCook"' + (m.hasCook ? " checked" : "") + '> ' + t("optCookChoice") + '</label>' +
+        '<label><input type="checkbox" id="emSayur"' + (m.hasSayur ? " checked" : "") + '> ' + t("optVegChoice") + '</label>' +
+        '<label><input type="checkbox" id="emNote"' + (m.hasNote === true ? " checked" : "") + '> ' + t("optNoteField") + '</label>' +
+        menuAddonsEditor(m) +
+        '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
+        '<button type="button" class="btn-primary" data-save-menu="' + m.id + '">' + t("save") + "</button>" +
+        '<button type="button" class="btn-ghost" data-toggle-menu="' + m.id + '">' + (m.active === false ? t("activate") : t("deactivate")) + "</button>" +
+        '<button type="button" class="btn-danger" data-del-menu="' + m.id + '">' + t("delete") + "</button></div>";
+    }
+
+    /* B3 Senarai Masak: totals per item for a date, payment_confirmed onward only. */
+    let cookDate = "";
+    function renderCook() {
+      if (!cookDate) cookDate = addDaysISO(todayISO(), 1);
+      const res = cookListFor(cookDate, DataAPI.listOrders());
+      const body = res.items.length ? res.items.map((it) => {
+        const opts = Object.keys(it.opts).filter((k) => k).sort((a, b) => it.opts[b] - it.opts[a]);
+        return '<div class="card cook-item"><div class="cook-row"><strong>' + escapeHtml(it.name) + '</strong><span class="cook-qty">× ' + it.qty + "</span></div>" +
+          (opts.length ? '<ul class="cook-opts">' + opts.map((k) => "<li><span>" + escapeHtml(k) + '</span><span class="cook-qty">× ' + it.opts[k] + "</span></li>").join("") + "</ul>" : "") +
+          (it.notes.length ? '<div class="cook-notes"><div class="k">' + t("cookNotes") + "</div>" + it.notes.map((n) => '<p class="hint">' + escapeHtml(n.text) + " (× " + n.qty + (n.who ? " · " + escapeHtml(n.who) : "") + ")</p>").join("") + "</div>" : "") +
+          "</div>";
+      }).join("") : '<p class="hint" style="padding:0 16px">' + t("cookEmpty") + "</p>";
+      document.getElementById("view-cook").innerHTML =
+        '<div class="list-head"><h2>' + t("cookList") + "</h2></div>" +
+        '<div class="cook-head"><label for="cookDate">' + t("cookDate") + '</label><input class="field" id="cookDate" type="date" value="' + escapeHtml(cookDate) + '" />' +
+        '<p class="hint">' + escapeHtml(formatDateMy(cookDate)) + " · " + escapeHtml(tn(res.orders, "cookOrdersOne", "cookOrdersMany")) + "</p>" +
+        '<p class="hint">' + t("cookHint") + "</p>" +
+        '<div class="cook-print">' +
+          '<button type="button" class="btn-ghost" id="printAllDo"' + (res.orders ? "" : " disabled") + ">" + t("printAllDo") + "</button>" +
+          '<button type="button" class="btn-ghost" id="printAllSmall"' + (res.orders ? "" : " disabled") + ">" + t("printAllSmall") + "</button>" +
+        "</div>" +
+        (res.orders ? "" : '<p class="hint" id="printNothingHint">' + t("printNothing") + "</p>") +
+        "</div>" + body;
+      const openPack = (kind) => showView("do", { kind: kind, ids: printPackIds(cookDate), date: cookDate, back: "cook" });
+      document.getElementById("printAllDo").onclick = () => openPack("do");
+      document.getElementById("printAllSmall").onclick = () => openPack("rk");
+      const inp = document.getElementById("cookDate");
+      if (inp) inp.addEventListener("change", () => { if (/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) { cookDate = inp.value; renderCook(); } });
+    }
+
+    function renderReceipts() {
+      const list = DataAPI.listOrders().filter((o) => o.receiptNo);
+      document.getElementById("view-receipts").innerHTML =
+        '<div class="list-head"><h2>' + t("receipts") + "</h2></div>" +
+        '<p class="hint" style="padding:0 16px 8px">' + t("receiptIntro") + "</p>" +
+        (list.length ? list.map((o) => {
+          const method = (o.payments && o.payments[0] && o.payments[0].method === "bank") ? t("bankTransfer") : t("duitnow");
+          const mCls = method.indexOf("bank") >= 0 || method.indexOf("Pindahan") >= 0 ? "info" : "amber";
+          return '<button type="button" class="rc-row" data-rec="' + o.id + '">' +
+            iconTile("receipt", "blue", 20) +
+            "<div><div class='nm'>" + escapeHtml(o.name || "") + "</div>" +
+            '<div class="ometa">' + escapeHtml(o.receiptNo) + (primaryDate(o) ? " · " + formatDateMy(primaryDate(o)) : "") + "</div>" +
+            '<div class="pills"><span class="spill ' + mCls + '">' + method + "</span>" +
+            (paidStatus(o) ? '<span class="spill ok">' + t("paid") + "</span>" : '<span class="spill warn">' + t("unpaid") + "</span>") +
+            "</div></div><div class='amt'>" + money(orderTotal(o)) + "</div></button>";
+        }).join("") : '<p class="hint" style="padding:16px">' + t("noReceipts") + "</p>");
+    }
+
+    function renderCustomers() {
+      const list = DataAPI.listCustomers();
+      document.getElementById("view-customers").innerHTML =
+        '<div class="list-head"><h2>' + t("customers") + "</h2></div>" +
+        (list.length ? list.map((c, i) =>
+          '<div class="card" style="margin-bottom:8px"><strong>' + escapeHtml(c.name || "") + "</strong><br><span class='hint'>" + escapeHtml(c.phone || "") + " · " + escapeHtml(c.address || "") + "</span>" +
+          '<div style="margin-top:8px"><button type="button" class="btn-danger" data-del-cust="' + i + '">' + t("delete") + "</button></div></div>"
+        ).join("") : '<p class="hint">' + t("noCustomers") + "</p>");
+    }
+
+    function field(id, label, val, type) {
+      return "<label for='" + id + "'>" + label + "</label><input class='field' id='" + id + "' type='" + (type || "text") + "' value='" + escapeHtml(val == null ? "" : String(val)) + "' />";
+    }
+    function renderSettings() {
+      const s = S(), pay = s.payment;
+      document.getElementById("view-settings").innerHTML =
+        '<div class="list-head"><h2>' + t("settings") + "</h2></div>" +
+        '<div class="card" id="bizForm">' +
+        field("cafeName", t("fldCafeName"), s.cafeName) +
+        field("title", t("fldTitle"), s.title) +
+        field("tagline", t("fldTagline"), s.tagline) +
+        field("location", t("fldLocation"), s.location) +
+        field("contactName", t("fldContact"), s.contactName) +
+        field("whatsappDisplay", t("fldWaDisplay"), s.whatsappDisplay) +
+        field("whatsappNumber", t("fldWaNumber"), s.whatsappNumber) +
+        field("tiktok", "TikTok", s.tiktok) +
+        field("hoursNote", t("fldHours"), s.hoursNote) +
+        field("lastOrderNote", t("fldOrderNote"), s.lastOrderNote) +
+        field("deliveryNote", t("fldDeliveryNote"), s.deliveryNote || "") +
+        field("deliveryBy", t("fldDeliveryBy"), s.deliveryBy) +
+        '<button type="button" class="btn-primary" data-save-biz style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">' + t("secPrices") + '</div><div class="card">' +
+        (isPackageEnabled() ? field("packagePrice", t("fldPkgPrice"), s.packagePrice, "number") : "") +
+        field("cafeAddress", t("fldCafeAddr"), s.cafeAddress || "") +
+        field("cafeLat", t("fldCafeLat"), s.cafeLat != null ? s.cafeLat : "", "number") +
+        field("cafeLng", t("fldCafeLng"), s.cafeLng != null ? s.cafeLng : "", "number") +
+        '<button type="button" class="btn-ghost" id="geocodeCafe" style="width:100%;margin:4px 0 10px">' + t("lookupCoords") + '</button>' +
+        field("feeBase", t("fldFeeBase"), (s.deliveryFee && s.deliveryFee.base != null) ? s.deliveryFee.base : 7, "number") +
+        field("feeBaseKm", t("fldFeeBaseKm"), (s.deliveryFee && s.deliveryFee.baseKm != null) ? s.deliveryFee.baseKm : 5, "number") +
+        field("feePerKm", t("fldFeePerKm"), (s.deliveryFee && s.deliveryFee.perKm != null) ? s.deliveryFee.perKm : 0.5, "number") +
+        field("feeMaxKm", t("fldFeeMaxKm"), (s.deliveryFee && s.deliveryFee.maxKm != null) ? s.deliveryFee.maxKm : 0, "number") +
+        '<p class="hint">' + t("feeHint") + "</p>" +
+        '<label for="quickFeesField">' + t("fldQuickFees") + "</label>" +
+        '<input class="field" id="quickFeesField" type="text" inputmode="decimal" value="' + escapeHtml(quickFees().map(feeNum).join(", ")) + '" />' +
+        '<p class="hint">' + t("quickFeesHint") + "</p>" +
+        '<button type="button" class="btn-primary" data-save-price style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">' + t("secClosedDates") + '</div><div class="card">' +
+        '<label>' + t("fldBlockedDates") + "</label>" +
+        '<textarea class="field" id="blockedDates" rows="3" placeholder="2026-12-25, 2027-01-01">' + escapeHtml((s.blockedDates || []).join(", ")) + "</textarea>" +
+        '<label>' + t("fldMaxAdvance") + "</label>" +
+        '<input class="field" id="maxAdvanceDays" type="number" min="7" max="90" value="' + escapeHtml(String(s.maxAdvanceDays != null ? s.maxAdvanceDays : 28)) + '" />' +
+        '<label>' + t("fldCutoffHour") + "</label>" +
+        '<input class="field" id="cutoffTime" type="time" step="60" value="' + escapeHtml((typeof cutoffTimeValue === "function") ? cutoffTimeValue() : "18:00") + '" />' +
+        '<p class="hint">' + t("datesHint") + "</p>" +
+        '<button type="button" class="btn-primary" data-save-dates style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">' + t("secPayment") + '</div><div class="card">' +
+        field("bank", t("fldBank"), pay.bank) + field("accountNo", t("fldAccountNo"), pay.accountNo) +
+        field("accountName", t("fldAccountName"), pay.accountName) + field("regNo", t("fldRegNo"), pay.regNo) +
+        '<label>' + t("fldLogo") + '</label><input class="field" id="logoFile" type="file" accept="image/*" />' +
+        (s.logo ? '<img src="' + s.logo + '" alt="" style="width:80px;margin:8px 0;display:block">' : "") +
+        '<label>' + t("fldQrCard") + '</label><input class="field" id="qrFile" type="file" accept="image/*" />' +
+        '<p class="hint">' + t("qrHint") + "</p>" +
+        (pay.qrCard || pay.qrImage ? '<img class="pay-qr" src="' + (pay.qrCard || pay.qrImage) + '" alt="QR DuitNow" style="max-width:180px;margin:8px auto;display:block">' : "") +
+        '<label>' + t("fldQrOnly") + '</label><input class="field" id="qrOnlyFile" type="file" accept="image/*" />' +
+        (pay.qrImage ? '<img class="pay-qr" src="' + pay.qrImage + '" alt="QR" style="max-width:140px;margin:8px auto;display:block">' : "") +
+        '<label>' + t("fldBankCard") + '</label><input class="field" id="bankFile" type="file" accept="image/*" />' +
+        '<p class="hint">' + t("bankHint") + "</p>" +
+        (pay.bankCard ? '<img class="pay-bank" src="' + pay.bankCard + '" alt="Akaun bank" style="max-width:180px;margin:8px auto;display:block">' : "") +
+        '<button type="button" class="btn-primary" data-save-pay style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">' + t("secCookOptions") + '</div><div class="card">' +
+        '<label>' + t("fldNb") + '</label><input class="field" id="optNb" value="' + escapeHtml((s.options.nb.keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldSayur") + '</label><input class="field" id="optSayur" value="' + escapeHtml((s.options.sayur.keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldCookAyam") + '</label><input class="field" id="optAyam" value="' + escapeHtml((s.options.cookAyam.keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldCookIkan") + '</label><input class="field" id="optIkan" value="' + escapeHtml((s.options.cookIkan.keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldCookBawal") + '</label><input class="field" id="optBawal" value="' + escapeHtml(((s.options.cookBawal || {}).keys || []).join(", ")) + '" />' +
+        '<label>' + t("fldCookSalmon") + '</label><input class="field" id="optSalmon" value="' + escapeHtml(((s.options.cookSalmon || {}).keys || []).join(", ")) + '" />' +
+        '<button type="button" class="btn-primary" data-save-opt style="width:100%;margin-top:10px">' + t("save") + "</button></div>" +
+        '<div class="sec-h" style="padding-left:0">' + t("secBackup") + '</div><div class="card">' +
+        '<button type="button" class="btn-dark" id="exportJson" style="width:100%">' + t("exportJson") + '</button>' +
+        '<label>' + t("importJson") + '</label><input class="field" id="importJson" type="file" accept="application/json,.json" />' +
+        '<p class="hint">' + t("backupHint") + "</p></div>";
+    }
+
+    function readFileAsData(file, max) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const c = document.createElement("canvas");
+          const scale = Math.min(1, (max || 800) / Math.max(img.width, img.height));
+          c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL("image/jpeg", 0.85));
+        };
+        img.onerror = reject; img.src = url;
+      });
+    }
+    function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
+
+    document.getElementById("app").addEventListener("click", (e) => { appClick(e).catch(ownerActionError); });
+    async function appClick(e) {
+      const rec = e.target.closest("[data-rec]");
+      if (rec) { showView("receipt", rec.getAttribute("data-rec")); return; }
+      if (e.target.matches("[data-save-biz]")) {
+        saveSettings({
+          cafeName: val("cafeName"), title: val("title"), tagline: val("tagline"), location: val("location"),
+          contactName: val("contactName"), whatsappDisplay: val("whatsappDisplay"), whatsappNumber: val("whatsappNumber"),
+          tiktok: val("tiktok"), hoursNote: val("hoursNote"), lastOrderNote: val("lastOrderNote"),
+          deliveryNote: val("deliveryNote"), deliveryBy: val("deliveryBy")
+        });
+        alert(t("saved")); showView("settings");
+      }
+      if (e.target.id === "geocodeCafe") {
+        const addr = val("cafeAddress");
+        if (!addr || typeof DeliveryPin === "undefined") { alert(t("enterCafeAddr")); return; }
+        try {
+          const rows = await DeliveryPin.searchAddress(addr);
+          if (!rows.length) { alert(t("addrNotFound")); return; }
+          document.getElementById("cafeLat").value = rows[0].lat;
+          document.getElementById("cafeLng").value = rows[0].lng;
+          alert(t("coordsFilled", { coords: rows[0].lat.toFixed(6) + ", " + rows[0].lng.toFixed(6) + "\n" + (rows[0].label || "") }));
+        } catch (err) {
+          alert(err.message || t("geocodeFail"));
+        }
+        return;
+      }
+      if (e.target.matches("[data-save-price]")) {
+        const pricePatch = {
+          cafeAddress: val("cafeAddress"),
+          deliveryFee: {
+            base: Number(val("feeBase")) || 0,
+            baseKm: Number(val("feeBaseKm")) || 0,
+            perKm: Number(val("feePerKm")) || 0,
+            maxKm: Number(val("feeMaxKm")) || 0
+          }
+        };
+        /* blank / invalid coordinates must not become 0,0 */
+        const latV = val("cafeLat"), lngV = val("cafeLng");
+        if (latV !== "" && isFinite(Number(latV))) pricePatch.cafeLat = Number(latV);
+        if (lngV !== "" && isFinite(Number(lngV))) pricePatch.cafeLng = Number(lngV);
+        if (isPackageEnabled() && document.getElementById("packagePrice")) pricePatch.packagePrice = Number(val("packagePrice")) || 0;
+        const qfList = parseQuickFees(val("quickFeesField"));
+        if (qfList.length) pricePatch.quickFees = qfList;
+        saveSettings(pricePatch);
+        alert(t("savedPrices"));
+        showView("settings");
+      }
+      if (e.target.matches("[data-save-dates]")) {
+        const blocked = (typeof parseBlockedDates === "function")
+          ? parseBlockedDates(val("blockedDates"))
+          : val("blockedDates").split(/[,\s]+/).filter(Boolean);
+        let maxD = Number(val("maxAdvanceDays"));
+        if (!maxD) maxD = 28;
+        if (maxD < 7) maxD = 7;
+        if (maxD > 90) maxD = 90;
+        let cutM = parseCutoffTime(val("cutoffTime"));
+        if (cutM == null) cutM = 18 * 60;
+        const cutT = String(Math.floor(cutM / 60)).padStart(2, "0") + ":" + String(cutM % 60).padStart(2, "0");
+        /* cutoffHour rounded up for readers that only know whole hours (never stricter than cutoffTime). */
+        saveSettings({ blockedDates: blocked, maxAdvanceDays: maxD, cutoffTime: cutT, cutoffHour: Math.min(23, Math.ceil(cutM / 60)) });
+        alert(t("savedDates"));
+        showView("settings");
+      }
+      if (e.target.matches("[data-save-pay]")) {
+        const payment = Object.assign({}, S().payment, { bank: val("bank"), accountNo: val("accountNo"), accountName: val("accountName"), regNo: val("regNo") });
+        const patch = { payment: payment };
+        const logoF = document.getElementById("logoFile").files[0];
+        const qrF = document.getElementById("qrFile").files[0];
+        const qrOnlyF = document.getElementById("qrOnlyFile") && document.getElementById("qrOnlyFile").files[0];
+        const bankF = document.getElementById("bankFile") && document.getElementById("bankFile").files[0];
+        if (logoF) patch.logo = await readFileAsData(logoF, 800);
+        if (qrF) { const q = await readFileAsData(qrF, 1200); payment.qrCard = q; payment.hasDuitNowQr = true; if (!qrOnlyF) payment.qrImage = q; }
+        if (qrOnlyF) { payment.qrImage = await readFileAsData(qrOnlyF, 1200); payment.hasDuitNowQr = true; }
+        if (bankF) payment.bankCard = await readFileAsData(bankF, 1200);
+        saveSettings(patch);
+        document.getElementById("drawerLogo").src = S().logo || "logo.png";
+        alert(t("saved")); showView("settings");
+      }
+      if (e.target.matches("[data-save-opt]")) {
+        const split = (id) => val(id).split(",").map((x) => x.trim()).filter(Boolean);
+        /* Start from the full options so groups without a field here are never dropped; replace only the edited groups. */
+        const opt = S().options;
+        const next = Object.assign({}, opt);
+        [["nb", "optNb"], ["sayur", "optSayur"], ["cookAyam", "optAyam"], ["cookIkan", "optIkan"], ["cookBawal", "optBawal"], ["cookSalmon", "optSalmon"]].forEach((x) => {
+          if (!document.getElementById(x[1])) return;
+          const keys = split(x[1]);
+          next[x[0]] = Object.assign({ label: (opt[x[0]] && opt[x[0]].label) || "Cara masak" }, opt[x[0]], { keys: keys, defaults: keys[0] });
+        });
+        saveSettings({ options: next });
+        alert(t("savedOptions"));
+      }
+      const mv = e.target.closest("[data-move-menu]");
+      if (mv) {
+        /* Swap with the neighbour in the same category; every other item keeps its place. */
+        const menu = S().menu.slice();
+        const i = menu.findIndex((m) => String(m.id) === mv.getAttribute("data-move-menu"));
+        const d = Number(mv.getAttribute("data-d")) < 0 ? -1 : 1;
+        if (i < 0) return;
+        let j = i + d;
+        while (j >= 0 && j < menu.length && menu[j].category !== menu[i].category) j += d;
+        if (j < 0 || j >= menu.length) return;
+        const tmp = menu[i]; menu[i] = menu[j]; menu[j] = tmp;
+        saveSettings({ menu: menu }); renderMenuPage(); return;
+      }
+      if (e.target.closest("#emAddAddon")) {
+        const box = document.getElementById("emAddons");
+        if (box) box.insertAdjacentHTML("beforeend", menuAddonRow({}));
+        return;
+      }
+      const rmAd = e.target.closest("[data-rm-addon]");
+      if (rmAd) { const row = rmAd.closest(".em-addon"); if (row) row.remove(); return; }
+      const em = e.target.closest("[data-edit-menu]");
+      if (em && !e.target.closest("[data-save-menu],[data-del-menu],[data-toggle-menu]")) {
+        const id = em.getAttribute("data-edit-menu");
+        editingMenuId = String(editingMenuId) === String(id) ? null : id;
+        renderMenuPage(); return;
+      }
+      if (e.target.id === "addMenuBtn" || e.target.closest("#addMenuBtn")) {
+        const menu = S().menu.slice();
+        const nid = Math.max.apply(null, menu.map((m) => Number(m.id) || 0)) + 1;
+        /* hidden until the owner saves it, so a half-filled RM 0 item never shows to customers */
+        const item = { id: nid, name: t("newItemName"), price: 0, emoji: "🍽️", category: "set", protein: "", desc: "", hasNB: true, hasCook: true, hasSayur: true, active: false, isNew: true };
+        if (DataAPI.live && DataAPI.live()) {
+          if (!DataAPI.getSession()) { showAppToast(t("menuNeedLogin"), 3500); return; }
+          const r = await DataAPI.upsertProduct({ name: item.name, price: 0, desc: "", category: item.category, active: false });
+          if (!r || !r.code) throw new Error(t("menuSaveFail"));
+          item.code = r.code;
+        }
+        menu.push(item);
+        saveSettings({ menu: menu }); editingMenuId = nid; renderMenuPage(); return;
+      }
+      const tm = e.target.closest("[data-toggle-menu]");
+      if (tm) {
+        const menu = S().menu.map((m) => String(m.id) === tm.getAttribute("data-toggle-menu") ? Object.assign({}, m, { active: m.active === false, isNew: false }) : m);
+        saveSettings({ menu: menu }); renderMenuPage(); return;
+      }
+      const dm = e.target.closest("[data-del-menu]");
+      if (dm) {
+        const id = dm.getAttribute("data-del-menu");
+        const item = S().menu.find((m) => String(m.id) === id);
+        askConfirm(t("deleteMenuQ"), t("deleteMenuMsg", { name: (item && item.name) || "" }), t("delete"), async () => {
+          if (item && item.code && DataAPI.live && DataAPI.live()) {
+            if (!DataAPI.getSession()) { showAppToast(t("menuNeedLogin"), 3500); return; }
+            await DataAPI.upsertProduct({ code: item.code, delete: true });
+          }
+          saveSettings({ menu: S().menu.filter((m) => String(m.id) !== id) }); editingMenuId = null; renderMenuPage();
+        }); return;
+      }
+      const rmPhoto = e.target.closest("#emPhotoRemove");
+      if (rmPhoto) {
+        askConfirm(t("removePhotoQ"), "", t("removePhoto"), () => {
+          document.getElementById("emPhotoPreview").style.display = "none";
+          document.getElementById("emPhotoHint").style.display = "";
+          document.getElementById("emPhoto").setAttribute("data-photo-remove", "1");
+        });
+        return;
+      }
+      const sm = e.target.closest("[data-save-menu]");
+      if (sm) {
+        const id = sm.getAttribute("data-save-menu");
+        const menu = S().menu.slice();
+        const i = menu.findIndex((m) => String(m.id) === id);
+        if (i < 0) return;
+        const protSel = document.getElementById("emProt");
+        if (protSel && protSel.getAttribute("data-need-pick") === "1" && !protSel.value) { showAppToast(t("protRequired"), 3000); protSel.focus(); return; }
+        const patch = {
+          name: val("emName"), price: Number(val("emPrice")) || 0, category: val("emCat"), desc: val("emDesc"), protein: protSel ? protSel.value : val("emProt"),
+          hasNB: document.getElementById("emNB").checked, hasCook: document.getElementById("emCook").checked, hasSayur: document.getElementById("emSayur").checked,
+          hasNote: !!(document.getElementById("emNote") && document.getElementById("emNote").checked)
+        };
+        const ph = document.getElementById("emPhoto").files[0];
+        const removePhoto = document.getElementById("emPhoto").getAttribute("data-photo-remove") === "1";
+        if (ph) patch.photo = await readFileAsData(ph, 800);
+        const merged = Object.assign({}, menu[i], patch);
+        const cg = val("emCookGroup");
+        if (cg) merged.cookGroup = cg; else delete merged.cookGroup;
+        const ads = readMenuAddons();
+        if (ads.length) merged.addons = ads; else delete merged.addons;
+        if (removePhoto && !ph) delete merged.photo;
+        if (merged.isNew) { merged.active = true; delete merged.isNew; }
+        if (DataAPI.live && DataAPI.live() && (merged.code || merged.active !== false)) {
+          if (!DataAPI.getSession()) { showAppToast(t("menuNeedLogin"), 3500); return; }
+          const r = await DataAPI.upsertProduct({ code: merged.code || "", name: merged.name, price: merged.price, desc: merged.desc, category: merged.category, active: merged.active !== false });
+          if (!r || !r.code) throw new Error(t("menuSaveFail"));
+          merged.code = r.code;
+        }
+        menu[i] = merged;
+        saveSettings({ menu: menu }); editingMenuId = null; renderMenuPage(); return;
+      }
+      const dc = e.target.closest("[data-del-cust]");
+      if (dc) {
+        const i = +dc.getAttribute("data-del-cust");
+        const list = DataAPI.listCustomers();
+        askConfirm(t("deleteCustomerQ"), (list[i] && list[i].name) || "", t("delete"), () => {
+          list.splice(i, 1); DataAPI.saveCustomers(list); renderCustomers();
+        });
+      }
+      if (e.target.id === "exportJson") {
+        const blob = new Blob([JSON.stringify(DataAPI.exportAll(), null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "selera-lemuni-backup.json"; a.click();
+      }
+    }
+    document.getElementById("app").addEventListener("change", (e) => {
+      if (e.target.id === "importJson" && e.target.files[0]) {
+        const f = e.target.files[0];
+        askConfirm(t("importBackupQ"), t("importBackupMsg"), t("importBtn"), () => {
+          const r = new FileReader();
+          r.onload = () => { try { DataAPI.importAll(JSON.parse(r.result)); alert(t("importOk")); renderSettings(); } catch (err) { alert(t("invalidFile")); } };
+          r.readAsText(f);
+        });
+      }
+    });
+
+    function receiptLines(order) {
+      const s = S();
+      const lines = [];
+      if (order.mode === "package") {
+        (order.days || []).forEach((d) => lines.push({ menu: packageDayLabel(d), qty: 1, unit: s.packagePrice, total: s.packagePrice }));
+      } else {
+        (order.items || []).forEach((l) => {
+          const extra = (typeof itemOptsAndNoteText === "function") ? itemOptsAndNoteText(l) : optsText(l.opts, menuById(l.id));
+          const label = ((typeof itemDisplayName === "function") ? itemDisplayName(l) : (l.name || "")) + (extra ? " — " + extra : "");
+          lines.push({ menu: label, qty: l.qty, unit: l.price, total: lineTotal(l) });
+        });
+      }
+      return lines;
+    }
+    function renderReceipt(id) {
+      ReceiptView.mount(document.getElementById("view-receipt"), DataAPI.getOrder(id), {
+        onBack: () => showView("receipts"),
+        onSmall: (o) => showView("do", { kind: "rk", ids: [o.id], back: "receipt", backId: o.id })
+      });
+    }
+
+    /* Print pack in view "do": one or many small receipts (kind "rk") or DOs (kind "do"),
+       one 88x126mm box per order, each order starting a new 4x6 page. Same print path as the DO. */
+    function printPackIds(iso) {
+      return cookOrdersFor(iso, DataAPI.listOrders())
+        .slice()
+        .sort((a, b) => String(a.receiptNo || "").localeCompare(String(b.receiptNo || ""), undefined, { numeric: true }) || String(a.id).localeCompare(String(b.id)))
+        .map((o) => o.id);
+    }
+    function renderPrintPack(pk) {
+      const el = document.getElementById("view-do");
+      el.setAttribute("data-back", pk.back || "");
+      el.setAttribute("data-back-id", pk.backId || "");
+      el.removeAttribute("data-oid");
+      if (typeof applyPrintPage === "function") applyPrintPage("do");
+      const orders = (pk.ids || []).map((id) => DataAPI.getOrder(id)).filter(Boolean);
+      const isRk = pk.kind === "rk";
+      document.getElementById("pageTitle").textContent = t(isRk ? "printSmall" : "printDo");
+      const info = (pk.date ? formatDateMy(pk.date) + " · " : "") + tn(orders.length, "cookOrdersOne", "cookOrdersMany");
+      const papers = orders.map((o) => isRk ? receiptSmallHtml(o) : deliveryOrderHtml(o).replace(' id="doPaper"', "")).join("");
+      el.innerHTML = '<div class="no-print r-toolbar">' +
+        '<button type="button" class="btn-ghost" id="backPack">← ' + t("back") + "</button>" +
+        '<button type="button" class="btn-dark" id="printPack"' + (orders.length ? "" : " disabled") + ">" + t("printNow") + "</button>" +
+        '<span class="pp-info">' + escapeHtml(info) + "</span></div>" +
+        '<div class="pp-pack" data-kind="' + (isRk ? "rk" : "do") + '">' +
+        (papers || '<p class="hint" style="padding:0 16px">' + t("printNothing") + "</p>") + "</div>";
+      document.getElementById("backPack").onclick = () => printPackBack();
+      const packName = packFileName(isRk ? "rk" : "do", pk.date, orders);
+      if (orders.length) setPrintName(packName);
+      document.getElementById("printPack").onclick = () => {
+        if (typeof applyPrintPage === "function") applyPrintPage("do");
+        printAs(packName);
+      };
+    }
+    function printPackBack() {
+      const el = document.getElementById("view-do");
+      const back = el.getAttribute("data-back"), id = el.getAttribute("data-back-id");
+      if (back === "receipt" && id) showView("receipt", id);
+      else showView("cook");
+    }
+
+    function renderDo(id) {
+      if (id && typeof id === "object") { renderPrintPack(id); return; }
+      const order = DataAPI.getOrder(id);
+      const el = document.getElementById("view-do");
+      el.removeAttribute("data-back");
+      if (!order) { el.innerHTML = '<p class="hint">' + t("orderNotFound") + "</p>"; return; }
+      if (typeof applyPrintPage === "function") applyPrintPage("do");
+      const no = (typeof deliveryOrderNo === "function") ? deliveryOrderNo(order) : ("DO-" + (order.receiptNo || order.id || ""));
+      const shareText = t("shareDoLead") + " " + no + " — " + S().cafeName + "\n" + (order.name || "");
+      el.innerHTML = '<div class="no-print r-toolbar">' +
+        '<button type="button" class="btn-ghost" id="backDo">← ' + t("back") + "</button>" +
+        '<button type="button" class="btn-dark" id="dlDoPng">' + t("downloadPng") + '</button>' +
+        '<button type="button" class="btn-ghost" id="dlDoPdf">' + t("printPdf") + '</button>' +
+        '<button type="button" class="btn-wa" id="shareDo" style="width:auto;margin:0">' + t("shareWa") + "</button></div>" +
+        deliveryOrderHtml(order);
+      el.setAttribute("data-oid", order.id);
+      setPrintName(docFileName(order, "do"));
+      document.getElementById("backDo").onclick = () => { showView("orders"); if (typeof openDetail === "function") openDetail(order.id); };
+      document.getElementById("dlDoPdf").onclick = () => {
+        if (typeof applyPrintPage === "function") applyPrintPage("do");
+        printAs(docFileName(order, "do"));
+      };
+      document.getElementById("dlDoPng").onclick = async () => {
+        const paper = document.getElementById("doPaper");
+        try {
+          const canvas = await receiptPaperCanvas(paper, "do");
+          const a = document.createElement("a");
+          a.href = canvas.toDataURL("image/png");
+          a.download = docFileName(order, "do") + ".png";
+          a.click();
+        } catch (err) { printAs(docFileName(order, "do")); }
+      };
+      document.getElementById("shareDo").onclick = async () => {
+        const paper = document.getElementById("doPaper");
+        try {
+          const shared = await sharePaperFile(order, paper, "do");
+          if (shared) return;
+        } catch (err) {}
+        window.open(buildWhatsAppUrl(order.phone, shareText), "_blank", "noopener");
+      };
+    }
+
+
+
+    /* ---------- v107: hash routing (reload stays on the page) + back button goes to the previous page ---------- */
+    const NAV_VIEWS = ["dash", "orders", "calendar", "add", "menu", "receipts", "cook", "stok", "customers", "settings", "belanja", "pnl", "edititems", "receipt", "do", "expform"];
+    let navIgnorePop = 0;
+    let navApplying = false, navReady = false, navExtra = null, navDesired = null, navOverlayPushed = false;
+    function navParse(hash) {
+      const h = String(hash || "").replace(/^#/, "");
+      if (!h) return { view: "dash", sub: "" };
+      const i = h.indexOf("/");
+      const v = i < 0 ? h : h.slice(0, i);
+      const sub = i < 0 ? "" : h.slice(i + 1);
+      if (NAV_VIEWS.indexOf(v) < 0) return { view: "dash", sub: "" };
+      return { view: v, sub: sub };
+    }
+    function navDetailOpen() {
+      const d = document.getElementById("detailSheet");
+      return !!(d && d.classList.contains("open") && openOrderId);
+    }
+    function navCurrentHash() {
+      let v = view || "dash";
+      let sub = "";
+      if (v === "stok" && typeof StockUI !== "undefined" && StockUI.mode === "history") sub = "history";
+      else if (v === "orders" && navDetailOpen()) sub = String(openOrderId);
+      else if ((v === "receipt" || v === "edititems") && (typeof navExtra === "string" || typeof navExtra === "number")) sub = String(navExtra);
+      else if (v === "edititems" && typeof editOrderId !== "undefined" && editOrderId) sub = String(editOrderId);
+      else if (v === "do") {
+        const el = document.getElementById("view-do");
+        const oid = el && el.getAttribute("data-oid");
+        if (oid) sub = oid;
+      }
+      return "#" + v + (sub ? "/" + encodeURIComponent(sub) : "");
+    }
+    function navTopOverlay() {
+      const viewer = document.getElementById("proofViewer");
+      if (viewer && viewer.classList.contains("open")) return "viewer";
+      if (document.querySelector(".modal.open")) return "modal";
+      if (typeof DateCal !== "undefined" && DateCal.isOpen && DateCal.isOpen()) return "cal";
+      if (document.querySelector(".sheet.open")) return "sheet";
+      const drawer = document.getElementById("drawer");
+      if (drawer && drawer.classList.contains("open")) return "drawer";
+      return "";
+    }
+    function navSyncHash() {
+      if (!navReady || navApplying) return;
+      const h = navCurrentHash();
+      if ((location.hash || "") === h || ((location.hash || "") === "" && h === "#dash")) return;
+      try { history.replaceState(history.state, "", location.pathname + location.search + (h === "#dash" ? "" : h)); } catch (e) {}
+    }
+    function navPushPage() {
+      if (!navReady || navApplying) return;
+      const h = navCurrentHash();
+      const st = history.state || {};
+      if (st.slcNav && st.slcNav.page === h && !st.slcNav.overlay) return;
+      const url = location.pathname + location.search + (h === "#dash" ? "" : h);
+      if (st.slcNav && st.slcNav.overlay) {
+        /* e.g. order detail -> Jana resit: the detail's overlay entry becomes the receipt entry */
+        navOverlayPushed = false;
+        try { history.replaceState({ slcNav: { page: h, depth: (st.slcNav.depth || 0) + 1 } }, "", url); } catch (e) {}
+        return;
+      }
+      const depth = st.slcNav ? (st.slcNav.depth || 0) + 1 : 1;
+      try { history.pushState({ slcNav: { page: h, depth: depth } }, "", url); } catch (e) {}
+    }
+    function navApply(hash) {
+      const r = navParse(hash);
+      navApplying = true;
+      try {
+        try { closeUiSheets(); } catch (e) {}
+        try { closeDrawer(); } catch (e) {}
+        openOrderId = null;
+        if (r.view === "stok" && typeof StockUI !== "undefined") StockUI.mode = r.sub === "history" ? "history" : "count";
+        let extra;
+        if (r.sub && r.view !== "stok" && r.view !== "orders") { try { extra = decodeURIComponent(r.sub); } catch (e) { extra = r.sub; } }
+        if (r.view === "do" && !extra) extra = undefined;
+        showView(r.view, extra);
+        if (r.view === "stok" && typeof StockUI !== "undefined" && r.sub === "history") { StockUI.mode = "history"; renderStok(); }
+        if (r.view === "orders" && r.sub) {
+          let id = r.sub; try { id = decodeURIComponent(r.sub); } catch (e) {}
+          const o = DataAPI.getOrder(id) || DataAPI.listOrders().find((x) => String(x.mcoreOrderId) === String(id));
+          if (o) openDetail(o.id);
+          else navDesired = { hash: hash, tries: 0 };
+        }
+      } finally { navApplying = false; }
+      navSyncHash();
+    }
+    /* Order detail from a hash may not be loaded yet: retry when orders arrive. */
+    function navRetryDesired() {
+      if (!navDesired) return;
+      const r = navParse(navDesired.hash);
+      if (view !== "orders" || r.view !== "orders") { navDesired = null; return; }
+      let id = r.sub; try { id = decodeURIComponent(r.sub); } catch (e) {}
+      const o = DataAPI.getOrder(id) || DataAPI.listOrders().find((x) => String(x.mcoreOrderId) === String(id));
+      if (o) { navDesired = null; navApplying = true; try { openDetail(o.id); } finally { navApplying = false; } navSyncHash(); }
+      else if (++navDesired.tries > 6) { navDesired = null; navSyncHash(); }
+    }
+    /* v108: Chrome/Android skip history entries that were created without a user gesture (history-manipulation
+       intervention). So the router never writes history on load. Entries are (re)built on the first tap, when the
+       browser counts a gesture: [sentinel] [Dashboard] [current page] [overlay]. Back from Dashboard lands on the
+       sentinel: first time -> toast + re-push Dashboard, second time within 2s -> leave. */
+    let navSentinelReady = false;
+    const navAct = () => { try { return !navigator.userActivation || navigator.userActivation.isActive; } catch (e) { return true; } };
+    /* First tap/key: rebuild this document's entry as [sentinel] [Dashboard] [current page] [overlay if open]. */
+    function navEnsureSentinel() {
+      if (!navReady || navSentinelReady || !navAct()) return;
+      const app = document.getElementById("app");
+      if (!app || app.classList.contains("hidden")) return;
+      navSentinelReady = true;
+      const st = history.state || {};
+      if (st.slcSentinel || (st.slcNav && st.slcNav.sentinelBelow)) return; /* reload kept our stack */
+      const h = navCurrentHash();
+      const base = location.pathname + location.search;
+      const overlay = !!navTopOverlay();
+      const dash = h === "#dash";
+      try {
+        history.replaceState({ slcSentinel: 1 }, "", base + (dash ? "" : h));
+        history.pushState({ slcNav: { page: "#dash", depth: 0, sentinelBelow: 1 } }, "", base);
+        if (!dash) history.pushState({ slcNav: { page: h, depth: 1 } }, "", base + h);
+        if (overlay) { navOverlayPushed = true; history.pushState({ slcNav: { overlay: 1, depth: dash ? 0 : 1 } }, "", location.href); }
+      } catch (e) {}
+    }
+    ["pointerdown", "touchstart", "keydown"].forEach((ev) => document.addEventListener(ev, () => { navEnsureSentinel(); }, true));
+
+    function navStart() {
+      if (navReady) return;
+      navReady = true;
+      const h0 = location.hash || "";
+      if (h0 && h0 !== "#dash") navApply(h0);
+      else navSyncHash();
+    }
+    window.addEventListener("popstate", (e) => {
+      if (navIgnorePop > 0) { navIgnorePop--; return; }
+      const app = document.getElementById("app");
+      if (!navReady || !app || app.classList.contains("hidden")) return;
+      const st = e.state || {};
+      const top = navTopOverlay();
+      if (navOverlayPushed && top) {
+        navOverlayPushed = false;
+        slcCloseTopOverlay();
+        if (navDetailOpen() === false && view === "orders") openOrderId = openOrderId && document.getElementById("detailSheet").classList.contains("open") ? openOrderId : null;
+        if (navTopOverlay()) {
+          /* another overlay still open underneath: keep one guard entry */
+          navOverlayPushed = true;
+          try { history.pushState({ slcNav: { overlay: 1, depth: (st.slcNav && st.slcNav.depth) || 0 } }, "", location.href); } catch (er) {}
+        }
+        if (!navDetailOpen() && /^#orders\//.test(location.hash || "")) { try { history.replaceState(history.state, "", location.pathname + location.search + "#orders"); } catch (er) {} }
+        navSyncHash();
+        return;
+      }
+      navOverlayPushed = false;
+      if (st.slcNav) {
+        navApply(location.hash || "");
+        return;
+      }
+      if (st.slcSentinel) { navRootBack(); return; }
+      /* Entry from before the app was opened: let the browser leave. */
+    });
+    /* Back at the Dashboard root: first press shows a toast and stays; a second press within 2s exits. */
+    let navExitArmed = 0;
+    function navRootBack() {
+      const now = Date.now();
+      if (navExitArmed && now - navExitArmed < 2000) {
+        navExitArmed = 0;
+        try { history.back(); } catch (e) {}
+        return;
+      }
+      navExitArmed = now;
+      try { history.pushState({ slcNav: { page: "#dash", depth: 0, sentinelBelow: 1 } }, "", location.pathname + location.search); } catch (e) {}
+      if (view !== "dash" || navTopOverlay()) { try { closeUiSheets(); closeDrawer(); } catch (e) {} openOrderId = null; navApplying = true; try { showView("dash"); } finally { navApplying = false; } }
+      try { showAppToast(t("backToast")); } catch (e) {}
+    }
+    window.addEventListener("hashchange", () => {
+      const app = document.getElementById("app");
+      if (!navReady || !app || app.classList.contains("hidden")) return;
+      if (navApplying) return;
+      const h = location.hash || "";
+      if (h !== navCurrentHash() && !(h === "" && navCurrentHash() === "#dash")) navApply(h);
+    });
+    /* Overlay guard: push one history entry while any sheet/modal/drawer is open, so Back closes it. */
+    function navOverlayCheck() {
+      if (!navReady) return;
+      const top = navTopOverlay();
+      if (top && !navOverlayPushed) {
+        navOverlayPushed = true;
+        const st = history.state || {};
+        try { history.pushState({ slcNav: { overlay: 1, depth: st.slcNav ? st.slcNav.depth : 0 } }, "", location.href); } catch (e) {}
+      } else if (!top && navOverlayPushed) {
+        navOverlayPushed = false;
+        if (history.state && history.state.slcNav && history.state.slcNav.overlay) { navIgnorePop++; try { history.back(); } catch (e) { navIgnorePop--; } }
+      }
+      if (view === "orders" && !navDetailOpen() && openOrderId && !document.getElementById("detailSheet").classList.contains("open")) openOrderId = null;
+      navSyncHash();
+    }
+    (function navWatchOverlays() {
+      const mo = new MutationObserver(() => { navOverlayCheck(); });
+      ["detailSheet", "drawer", "proofViewer"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["class"] }); });
+      document.querySelectorAll(".sheet, .modal").forEach((el) => mo.observe(el, { attributes: true, attributeFilter: ["class"] }));
+      const cs = document.getElementById("stkConfirmSheet");
+      if (cs) mo.observe(cs, { attributes: true, attributeFilter: ["class"] });
+      const bodyMo = new MutationObserver((muts) => {
+        muts.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && (n.classList.contains("sheet") || n.classList.contains("modal"))) mo.observe(n, { attributes: true, attributeFilter: ["class"] }); }));
+        navOverlayCheck();
+      });
+      bodyMo.observe(document.body, { childList: true });
+    })();
+
+    /* v107: the old owner installBackTrap (back always jumped to Dashboard) is replaced by the hash router above. */
+
+
+    applyOwnerChrome();
+
+    /* Work in progress a re-render or an app update must not wipe. */
+    window.slcPageBusy = function () {
+      const app = document.getElementById("app");
+      if (!app || app.classList.contains("hidden")) return false;
+      if (view === "stok" && typeof stockUiBusy === "function" && stockUiBusy()) return true;
+      return ["add", "edititems", "expform", "settings", "menu", "customers"].indexOf(view) >= 0;
+    };
+    /* Fresh data arrived in the background: re-render read-only views, never over a form / sheet / modal. */
+    let rerenderTimer = null;
+    function ownerRerenderSafe() {
+      const app = document.getElementById("app");
+      if (!app || app.classList.contains("hidden")) return;
+      if (slcUiBusy() || ["dash", "orders", "calendar", "cook", "stok", "receipts", "pnl", "belanja"].indexOf(view) < 0) {
+        if (!rerenderTimer) rerenderTimer = setInterval(ownerRerenderSafe, 3000);
+        return;
+      }
+      if (rerenderTimer) { clearInterval(rerenderTimer); rerenderTimer = null; }
+      try { showView(view); } catch (e) {}
+    }
+    let offlineToastShown = false;
+    async function ownerBackgroundRefresh(again) {
+      try {
+        await DataAPI.refreshOrders();
+        ownerRerenderSafe();
+        tryOpenPendingOrder(true);
+      } catch (err) {
+        /* Background read (no owner action): an expired token that refreshes is retried once, silently. */
+        if (!again && slcIsAuthError(err) && !slcIsPermError(err) && DataAPI.live && DataAPI.live()) {
+          const res = await DataAPI.verifySession();
+          if (res === "refreshed") return ownerBackgroundRefresh(true);
+          if (res === "dead") { ownerSessionCheck(err); return; }
+          if (!offlineToastShown) { offlineToastShown = true; showAppToast(t("offlineCached"), 3500); }
+          return;
+        }
+        if (slcIsAuthError(err)) { ownerActionError(err); return; }
+        if (!offlineToastShown) { offlineToastShown = true; showAppToast(t("offlineCached"), 3500); }
+      }
+    }
+    /* Session still being restored after unlock (slow / offline token refresh): keep trying in the background. */
+    let restoring = null;
+    function ownerKeepRestoring(sessP) {
+      if (restoring) return restoring;
+      restoring = (sessP || DataAPI.restoreSession()).then((sess) => {
+        restoring = null;
+        if (sess) { DataAPI.goLive(sess); ownerBackgroundRefresh(); return; }
+        if (!DataAPI.storedSession()) {
+          /* Refresh token rejected: supabase-js removed the session → existing sign-in path. */
+          showAppToast(t("errSession"), 3500);
+          setTimeout(() => { lockOwner(); }, 1600);
+          return;
+        }
+        /* Still offline: keep the stored session so owner actions keep using the live backend. */
+        DataAPI.goLive(DataAPI.storedSession());
+        DataAPI._storedAtUnlock = DataAPI.getSession();
+        if (!offlineToastShown) { offlineToastShown = true; showAppToast(t("offlineCached"), 3500); }
+      }).catch(() => { restoring = null; });
+      return restoring;
+    }
+    const ownerRetryRestore = () => {
+      if (document.visibilityState !== "visible" || !DataAPI._ownerLive || DataAPI.getSession() !== DataAPI._storedAtUnlock) return;
+      ownerKeepRestoring();
+    };
+    window.addEventListener("online", ownerRetryRestore);
+    document.addEventListener("visibilitychange", ownerRetryRestore);
+    /* Back on the app: pull the live menu/options so a phone left open does not edit an old copy. */
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || !DataAPI.live() || !DataAPI.getSession() || !DataAPI.refreshSettingsCache) return;
+      DataAPI.refreshSettingsCache().then((changed) => {
+        if (changed && view === "menu" && editingMenuId == null) renderMenuPage();
+      }).catch(() => {});
+    });
+
+    const bootWait = (p, ms) => Promise.race([p.then((v) => ({ v: v }), () => ({ v: null })), new Promise((r) => setTimeout(() => r({ timeout: true }), ms))]);
+    async function ownerBoot() {
+      showBootSplash();
+      const sb = DataAPI.initClient();
+      const menuP = DataAPI.init();
+      /* Menu / settings land in the background; menu-dependent views read the cached menu meanwhile. */
+      menuP.then((mode) => { if (mode === "mcore") ownerRerenderSafe(); }).catch(() => {});
+      if (sb) {
+        const stored = DataAPI.storedSession();
+        if (stored) {
+          const sessP = DataAPI.restoreSession();
+          const r = await bootWait(sessP, 8000);
+          if (r.v) { DataAPI.goLive(r.v); unlock(); ownerBackgroundRefresh(); return; }
+          if (r.timeout || DataAPI.storedSession()) {
+            /* Slow or offline token refresh: unlock on the stored session with cached data, keep restoring. */
+            DataAPI.goLive(stored);
+            DataAPI._storedAtUnlock = DataAPI.getSession();
+            unlock();
+            ownerKeepRestoring(r.timeout ? sessP : null);
+            return;
+          }
+          /* Refresh token rejected (stored session removed) → falls through to sign-in. */
+        }
+      }
+      const m = await bootWait(menuP, 8000);
+      /* No session: always the email sign-in. Supabase unreachable → offline notice + "Try again" (never an unlocked local mode). */
+      showAuthForm();
+      const reachable = !m.timeout && m.v === "mcore";
+      setAuthNet(!reachable);
+      /* Slow network answered after all: drop the notice. */
+      if (m.timeout) menuP.then((mode2) => { if (mode2 === "mcore") setAuthNet(false); }).catch(() => {});
+    }
+    ownerBoot();
+  </script>
+  <script>
+    slcSwInit();
+  </script>
+</body>
+</html>
