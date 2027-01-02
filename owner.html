@@ -2,13 +2,30 @@
 <html lang="ms">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0;url=https://cdn.jsdelivr.net/gh/mpflemedia-ux/selera-lemuni-cafe@c76912cd003063c951eadb87ec48bcea482a5b4e/owner.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#B8326A" />
   <title>Pemilik — Selera Lemuni Cafe</title>
-  <script>
-    location.replace("https://cdn.jsdelivr.net/gh/mpflemedia-ux/selera-lemuni-cafe@c76912cd003063c951eadb87ec48bcea482a5b4e/owner.html");
-  </script>
+  <style>
+    body { font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #fdf2f7; color: #4a1c2f; }
+    p { opacity: .8; }
+  </style>
 </head>
 <body>
-  <p>Memuatkan… <a href="https://cdn.jsdelivr.net/gh/mpflemedia-ux/selera-lemuni-cafe@c76912cd003063c951eadb87ec48bcea482a5b4e/owner.html">Klik di sini</a></p>
+  <p id="msg">Memuatkan app pemilik…</p>
+  <script>
+  (async function () {
+    var src = "https://cdn.jsdelivr.net/gh/mpflemedia-ux/selera-lemuni-cafe@c76912cd003063c951eadb87ec48bcea482a5b4e/owner.html";
+    try {
+      var html = await (await fetch(src + "?t=" + Date.now(), { cache: "no-store" })).text();
+      if (!html || html.indexOf("pinScreen") < 0) throw new Error("HTML tidak lengkap");
+      document.open();
+      document.write(html);
+      document.close();
+    } catch (e) {
+      var el = document.getElementById("msg");
+      if (el) el.innerHTML = "Gagal muat. <a href=\"" + src + "\">Buka versi backup</a><br><small>" + (e && e.message ? e.message : e) + "</small>";
+    }
+  })();
+  </script>
 </body>
 </html>
