@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=115" />
+  <link rel="stylesheet" href="styles.css?v=116" />
 </head>
 <body>
   <div id="pinScreen" class="pin-screen">
@@ -162,18 +162,18 @@
     </div>
   </div>
 
-  <script src="config.js?v=115"></script>
+  <script src="config.js?v=116"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js" integrity="sha384-3Sgm1bFlHa+gvzgZCHY6SyQwlKZpsgWl0qwxcwsypsSZQvo1vV1miPkn7n1lU1/L" crossorigin="anonymous"></script>
-  <script src="data.js?v=115"></script>
-  <script src="ui.js?v=115"></script>
-  <script src="proofs.js?v=115"></script>
-  <script src="expenses.js?v=115"></script>
-  <script src="stock.js?v=115"></script>
+  <script src="data.js?v=116"></script>
+  <script src="ui.js?v=116"></script>
+  <script src="proofs.js?v=116"></script>
+  <script src="expenses.js?v=116"></script>
+  <script src="stock.js?v=116"></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="delivery.js?v=115"></script>
-  <script src="receipt.js?v=115"></script>
-  <script src="address.js?v=115"></script>
-  <script src="menu-cat.js?v=115"></script>
+  <script src="delivery.js?v=116"></script>
+  <script src="receipt.js?v=116"></script>
+  <script src="address.js?v=116"></script>
+  <script src="menu-cat.js?v=116"></script>
   <script>
     const SLC_APP_VERSION = "115";
     let view = "dash";
@@ -1679,10 +1679,11 @@
       menu.forEach((m) => { const k = String(m.category == null ? "" : m.category); (byCat[k] = byCat[k] || []).push(m); });
       let html = '<div class="list-head"><h2>' + t("menuPrices") + '</h2><button type="button" class="btn-primary" id="addMenuBtn">' + icon("plus", 16) + " " + t("addMenu") + "</button></div>" +
         '<p class="hint" style="padding:0 16px 8px">' + t("menuHint") + "</p>";
-      menuCategoryOrder(menu).forEach((cat) => {
+      const catOrder = menuCategoryOrder(menu);
+      catOrder.forEach((cat) => {
         const rows = byCat[cat];
         if (!rows || !rows.length) return;
-        html += categoryHeadingHtml(cat);
+        html += categoryOrderHeadHtml(cat, catOrder);
         html += rows.map((m, ix) =>
           '<div class="mh-item"><button type="button" class="mh-row" data-edit-menu="' + m.id + '">' +
           '<span class="icon-tile sm tone-' + menuIconTone(m) + '">' + icon(menuIconName(m), 20) + "</span>" +
@@ -1696,6 +1697,38 @@
         ).join("");
       });
       document.getElementById("view-menu").innerHTML = html;
+    }
+    /* Sections the owner may move (Set + Grill are the fixed main block at the top; Semua/package are not sections). */
+    function menuCatMovable(cat) {
+      return !!cat && !isMainSectionCat(cat) && cat !== "semua" && cat !== "package";
+    }
+    /* Section heading + ▲ ▼ that moves the whole section in the customer menu order (payload.categories). */
+    function categoryOrderHeadHtml(cat, order) {
+      if (!menuCatMovable(cat)) return categoryHeadingHtml(cat);
+      const movable = order.filter(menuCatMovable);
+      const k = movable.indexOf(cat);
+      const lbl = categoryLabel(cat);
+      const btn = (d, key, dis) => '<button type="button" data-move-cat="' + escapeHtml(cat) + '" data-d="' + d + '" aria-label="' + escapeHtml(t(key) + " " + lbl) + '" title="' + escapeHtml(t(key)) + '"' + (dis ? " disabled" : "") + ">" + (d < 0 ? "▲" : "▼") + "</button>";
+      return '<div class="mh-cathead">' + categoryHeadingHtml(cat) +
+        '<div class="mh-ord mh-ord-row">' + btn(-1, "menuUp", k <= 0) + btn(1, "menuDown", k === movable.length - 1) + "</div></div>";
+    }
+    /* Swap a section with its neighbour section (skips the main block), then save the new order in categories. */
+    function moveMenuCategory(cat, d) {
+      const order = menuCategoryOrder(S().menu).slice();
+      const i = order.indexOf(cat);
+      if (i < 0) return;
+      let j = i + d;
+      while (j >= 0 && j < order.length && !menuCatMovable(order[j])) j += d;
+      if (j < 0 || j >= order.length || !menuCatMovable(order[j])) return;
+      const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+      const cats = S().categories || [];
+      const byId = {};
+      cats.forEach((c) => { if (c && c.id) byId[c.id] = c; });
+      const head = cats.filter((c) => c && c.id === "semua");
+      const tail = cats.filter((c) => c && c.id === "package");
+      const next = head.concat(order.map((id) => byId[id] || { id: id, name: id, emoji: "" }), tail);
+      saveSettings({ categories: next });
+      renderMenuPage();
     }
     /* Protein: Ayam / Ikan / Lain-lain. A new item starts empty and must be chosen; existing
        other values (Daging, grill, "") are kept as they are. */
@@ -2017,6 +2050,8 @@
         saveSettings({ options: next });
         alert(t("savedOptions"));
       }
+      const mc = e.target.closest("[data-move-cat]");
+      if (mc) { moveMenuCategory(mc.getAttribute("data-move-cat"), Number(mc.getAttribute("data-d")) < 0 ? -1 : 1); return; }
       const mv = e.target.closest("[data-move-menu]");
       if (mv) {
         /* Swap with the neighbour in the same category; every other item keeps its place. */
