@@ -1,8 +1,15 @@
-/* v113: owner can add, rename, and reorder menu categories in Menu & Harga */
+/* v114: owner can add, rename, and reorder menu categories in Menu & Harga */
 (function () {
   function tx(key, fb) {
     try { if (typeof t === "function") { var v = t(key); if (v && v !== key) return v; } } catch (e) {}
     return fb;
+  }
+  function isOwnerPage() {
+    try {
+      if (document.getElementById("view-menu")) return true;
+      var p = (location.pathname || "").toLowerCase();
+      return p.indexOf("owner") >= 0;
+    } catch (e) { return false; }
   }
   function ensureCatList() {
     return (S().categories || []).map(function (c) { return Object.assign({}, c); });
@@ -35,31 +42,63 @@
     if (typeof window.menuCategorySelect !== "function" || !window.menuCategorySelect.__catPatched) installSelect();
   }, 300);
 
-  /* Owner Menu & Harga: category heading with ▲▼ reorder (customer menu stays plain). */
+  function headingHtml(cat) {
+    var id = String(cat == null ? "" : cat);
+    var label = (typeof categoryLabel === "function") ? categoryLabel(id) : id;
+    var order = (typeof menuCategoryOrder === "function") ? menuCategoryOrder((typeof S === "function" ? S().menu : null) || []) : [];
+    var ix = order.indexOf(id);
+    var upDis = ix <= 0 ? " disabled" : "";
+    var downDis = (ix < 0 || ix >= order.length - 1) ? " disabled" : "";
+    return '<div class="group-h cat-ord" data-cat="' + escapeHtml(id) + '">' +
+      '<span class="cat-ord-label">' + escapeHtml(label) + "</span>" +
+      '<span class="mh-ord cat-ord-btns" style="display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle">' +
+      '<button type="button" data-move-cat="' + escapeHtml(id) + '" data-d="-1" aria-label="' + escapeHtml(tx("menuUp", "Naik")) + '" title="' + escapeHtml(tx("menuUp", "Naik")) + '"' + upDis + ">▲</button>' +
+      '<button type="button" data-move-cat="' + escapeHtml(id) + '" data-d="1" aria-label="' + escapeHtml(tx("menuDown", "Turun")) + '" title="' + escapeHtml(tx("menuDown", "Turun")) + '"' + downDis + ">▼</button>' +
+      "</span></div>";
+  }
+
+  /* Owner Menu & Harga: category heading with ▲▼ (customer menu stays plain). */
   function installHeading() {
     if (typeof window.categoryHeadingHtml !== "function") return;
     if (window.categoryHeadingHtml.__catOrdPatched) return;
     var orig = window.categoryHeadingHtml;
     window.categoryHeadingHtml = function (cat) {
-      var inOwnerMenu = !!(document.getElementById("view-menu") && !document.getElementById("view-menu").classList.contains("hidden"));
-      if (!inOwnerMenu) return orig(cat);
-      var id = String(cat == null ? "" : cat);
-      var label = (typeof categoryLabel === "function") ? categoryLabel(id) : id;
-      var order = (typeof menuCategoryOrder === "function") ? menuCategoryOrder((typeof S === "function" ? S().menu : null) || []) : [];
-      var ix = order.indexOf(id);
-      var upDis = ix <= 0 ? " disabled" : "";
-      var downDis = (ix < 0 || ix >= order.length - 1) ? " disabled" : "";
-      return '<div class="group-h cat-ord" data-cat="' + escapeHtml(id) + '">' +
-        '<span class="cat-ord-label">' + escapeHtml(label) + "</span>" +
-        '<span class="mh-ord cat-ord-btns">' +
-        '<button type="button" data-move-cat="' + escapeHtml(id) + '" data-d="-1" aria-label="' + escapeHtml(tx("menuUp", "Naik")) + '" title="' + escapeHtml(tx("menuUp", "Naik")) + '"' + upDis + ">▲</button>' +
-        '<button type="button" data-move-cat="' + escapeHtml(id) + '" data-d="1" aria-label="' + escapeHtml(tx("menuDown", "Turun")) + '" title="' + escapeHtml(tx("menuDown", "Turun")) + '"' + downDis + ">▼</button>' +
-        "</span></div>";
+      if (!isOwnerPage()) return orig(cat);
+      return headingHtml(cat);
     };
     window.categoryHeadingHtml.__catOrdPatched = true;
   }
   installHeading();
   setInterval(installHeading, 400);
+
+  /* Backup: inject buttons onto plain .group-h in #view-menu if heading patch missed. */
+  function enhancePlainHeadings() {
+    var root = document.getElementById("view-menu");
+    if (!root || root.classList.contains("hidden")) return;
+    var order = (typeof menuCategoryOrder === "function") ? menuCategoryOrder((typeof S === "function" ? S().menu : null) || []) : [];
+    var heads = root.querySelectorAll(".group-h");
+    if (!heads.length || !order.length) return;
+    var hi = 0;
+    for (var i = 0; i < heads.length; i++) {
+      var el = heads[i];
+      if (el.querySelector("[data-move-cat]")) continue;
+      if (el.getAttribute("data-group")) continue;
+      var cat = order[hi];
+      if (!cat) break;
+      hi++;
+      var label = (typeof categoryLabel === "function") ? categoryLabel(cat) : cat;
+      var ix = order.indexOf(cat);
+      var upDis = ix <= 0 ? " disabled" : "";
+      var downDis = (ix < 0 || ix >= order.length - 1) ? " disabled" : "";
+      el.setAttribute("data-cat", cat);
+      el.classList.add("cat-ord");
+      el.innerHTML = '<span class="cat-ord-label">' + escapeHtml(label) + "</span>" +
+        '<span class="mh-ord cat-ord-btns" style="display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle">' +
+        '<button type="button" data-move-cat="' + escapeHtml(cat) + '" data-d="-1"' + upDis + ">▲</button>' +
+        '<button type="button" data-move-cat="' + escapeHtml(cat) + '" data-d="1"' + downDis + ">▼</button></span>";
+    }
+  }
+  setInterval(enhancePlainHeadings, 600);
 
   function moveCategory(catId, dir) {
     var menu = (typeof S === "function" ? S().menu : null) || [];
@@ -190,6 +229,7 @@
 
   var _obs = new MutationObserver(function () {
     if (document.getElementById("emCat")) window.bindMenuCategoryUI();
+    enhancePlainHeadings();
   });
   if (document.documentElement) _obs.observe(document.documentElement, { childList: true, subtree: true });
 })();
