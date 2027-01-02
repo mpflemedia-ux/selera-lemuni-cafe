@@ -1,10 +1,13 @@
 /* v112: owner can add & rename menu categories in Menu & Harga */
 (function () {
+  function tx(key, fb) {
+    try { if (typeof t === "function") { var v = t(key); if (v && v !== key) return v; } } catch (e) {}
+    return fb;
+  }
   function ensureCatList() {
     return (S().categories || []).map(function (c) { return Object.assign({}, c); });
   }
-
-  window.menuCategorySelect = function (m) {
+  function buildSelect(m) {
     var cur = String(m.category || "set");
     var ids = ensureCatList().map(function (c) { return c.id; }).filter(function (id) { return id && id !== "semua"; });
     if (ids.indexOf(cur) < 0) ids.push(cur);
@@ -12,17 +15,25 @@
       return '<option value="' + escapeHtml(id) + '"' + (id === cur ? " selected" : "") + ">" + escapeHtml(categoryLabel(id)) + "</option>";
     }).join("");
     return '<select class="field" id="emCat">' + opts +
-      '<option value="__new__">' + escapeHtml(t("addCategoryNew")) + "</option></select>" +
+      '<option value="__new__">' + escapeHtml(tx("addCategoryNew", "+ Tambah kategori baru")) + "</option></select>" +
       '<div id="emCatNewWrap" style="display:none;margin-top:6px">' +
-      '<label for="emCatNew">' + escapeHtml(t("addCategoryName")) + "</label>" +
-      '<input class="field" id="emCatNew" type="text" maxlength="40" placeholder="' + escapeHtml(t("addCategoryPlaceholder")) + '" />' +
+      '<label for="emCatNew">' + escapeHtml(tx("addCategoryName", "Nama kategori baru")) + "</label>" +
+      '<input class="field" id="emCatNew" type="text" maxlength="40" placeholder="' + escapeHtml(tx("addCategoryPlaceholder", "cth: Western")) + '" />' +
       "</div>" +
       '<div id="emCatEditWrap" style="margin-top:6px">' +
-      '<label for="emCatEdit">' + escapeHtml(t("editCategoryName")) + "</label>" +
+      '<label for="emCatEdit">' + escapeHtml(tx("editCategoryName", "Edit nama kategori")) + "</label>" +
       '<input class="field" id="emCatEdit" type="text" maxlength="40" value="' + escapeHtml(categoryLabel(cur)) + '" />' +
-      '<p class="hint">' + escapeHtml(t("editCategoryHint")) + "</p>" +
+      '<p class="hint">' + escapeHtml(tx("editCategoryHint", "Tukar nama paparan. Item sedia ada kekal dalam kategori ni.")) + "</p>" +
       "</div>";
-  };
+  }
+  function installSelect() {
+    window.menuCategorySelect = function (m) { return buildSelect(m); };
+    window.menuCategorySelect.__catPatched = true;
+  }
+  installSelect();
+  setInterval(function () {
+    if (typeof window.menuCategorySelect !== "function" || !window.menuCategorySelect.__catPatched) installSelect();
+  }, 300);
 
   window.bindMenuCategoryUI = function () {
     var sel = document.getElementById("emCat");
@@ -80,7 +91,7 @@
     if (res.error) {
       e.stopImmediatePropagation();
       e.preventDefault();
-      if (typeof showAppToast === "function") showAppToast(t(res.error), 3000);
+      if (typeof showAppToast === "function") showAppToast(tx("errCategoryName", "Sila isi nama kategori."), 3000);
       var inp = document.getElementById("emCatNew");
       if (inp) inp.focus();
       return;
