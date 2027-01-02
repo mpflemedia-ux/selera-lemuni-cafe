@@ -675,11 +675,13 @@ label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted
   color: var(--maroon); font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
 }
 .mh-ord button:disabled { opacity: 0.35; }
-.mh-cathead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mh-cathead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mh-cathead > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mh-ord-row { flex-direction: row; gap: 6px; flex: none; }
 .mh-ord-row button { width: 36px; height: 36px; }
-.mh-cat-toggle { height: 36px; padding: 0 10px; white-space: nowrap; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--maroon); font-weight: 700; font-size: 13px; }
+.mh-ord button.mh-cat-toggle { width: auto; min-width: 0; height: 36px; padding: 0 12px; white-space: nowrap; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--maroon); font-weight: 700; font-size: 13px; }
 .mh-cathead.is-hidden > span:first-child { opacity: 0.6; }
+@media (max-width: 480px) { .mh-head-actions { width: 100%; } .mh-head-actions button { flex: 1 1 100%; } }
 .mh-cat-note { font-style: normal; font-size: 12px; font-weight: 600; }
 
 /* Receipt paper */
