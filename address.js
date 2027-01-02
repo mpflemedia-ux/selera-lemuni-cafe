@@ -203,13 +203,13 @@
   window.AddrForm = { html: html, read: read, fill: fill, bind: bind, syncQuick: syncQuick, states: STATES, quickLocations: quickLocations, activeLoc: activeLoc, activeFixed: activeFixed };
 })();
 
-/* v112: load menu category create/rename helper after page scripts */
+/* v113: load menu category helper (add/rename/reorder) after page scripts */
 (function () {
   if (typeof document === "undefined") return;
   function loadMenuCat() {
     if (document.querySelector('script[data-menu-cat]')) return;
     var s = document.createElement("script");
-    s.src = "menu-cat.js?v=112";
+    s.src = "menu-cat.js?v=113";
     s.async = true;
     s.setAttribute("data-menu-cat", "1");
     (document.body || document.documentElement).appendChild(s);
