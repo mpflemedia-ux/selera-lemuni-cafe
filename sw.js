@@ -1,6 +1,6 @@
 /* Selera Lemuni Cafe service worker.
    Bump CACHE_VERSION together with the ?v= query on CSS/JS in the HTML pages. */
-const CACHE_VERSION = "113";
+const CACHE_VERSION = "114";
 const CACHE_NAME = "slc-v" + CACHE_VERSION;
 
 const PRECACHE = [
@@ -9,18 +9,18 @@ const PRECACHE = [
   "./rider.html",
   "./owner.html",
   "./offline.html",
-  "./styles.css?v=113",
-  "./config.js?v=113",
-  "./data.js?v=113",
-  "./ui.js?v=113",
-  "./calendar.js?v=113",
-  "./proofs.js?v=113",
-  "./delivery.js?v=113",
-  "./address.js?v=113",
-  "./menu-cat.js?v=113",
-  "./receipt.js?v=113",
-  "./expenses.js?v=113",
-  "./stock.js?v=113",
+  "./styles.css?v=114",
+  "./config.js?v=114",
+  "./data.js?v=114",
+  "./ui.js?v=114",
+  "./calendar.js?v=114",
+  "./proofs.js?v=114",
+  "./delivery.js?v=114",
+  "./address.js?v=114",
+  "./menu-cat.js?v=114",
+  "./receipt.js?v=114",
+  "./expenses.js?v=114",
+  "./stock.js?v=114",
   "./bg-poster.webp",
   "./bg-poster.jpg",
   "./logo.png",
@@ -124,7 +124,6 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (shouldBypass(url)) return;
-  /* Never intercept sw.js — the browser must see a fresh worker file. */
   if (url.pathname.endsWith("/sw.js") || url.pathname === "/sw.js") return;
   if (isHtmlRequest(request, url)) {
     event.respondWith(networkFirst(request, { cache: "reload" }));
