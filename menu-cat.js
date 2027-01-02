@@ -1,4 +1,4 @@
-/* v112: owner can add & rename menu categories in Menu & Harga */
+/* v113: owner can add, rename, and reorder menu categories in Menu & Harga */
 (function () {
   function tx(key, fb) {
     try { if (typeof t === "function") { var v = t(key); if (v && v !== key) return v; } } catch (e) {}
@@ -34,6 +34,59 @@
   setInterval(function () {
     if (typeof window.menuCategorySelect !== "function" || !window.menuCategorySelect.__catPatched) installSelect();
   }, 300);
+
+  /* Owner Menu & Harga: category heading with ▲▼ reorder (customer menu stays plain). */
+  function installHeading() {
+    if (typeof window.categoryHeadingHtml !== "function") return;
+    if (window.categoryHeadingHtml.__catOrdPatched) return;
+    var orig = window.categoryHeadingHtml;
+    window.categoryHeadingHtml = function (cat) {
+      var inOwnerMenu = !!(document.getElementById("view-menu") && !document.getElementById("view-menu").classList.contains("hidden"));
+      if (!inOwnerMenu) return orig(cat);
+      var id = String(cat == null ? "" : cat);
+      var label = (typeof categoryLabel === "function") ? categoryLabel(id) : id;
+      var order = (typeof menuCategoryOrder === "function") ? menuCategoryOrder((typeof S === "function" ? S().menu : null) || []) : [];
+      var ix = order.indexOf(id);
+      var upDis = ix <= 0 ? " disabled" : "";
+      var downDis = (ix < 0 || ix >= order.length - 1) ? " disabled" : "";
+      return '<div class="group-h cat-ord" data-cat="' + escapeHtml(id) + '">' +
+        '<span class="cat-ord-label">' + escapeHtml(label) + "</span>" +
+        '<span class="mh-ord cat-ord-btns">' +
+        '<button type="button" data-move-cat="' + escapeHtml(id) + '" data-d="-1" aria-label="' + escapeHtml(tx("menuUp", "Naik")) + '" title="' + escapeHtml(tx("menuUp", "Naik")) + '"' + upDis + ">▲</button>' +
+        '<button type="button" data-move-cat="' + escapeHtml(id) + '" data-d="1" aria-label="' + escapeHtml(tx("menuDown", "Turun")) + '" title="' + escapeHtml(tx("menuDown", "Turun")) + '"' + downDis + ">▼</button>' +
+        "</span></div>";
+    };
+    window.categoryHeadingHtml.__catOrdPatched = true;
+  }
+  installHeading();
+  setInterval(installHeading, 400);
+
+  function moveCategory(catId, dir) {
+    var menu = (typeof S === "function" ? S().menu : null) || [];
+    var order = (typeof menuCategoryOrder === "function") ? menuCategoryOrder(menu).slice() : [];
+    var id = String(catId || "");
+    var i = order.indexOf(id);
+    if (i < 0) return;
+    var j = i + (Number(dir) < 0 ? -1 : 1);
+    if (j < 0 || j >= order.length) return;
+    var tmp = order[i];
+    order[i] = order[j];
+    order[j] = tmp;
+    var existing = ensureCatList();
+    var byId = {};
+    existing.forEach(function (c) { if (c && c.id) byId[c.id] = c; });
+    var next = [];
+    if (byId.semua) next.push(byId.semua);
+    order.forEach(function (cid) {
+      if (!cid || cid === "semua") return;
+      next.push(byId[cid] || { id: cid, name: (typeof categoryLabel === "function" ? categoryLabel(cid) : cid), emoji: "🍽️" });
+    });
+    existing.forEach(function (c) {
+      if (c && c.id && c.id !== "semua" && order.indexOf(c.id) < 0) next.push(c);
+    });
+    if (typeof saveSettings === "function") saveSettings({ categories: next });
+    if (typeof renderMenuPage === "function") renderMenuPage();
+  }
 
   window.bindMenuCategoryUI = function () {
     var sel = document.getElementById("emCat");
@@ -85,6 +138,13 @@
   };
 
   document.addEventListener("click", function (e) {
+    var mv = e.target && e.target.closest && e.target.closest("[data-move-cat]");
+    if (mv) {
+      e.preventDefault();
+      e.stopPropagation();
+      moveCategory(mv.getAttribute("data-move-cat"), mv.getAttribute("data-d"));
+      return;
+    }
     var sm = e.target && e.target.closest && e.target.closest("[data-save-menu]");
     if (!sm) return;
     var res = window.resolveMenuCategory();
