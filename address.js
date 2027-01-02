@@ -24,8 +24,6 @@
   const $ = (id) => document.getElementById(id);
   const clean = (v) => String(v == null ? "" : v).trim();
 
-  /* Quick locations with address_parts: built-in config.js entries merged with slc_settings
-     by id (quickLocationsRaw), so built-in ones such as HSAH always show. */
   function quickLocations() {
     const raw = (typeof quickLocationsRaw === "function") ? quickLocationsRaw()
       : ((typeof CONFIG !== "undefined" && CONFIG.quickLocations) || []);
@@ -143,7 +141,6 @@
   function partsMatch(a, b) {
     return ["no", "jalan", "taman", "poskod"].every((k) => clean(a[k]).toLowerCase() === clean(b[k]).toLowerCase());
   }
-  /* Active quick location whose address is still untouched (all main fields equal). */
   function activeLoc(px) {
     const form = $(px + "AddrForm");
     const id = form && form.dataset.loc;
@@ -154,14 +151,12 @@
     const same = FIELDS.every((f) => clean(cur[f.k]).toLowerCase() === clean(loc.parts[f.k]).toLowerCase());
     return same ? loc : null;
   }
-  /* { id, name, fee } when the active quick location has a fixed fee, else null. */
   function activeFixed(px) {
     const loc = activeLoc(px);
     if (!loc || loc.fixedFee == null) return null;
     return { id: loc.id, name: locName(loc), fee: loc.fixedFee };
   }
 
-  /* Re-select a quick location when the saved/typed parts are the same place. */
   function syncQuick(px) {
     const cur = read(px).parts;
     const loc = quickLocations().find((l) => partsMatch(cur, l.parts));
@@ -203,13 +198,13 @@
   window.AddrForm = { html: html, read: read, fill: fill, bind: bind, syncQuick: syncQuick, states: STATES, quickLocations: quickLocations, activeLoc: activeLoc, activeFixed: activeFixed };
 })();
 
-/* v113: load menu category helper (add/rename/reorder) after page scripts */
+/* v114: load menu category helper */
 (function () {
   if (typeof document === "undefined") return;
   function loadMenuCat() {
     if (document.querySelector('script[data-menu-cat]')) return;
     var s = document.createElement("script");
-    s.src = "menu-cat.js?v=113";
+    s.src = "menu-cat.js?v=114";
     s.async = true;
     s.setAttribute("data-menu-cat", "1");
     (document.body || document.documentElement).appendChild(s);
