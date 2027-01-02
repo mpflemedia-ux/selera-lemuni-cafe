@@ -1,0 +1,39 @@
+name: restore-owner
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restore-owner.yml'
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout good commit
+        uses: actions/checkout@v4
+        with:
+          ref: c76912cd003063c951eadb87ec48bcea482a5b4e
+          path: good
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          path: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Restore owner.html
+        working-directory: main
+        run: |
+          cp ../good/owner.html owner.html
+          sed -i 's/?v=111/?v=115/g' owner.html
+          sed -i 's/SLC_APP_VERSION = "111"/SLC_APP_VERSION = "115"/' owner.html
+          if ! grep -q 'menu-cat.js' owner.html; then
+            sed -i 's|<script src="address.js?v=115"></script>|<script src="address.js?v=115"></script>\n  <script src="menu-cat.js?v=115"></script>|' owner.html
+          fi
+          wc -c owner.html
+          head -c 80 owner.html
+          git config user.name "restore-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add owner.html
+          git status
+          git commit -m "v115: RESTORE owner.html from c76912c" || exit 0
+          git push
